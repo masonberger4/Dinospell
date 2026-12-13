@@ -22,7 +22,12 @@ export interface Progress {
   stars: number;
   /** Bought stickers not yet placed. */
   tray?: string[];
+  /** Stickers on Bip's valley, from before there were other backgrounds. Read as `scenes.valley`. */
   scene?: Placed[];
+  /** Stickers on each background, keyed by background id. */
+  scenes?: Record<string, Placed[]>;
+  /** The background the sticker picture shows now. */
+  bg?: string;
   history: { session: number; date: string; questions: number; clean: number; minutes: number }[];
 }
 

@@ -144,9 +144,20 @@ export function Scene({
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const tray = progress.tray ?? [];
-  const placed = progress.scene ?? [];
+  const bgId = BACKGROUNDS.some((b) => b.id === progress.bg) ? progress.bg! : BACKGROUNDS[0].id;
+  const allScenes: Record<string, Placed[]> = { valley: progress.scene ?? [], ...progress.scenes };
+  const placed = allScenes[bgId] ?? [];
+  const Background = BACKGROUNDS.find((b) => b.id === bgId)!.Art;
 
-  const save = (scene: Placed[], newTray = tray) => onChange({ ...progress, scene, tray: newTray });
+  const save = (scene: Placed[], newTray = tray) =>
+    onChange({ ...progress, scene: undefined, scenes: { ...allScenes, [bgId]: scene }, tray: newTray });
+
+  const pickBg = (id: string) => {
+    if (id === bgId) return;
+    beep.tap();
+    setSelected(null);
+    onChange({ ...progress, bg: id });
+  };
 
   const pos = (e: React.PointerEvent) => {
     const r = board.current!.getBoundingClientRect();
@@ -177,6 +188,19 @@ export function Scene({
 
   return (
     <main className="scene-wrap">
+      <div className="bg-picker" aria-label="Pick a background">
+        {BACKGROUNDS.map(({ id, name, Art }) => (
+          <button
+            key={id}
+            className={`bg-thumb ${id === bgId ? 'on' : ''}`}
+            onClick={() => pickBg(id)}
+            aria-label={name}
+            aria-pressed={id === bgId}
+          >
+            <Art />
+          </button>
+        ))}
+      </div>
       <div
         ref={board}
         className={`scene ${held !== null ? 'placing' : ''}`}
@@ -184,7 +208,7 @@ export function Scene({
         onPointerMove={(e) => held !== null && e.pointerType === 'mouse' && setHover(pos(e))}
         onPointerLeave={() => setHover(null)}
       >
-        <SceneBackground />
+        <Background />
         {placed.map((p) => (
           <div
             key={p.uid}
@@ -291,17 +315,38 @@ export function Scene({
   );
 }
 
-/** Bip's valley: an original backdrop for the stickers. */
-function SceneBackground() {
+/** The backgrounds the child can stick stickers on. Each keeps its own stickers. */
+const BACKGROUNDS: { id: string; name: string; Art: () => React.ReactElement }[] = [
+  { id: 'valley', name: "Bip's valley", Art: Valley },
+  { id: 'beach', name: 'Beach', Art: Beach },
+  { id: 'jungle', name: 'Jungle', Art: Jungle },
+  { id: 'sea', name: 'Under the sea', Art: Sea },
+  { id: 'snow', name: 'Snowy hill', Art: Snow },
+  { id: 'space', name: 'Outer space', Art: Space },
+];
+
+const Bg = ({ children }: { children: React.ReactNode }) => (
+  <svg className="scene-bg" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden>
+    {children}
+  </svg>
+);
+
+/** A vertical gradient fill; ids are per background so thumbnails don't clash. */
+const Grad = ({ id, top, bottom }: { id: string; top: string; bottom: string }) => (
+  <defs>
+    <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stopColor={top} />
+      <stop offset="1" stopColor={bottom} />
+    </linearGradient>
+  </defs>
+);
+
+/** Bip's valley: grassy hills and a friendly volcano. */
+function Valley() {
   return (
-    <svg className="scene-bg" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden>
-      <defs>
-        <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#8fdcf2" />
-          <stop offset="1" stopColor="#e6f9ff" />
-        </linearGradient>
-      </defs>
-      <rect width="1000" height="600" fill="url(#sky)" />
+    <Bg>
+      <Grad id="sky-valley" top="#8fdcf2" bottom="#e6f9ff" />
+      <rect width="1000" height="600" fill="url(#sky-valley)" />
       <circle cx="860" cy="90" r="50" fill="#ffe27a" />
       <path d="M560 400 L700 170 L760 170 L900 400 Z" fill="#8a6a5a" />
       <path d="M700 170 L730 120 L760 170 Z" fill="#ff7a59" />
@@ -310,6 +355,137 @@ function SceneBackground() {
       <ellipse cx="760" cy="440" rx="380" ry="110" fill="#6cc27e" />
       <rect y="430" width="1000" height="170" fill="#8bd48f" />
       <path d="M0 520 Q250 490 500 520 T1000 520 V600 H0 Z" fill="#79c97f" />
-    </svg>
+    </Bg>
+  );
+}
+
+/** Sunny beach: sea, sand and a palm-free shore to stick things on. */
+function Beach() {
+  return (
+    <Bg>
+      <Grad id="sky-beach" top="#7fd3f7" bottom="#fdf3d8" />
+      <rect width="1000" height="600" fill="url(#sky-beach)" />
+      <circle cx="150" cy="110" r="60" fill="#ffd54d" />
+      <ellipse cx="620" cy="110" rx="90" ry="26" fill="#fff" opacity="0.9" />
+      <ellipse cx="690" cy="95" rx="60" ry="24" fill="#fff" opacity="0.9" />
+      <rect y="280" width="1000" height="140" fill="#3fb6d9" />
+      <path d="M0 300 Q60 285 120 300 T240 300 T360 300 T480 300 T600 300 T720 300 T840 300 T960 300 T1080 300" stroke="#bfefff" strokeWidth="6" fill="none" />
+      <path d="M0 410 Q250 370 500 400 T1000 395 V600 H0 Z" fill="#f6dd9c" />
+      <path d="M0 470 Q300 440 600 470 T1000 460 V600 H0 Z" fill="#f1d088" />
+      <circle cx="180" cy="520" r="8" fill="#ffb3a7" />
+      <circle cx="820" cy="540" r="7" fill="#fff" />
+      <circle cx="520" cy="560" r="6" fill="#ffb3a7" />
+    </Bg>
+  );
+}
+
+/** Jungle: big leaves and a vine-hung canopy. */
+function Jungle() {
+  const leaf = (x: number, y: number, r: number, c: string) => (
+    <ellipse key={`${x}-${y}`} cx={x} cy={y} rx={r * 1.6} ry={r} fill={c} transform={`rotate(-25 ${x} ${y})`} />
+  );
+  return (
+    <Bg>
+      <Grad id="sky-jungle" top="#a9e6b0" bottom="#e9f8d9" />
+      <rect width="1000" height="600" fill="url(#sky-jungle)" />
+      <rect x="120" y="80" width="40" height="400" fill="#8a6a4a" />
+      <rect x="780" y="60" width="46" height="420" fill="#7a5c40" />
+      <path d="M300 0 Q310 120 290 220" stroke="#3f9c4f" strokeWidth="8" fill="none" />
+      <path d="M600 0 Q585 90 605 170" stroke="#3f9c4f" strokeWidth="8" fill="none" />
+      {[
+        leaf(100, 60, 70, '#3f9c4f'),
+        leaf(240, 30, 60, '#4fb35d'),
+        leaf(420, 20, 70, '#3f9c4f'),
+        leaf(560, 50, 55, '#5cc46a'),
+        leaf(720, 20, 70, '#4fb35d'),
+        leaf(900, 60, 80, '#3f9c4f'),
+      ]}
+      <rect y="460" width="1000" height="140" fill="#6cbf5a" />
+      <path d="M0 470 Q250 440 500 470 T1000 470 V600 H0 Z" fill="#5aab4c" />
+      {[leaf(60, 470, 50, '#2f8a3f'), leaf(330, 480, 40, '#3f9c4f'), leaf(640, 470, 45, '#2f8a3f'), leaf(940, 480, 50, '#3f9c4f')]}
+    </Bg>
+  );
+}
+
+/** Under the sea: water, bubbles, sand and seaweed. */
+function Sea() {
+  return (
+    <Bg>
+      <Grad id="sky-sea" top="#5ec8e8" bottom="#1f6fa8" />
+      <rect width="1000" height="600" fill="url(#sky-sea)" />
+      {[
+        [120, 120, 14],
+        [150, 70, 9],
+        [700, 160, 16],
+        [730, 100, 10],
+        [860, 60, 8],
+        [420, 90, 11],
+      ].map(([x, y, r]) => (
+        <circle key={`${x}`} cx={x} cy={y} r={r} fill="none" stroke="#d6f6ff" strokeWidth="4" opacity="0.8" />
+      ))}
+      <path d="M80 520 Q60 460 90 410 Q120 360 95 300" stroke="#3fae6a" strokeWidth="16" fill="none" strokeLinecap="round" />
+      <path d="M880 520 Q900 450 870 400 Q845 350 875 290" stroke="#3fae6a" strokeWidth="16" fill="none" strokeLinecap="round" />
+      <path d="M560 520 Q545 470 570 430" stroke="#ff8a8a" strokeWidth="14" fill="none" strokeLinecap="round" />
+      <path d="M0 500 Q250 470 500 500 T1000 495 V600 H0 Z" fill="#f2d79b" />
+      <path d="M0 550 Q300 525 600 550 T1000 545 V600 H0 Z" fill="#e8c983" />
+    </Bg>
+  );
+}
+
+/** Snowy hill: pale sky, snowflakes and white hills. */
+function Snow() {
+  return (
+    <Bg>
+      <Grad id="sky-snow" top="#b7d9f5" bottom="#f2f8ff" />
+      <rect width="1000" height="600" fill="url(#sky-snow)" />
+      {[
+        [80, 80],
+        [240, 160],
+        [400, 60],
+        [560, 140],
+        [720, 70],
+        [880, 150],
+        [320, 250],
+        [640, 240],
+      ].map(([x, y]) => (
+        <circle key={`${x}`} cx={x} cy={y} r="7" fill="#fff" />
+      ))}
+      <path d="M520 380 L700 160 L880 380 Z" fill="#9fb4c8" />
+      <path d="M650 220 L700 160 L750 220 L725 210 L700 230 L675 210 Z" fill="#fff" />
+      <ellipse cx="220" cy="440" rx="340" ry="120" fill="#ffffff" />
+      <ellipse cx="780" cy="460" rx="360" ry="110" fill="#eef5fc" />
+      <rect y="450" width="1000" height="150" fill="#f7fbff" />
+    </Bg>
+  );
+}
+
+/** Outer space: dark sky, stars, a ringed planet and the moon's surface. */
+function Space() {
+  return (
+    <Bg>
+      <Grad id="sky-space" top="#1b1446" bottom="#3a2a7a" />
+      <rect width="1000" height="600" fill="url(#sky-space)" />
+      {[
+        [60, 50],
+        [180, 140],
+        [300, 40],
+        [430, 190],
+        [520, 70],
+        [640, 150],
+        [760, 40],
+        [930, 120],
+        [880, 260],
+        [110, 300],
+        [380, 330],
+      ].map(([x, y]) => (
+        <circle key={`${x}`} cx={x} cy={y} r="4" fill="#fff8c8" />
+      ))}
+      <circle cx="780" cy="170" r="70" fill="#ffb86b" />
+      <ellipse cx="780" cy="170" rx="120" ry="22" fill="none" stroke="#ffd9a8" strokeWidth="10" />
+      <path d="M0 470 Q250 420 500 460 T1000 450 V600 H0 Z" fill="#9a97b8" />
+      <ellipse cx="200" cy="520" rx="60" ry="16" fill="#7f7ca0" />
+      <ellipse cx="700" cy="540" rx="80" ry="18" fill="#7f7ca0" />
+      <ellipse cx="460" cy="500" rx="40" ry="10" fill="#7f7ca0" />
+    </Bg>
   );
 }

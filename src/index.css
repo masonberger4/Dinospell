@@ -426,6 +426,28 @@ header {
   cursor: copy;
   outline: 6px dashed var(--sun);
 }
+.bg-picker {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+.bg-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100px;
+  height: 60px;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  background: none;
+  opacity: 0.75;
+}
+.bg-thumb.on {
+  border-color: var(--sun);
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--teal);
+}
 .scene-bg {
   position: absolute;
   inset: 0;
@@ -521,6 +543,7 @@ header {
 
 @media print {
   header,
+  .bg-picker,
   .scene-tools {
     display: none !important;
   }
