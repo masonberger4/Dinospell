@@ -1,4 +1,4 @@
-import { lineKey, plainText, type Line } from './lines';
+import { lineKey, plainText, type Line, type Speech } from './lines';
 
 // Placeholder voice for milestone 1: the browser's built-in speech, pitched up
 // to sound like a friendly little robot. Milestone 2 replaces this with
@@ -39,16 +39,28 @@ const manifestReady = fetch('./voice/manifest.json')
 
 let current: HTMLAudioElement | null = null;
 
-/** Speak a line in Bip's voice. Resolves when finished (or after a timeout). */
-export async function say(line: Line): Promise<void> {
+let speechId = 0;
+
+/** Speak in Bip's voice: one line, or several in a row. Resolves when finished. */
+export async function say(speech: Speech): Promise<void> {
   await manifestReady;
   stopSpeaking();
+  const id = ++speechId;
+  const lines = Array.isArray(speech) ? speech : [speech];
+  for (let i = 0; i < lines.length; i++) {
+    if (id !== speechId) return; // something newer started
+    if (i > 0) await new Promise((r) => setTimeout(r, lines[i].pure || lines[i - 1].pure ? 350 : 120));
+    await sayLine(lines[i]);
+  }
+}
+
+async function sayLine(line: Line): Promise<void> {
   const file = manifest[lineKey(line)];
   if (file) {
     const ok = await playClip(`./voice/${file}`);
     if (ok) return;
   }
-  return speak(plainText(line.text), line.slow);
+  return speak(plainText(line.text), line.slow || line.pure);
 }
 
 function playClip(src: string): Promise<boolean> {

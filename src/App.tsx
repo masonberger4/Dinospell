@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bip } from './components/Bip';
 import { BlendIt, MeetSound, SoundHunt } from './components/Activities';
 import { Parent } from './components/Parent';
+import { Scene, Shop } from './components/Stickers';
 import { applyOutcome, requeue, type Outcome, type QueueItem } from './engine/scheduler';
 import { introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
@@ -9,7 +10,7 @@ import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
 import './index.css';
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent' | 'shop' | 'scene';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -94,6 +95,21 @@ export default function App() {
     await say(L.finish(earned));
   };
 
+  const changeProgress = (p: Progress) => {
+    setProgress(p);
+    saveProgress(p);
+  };
+  const goShop = () => {
+    stopSpeaking();
+    setScreen('shop');
+    say(L.shop());
+  };
+  const goScene = () => {
+    stopSpeaking();
+    setScreen('scene');
+    say(L.scene());
+  };
+
   if (screen === 'loading' || !progress) return <div className="app" />;
 
   const introduced = plan ? [...introducedLetters(plan.cards), ...plan.meet] : [];
@@ -105,13 +121,13 @@ export default function App() {
         <span className="logo">Dinospell</span>
         <span className="stars">⭐ {progress.stars}</span>
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
-        {(screen === 'play' || screen === 'meet') && (
+        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene') && (
           <button
             className="home-btn"
             aria-label="Home"
             onClick={() => {
               stopSpeaking();
-              loadProgress().then(setProgress);
+              if (screen === 'play' || screen === 'meet') loadProgress().then(setProgress);
               setScreen('home');
             }}
           >
@@ -123,9 +139,17 @@ export default function App() {
       {screen === 'home' && (
         <main className="home">
           <Bip mood="happy" size={300} />
-          <button className="play" onClick={startSession} aria-label="Play">
-            ▶
-          </button>
+          <div className="home-buttons">
+            <button className="round shop-round" onClick={goShop} aria-label="Sticker shop">
+              🛍️
+            </button>
+            <button className="play" onClick={startSession} aria-label="Play">
+              ▶
+            </button>
+            <button className="round scene-round" onClick={goScene} aria-label="My picture">
+              🖼️
+            </button>
+          </div>
         </main>
       )}
 
@@ -156,11 +180,19 @@ export default function App() {
         <main className="home">
           <Bip mood="cheer" size={280} />
           <div className="earned">{'⭐'.repeat(Math.min(stats.current.questions, 15))}</div>
-          <button className="play" onClick={() => setScreen('home')} aria-label="Done">
-            ✔
-          </button>
+          <div className="home-buttons">
+            <button className="play" onClick={() => setScreen('home')} aria-label="Done">
+              ✔
+            </button>
+            <button className="round shop-round" onClick={goShop} aria-label="Sticker shop">
+              🛍️
+            </button>
+          </div>
         </main>
       )}
+
+      {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
+      {screen === 'scene' && <Scene progress={progress} onChange={changeProgress} onShop={goShop} />}
 
       {screen === 'parent' && (
         <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} />

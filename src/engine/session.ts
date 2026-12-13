@@ -1,6 +1,16 @@
 import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
 import { buildQueue, newCard, newSoundsAllowed, type Card, type QueueItem } from './scheduler';
 
+/** A sticker placed on the scene. x and y are percentages of the scene's size. */
+export interface Placed {
+  uid: string;
+  sticker: string;
+  x: number;
+  y: number;
+  scale: number;
+  flip: boolean;
+}
+
 export interface Progress {
   version: 1;
   /** Sessions finished so far. The next session is number `sessions + 1`. */
@@ -8,7 +18,11 @@ export interface Progress {
   /** Share answered with no help in the last session, or null before the first. */
   lastAccuracy: number | null;
   cards: Record<string, Card>;
+  /** Stars to spend in the sticker shop. */
   stars: number;
+  /** Bought stickers not yet placed. */
+  tray?: string[];
+  scene?: Placed[];
   history: { session: number; date: string; questions: number; clean: number; minutes: number }[];
 }
 
