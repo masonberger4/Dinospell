@@ -1,9 +1,7 @@
 import { lineKey, plainText, type Line, type Speech } from './lines';
 
-// Placeholder voice for milestone 1: the browser's built-in speech, pitched up
-// to sound like a friendly little robot. Milestone 2 replaces this with
-// pre-generated clips (free Kokoro voice + light robot effect) and clean
-// human recordings of the pure sounds.
+// Bip's voice: pre-made Kokoro clips (natural voice, no effect), with the
+// browser's built-in speech as a backup for any line without a clip.
 
 let voice: SpeechSynthesisVoice | null = null;
 
@@ -87,8 +85,7 @@ function speak(text: string, slow?: boolean): Promise<void> {
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
     u.lang = 'en-US';
-    // A small lift keeps Bip friendly without making words hard to understand.
-    u.pitch = 1.15;
+    u.pitch = 1;
     u.rate = slow ? 0.65 : 0.85;
     const done = () => resolve();
     u.onend = done;

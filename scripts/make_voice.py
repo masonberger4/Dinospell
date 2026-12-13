@@ -3,7 +3,7 @@
 Usage: python scripts/make_voice.py lines.json public/voice
 
 Reads the lines from scripts/list-lines.ts, makes one MP3 per line (skipping
-clips that already exist), adds a light robot effect, removes clips no longer
+clips that already exist), removes clips no longer
 used, and writes public/voice/manifest.json (line key -> file name).
 Runs in GitHub Actions (.github/workflows/voice.yml); no API keys or accounts.
 """
@@ -25,11 +25,9 @@ SLOW_SPEED = float(os.environ.get("BIP_SLOW_SPEED", "0.72"))
 # Pure letter sounds: extra slow, louder, and clean (no robot effect) so they are easy to hear.
 PURE_SPEED = float(os.environ.get("BIP_PURE_SPEED", "0.55"))
 PURE_FILTER = os.environ.get("BIP_PURE_FILTER", "volume=1.8,alimiter=limit=0.95")
-# Light robot effect: a 5% pitch lift (same speed) and a very short metallic echo.
-EFFECT = os.environ.get(
-    "BIP_EFFECT",
-    "asetrate=24000*1.05,aresample=24000,atempo=1/1.05,aecho=0.8:0.5:6:0.18",
-)
+# No voice effect: Mase prefers Bip's natural voice (the robot is the picture).
+# Set BIP_EFFECT to an ffmpeg audio filter to add one back.
+EFFECT = os.environ.get("BIP_EFFECT", "anull")
 RATE = 24000
 
 
