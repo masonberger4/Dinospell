@@ -6,6 +6,7 @@ import { applyOutcome, requeue, type Outcome, type QueueItem } from './engine/sc
 import { introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
+import { L } from './lines';
 import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent';
@@ -39,7 +40,7 @@ export default function App() {
     setCurrent(first);
     setMeetIdx(0);
     setScreen(p.meet.length ? 'meet' : 'play');
-    if (!p.meet.length) await say("Beep boop! Let's power up!");
+    if (!p.meet.length) await say(L.start());
   };
 
   const answer = (outcome: Outcome) => {
@@ -90,7 +91,7 @@ export default function App() {
     setProgress(p);
     setScreen('done');
     beep.win();
-    await say(`ROAR! You powered up Bip! You earned ${earned} stars!`);
+    await say(L.finish(earned));
   };
 
   if (screen === 'loading' || !progress) return <div className="app" />;
