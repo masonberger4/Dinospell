@@ -59,7 +59,7 @@ export function isDue(card: Card, session: number): boolean {
 
 /** How many new sounds to introduce, given last session's share answered with no help. */
 export function newSoundsAllowed(lastAccuracy: number | null): number {
-  if (lastAccuracy === null) return 2; // first session
+  if (lastAccuracy === null) return 3; // first session: s, a, t gives enough variety
   if (lastAccuracy < 0.7) return 0;
   if (lastAccuracy > 0.9) return 2;
   return 1;
@@ -85,7 +85,11 @@ export interface QueueItem {
  * (expanding retrieval). 'hint' brings it back once more after 2.
  */
 export function requeue(queue: QueueItem[], item: QueueItem, outcome: Outcome): QueueItem[] {
-  const q = [...queue];
+  // Answered right first time: no need to ask it again this session.
+  const q =
+    outcome === 'clean' && item.step === 0
+      ? queue.filter((i) => !(i.cardId === item.cardId && i.step === 0))
+      : [...queue];
   let gap: number | null = null;
   let step = item.step;
   if (outcome === 'shown') {
@@ -143,12 +147,11 @@ export function buildQueue(
   for (const c of fresh) {
     if (out.length < size + fresh.length) out.push({ cardId: c.id, step: 0 });
   }
-  // Early on there are only a few cards: give each up to 3 turns so the session isn't over in a blink.
-  const MIN_QUESTIONS = 8;
-  for (let round = 0; out.length < MIN_QUESTIONS && round < 2; round++) {
-    for (const c of shuffle(picked)) {
-      if (out.length >= MIN_QUESTIONS) break;
-      if (out.filter((i) => i.cardId === c.id).length < 3) out.push({ cardId: c.id, step: 0 });
+  // Never ask the same card twice in a row.
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].cardId === out[i - 1].cardId) {
+      const j = out.findIndex((x, k) => k > i && x.cardId !== out[i].cardId);
+      if (j > 0) [out[i], out[j]] = [out[j], out[i]];
     }
   }
   return out;

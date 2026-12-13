@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { soundOf, ALL_WORDS, wordReady } from '../content';
+import { soundOf, ALL_WORDS, graphemes, wordReady } from '../content';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say } from '../audio';
 import { L } from '../lines';
@@ -158,14 +158,17 @@ export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
 
 function distractorWords(target: string, introduced: string[]): string[] {
   const known = new Set(introduced);
-  const real = ALL_WORDS.filter((w) => w !== target && w.length === target.length && wordReady(w, known));
+  const parts = graphemes(target);
+  const real = ALL_WORDS.filter(
+    (w) => w !== target && graphemes(w).length === parts.length && wordReady(w, known),
+  );
   const picks = shuffle(real).slice(0, 2);
-  // Not enough real words yet: swap one letter for another known letter.
+  // Not enough real words yet: swap one sound for another known sound.
   let guard = 0;
   while (picks.length < 2 && guard++ < 50) {
-    const i = Math.floor(Math.random() * target.length);
+    const i = Math.floor(Math.random() * parts.length);
     const l = introduced[Math.floor(Math.random() * introduced.length)];
-    const w = target.slice(0, i) + l + target.slice(i + 1);
+    const w = [...parts.slice(0, i), l, ...parts.slice(i + 1)].join('');
     if (w !== target && !picks.includes(w)) picks.push(w);
   }
   return picks;
@@ -177,9 +180,10 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
   const [choices] = useState(() => shuffle([word, ...distractorWords(word, introduced)]));
   const [lit, setLit] = useState(-1);
   const soundOut = async () => {
-    for (let i = 0; i < word.length; i++) {
+    const parts = graphemes(word);
+    for (let i = 0; i < parts.length; i++) {
       setLit(i);
-      await say(L.pure(word[i]));
+      await say(L.pure(parts[i]));
     }
     setLit(-1);
     await say(L.wordSlow(word));
@@ -198,7 +202,7 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
             className={`tile word ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === word ? 'glow' : ''}`}
             onClick={() => ladder.pick(c, word)}
           >
-            {[...c].map((ch, i) => (
+            {graphemes(c).map((ch, i) => (
               <span key={i} className={c === word && lit === i ? 'lit' : ''}>
                 {ch}
               </span>

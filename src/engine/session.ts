@@ -45,8 +45,8 @@ export function planSession(progress: Progress, rand: () => number = Math.random
   const weakSounds = Object.values(cards).filter((c) => c.kind === 'sound' && c.seen && c.box <= 1).length;
   let allowed = newSoundsAllowed(progress.lastAccuracy);
   if (weakSounds >= MAX_WEAK_BEFORE_PAUSE) allowed = 0;
-  // Always have at least two sounds to choose between.
-  if (introduced.size < 2) allowed = Math.max(allowed, 2 - introduced.size);
+  // Always have at least three sounds to choose between.
+  if (introduced.size < 3) allowed = Math.max(allowed, 3 - introduced.size);
 
   const meet = SOUND_ORDER.filter((l) => !introduced.has(l)).slice(0, allowed);
   const newIds: string[] = [];

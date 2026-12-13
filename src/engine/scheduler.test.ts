@@ -59,8 +59,9 @@ describe('requeue (expanding retrieval in a session)', () => {
     out = requeue(q, { cardId: 'x', step: 3 }, 'clean');
     expect(out).toHaveLength(5);
   });
-  it('a clean first answer is not re-asked', () => {
+  it('a clean first answer is not re-asked, and drops its later repeat', () => {
     expect(requeue(q, { cardId: 'x', step: 0 }, 'clean')).toHaveLength(5);
+    expect(requeue(q, { cardId: 'c', step: 0 }, 'clean').map((i) => i.cardId)).toEqual(['a', 'b', 'd', 'e']);
   });
 });
 
@@ -90,21 +91,18 @@ describe('buildQueue', () => {
     expect(q.map((i) => i.cardId)).toContain('sound:s');
     expect(q.map((i) => i.cardId)).not.toContain('sound:a');
   });
-  it('asks each new card at least twice, and at most 3 times when cards are few', () => {
+  it('asks each new card twice, never back to back', () => {
     const cards = [newCard('sound', 's'), newCard('sound', 'a')];
     const q = buildQueue(cards, 1, ['sound:s', 'sound:a'], 10, seeded());
-    for (const id of ['sound:s', 'sound:a']) {
-      const n = q.filter((i) => i.cardId === id).length;
-      expect(n).toBeGreaterThanOrEqual(2);
-      expect(n).toBeLessThanOrEqual(3);
-    }
+    for (const id of ['sound:s', 'sound:a']) expect(q.filter((i) => i.cardId === id)).toHaveLength(2);
+    for (let i = 1; i < q.length; i++) expect(q[i].cardId).not.toBe(q[i - 1].cardId);
   });
 });
 
 describe('planSession', () => {
-  it('a child who knows nothing starts with s and a', () => {
+  it('a child who knows nothing starts with s, a and t', () => {
     const plan = planSession(emptyProgress(), seeded());
-    expect(plan.meet).toEqual(['s', 'a']);
+    expect(plan.meet).toEqual(['s', 'a', 't']);
     expect(plan.queue.length).toBeGreaterThan(0);
   });
 
@@ -131,5 +129,24 @@ describe('planSession', () => {
       a = applyOutcome(a, 'shown', session);
     }
     expect(a.dueSession).toBeLessThan(s.dueSession);
+  });
+});
+
+import { ALL_WORDS, STAGES, graphemes, wordReady } from '../content';
+
+describe('content', () => {
+  it('splits words into taught sounds', () => {
+    expect(graphemes('night')).toEqual(['n', 'igh', 't']);
+    expect(graphemes('buzz')).toEqual(['b', 'u', 'zz']);
+    expect(graphemes('quiz')).toEqual(['qu', 'i', 'z']);
+    expect(graphemes('sheep')).toEqual(['sh', 'ee', 'p']);
+  });
+  it('every word uses only sounds taught by its own stage or earlier', () => {
+    const known = new Set<string>();
+    for (const st of STAGES) {
+      st.sounds.forEach((s) => known.add(s.letter));
+      for (const w of st.words) expect(wordReady(w, known), `${w} in stage ${st.n}`).toBe(true);
+    }
+    expect(new Set(ALL_WORDS).size).toBeGreaterThan(90);
   });
 });
