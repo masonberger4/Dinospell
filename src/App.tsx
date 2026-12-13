@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react';
+import { Bip } from './components/Bip';
+import { BlendIt, MeetSound, SoundHunt } from './components/Activities';
+import { Parent } from './components/Parent';
+import { applyOutcome, requeue, type Outcome, type QueueItem } from './engine/scheduler';
+import { introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
+import { loadProgress, saveProgress } from './storage';
+import { beep, say, stopSpeaking } from './audio';
+import './index.css';
+
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent';
+
+export default function App() {
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [screen, setScreen] = useState<Screen>('loading');
+  const [plan, setPlan] = useState<SessionPlan | null>(null);
+  const [meetIdx, setMeetIdx] = useState(0);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [current, setCurrent] = useState<QueueItem | null>(null);
+  const [qKey, setQKey] = useState(0);
+  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>() });
+
+  useEffect(() => {
+    loadProgress().then((p) => {
+      setProgress(p);
+      setScreen('home');
+    });
+  }, []);
+
+  const startSession = async () => {
+    if (!progress) return;
+    beep.tap();
+    const p = planSession(progress);
+    setPlan(p);
+    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set() };
+    const rest = [...p.queue];
+    const first = rest.shift() ?? null;
+    setQueue(rest);
+    setCurrent(first);
+    setMeetIdx(0);
+    setScreen(p.meet.length ? 'meet' : 'play');
+    if (!p.meet.length) await say("Beep boop! Let's power up!");
+  };
+
+  const answer = (outcome: Outcome) => {
+    if (!plan || !current || !progress) return;
+    const s = stats.current;
+    s.questions++;
+    let cards = plan.cards;
+    // Only the first answer of a card in a session moves it between boxes.
+    if (!s.scored.has(current.cardId)) {
+      s.scored.add(current.cardId);
+      if (outcome === 'clean') s.clean++;
+      cards = { ...cards, [current.cardId]: applyOutcome(cards[current.cardId], outcome, plan.session) };
+      const updated = { ...plan, cards };
+      setPlan(updated);
+      saveProgress({ ...progress, cards });
+    }
+    const rest = requeue(queue, current, outcome);
+    const next = rest.shift() ?? null;
+    setQueue(rest);
+    setCurrent(next);
+    setQKey((k) => k + 1);
+    if (!next) finish(cards);
+  };
+
+  const finish = async (cards: SessionPlan['cards']) => {
+    if (!progress || !plan) return;
+    const s = stats.current;
+    const scored = s.scored.size || 1;
+    const earned = s.questions;
+    const p: Progress = {
+      ...progress,
+      cards,
+      sessions: plan.session,
+      lastAccuracy: s.clean / scored,
+      stars: progress.stars + earned,
+      history: [
+        ...progress.history,
+        {
+          session: plan.session,
+          date: new Date().toISOString(),
+          questions: s.questions,
+          clean: s.clean,
+          minutes: Math.round((Date.now() - s.start) / 60000),
+        },
+      ],
+    };
+    await saveProgress(p);
+    setProgress(p);
+    setScreen('done');
+    beep.win();
+    await say(`ROAR! You powered up Bip! You earned ${earned} stars!`);
+  };
+
+  if (screen === 'loading' || !progress) return <div className="app" />;
+
+  const introduced = plan ? [...introducedLetters(plan.cards), ...plan.meet] : [];
+  const card = plan && current ? plan.cards[current.cardId] : null;
+
+  return (
+    <div className="app">
+      <header>
+        <span className="logo">Dinospell</span>
+        <span className="stars">⭐ {progress.stars}</span>
+        {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
+        {(screen === 'play' || screen === 'meet') && (
+          <button
+            className="home-btn"
+            aria-label="Home"
+            onClick={() => {
+              stopSpeaking();
+              loadProgress().then(setProgress);
+              setScreen('home');
+            }}
+          >
+            🏠
+          </button>
+        )}
+      </header>
+
+      {screen === 'home' && (
+        <main className="home">
+          <Bip mood="happy" size={300} />
+          <button className="play" onClick={startSession} aria-label="Play">
+            ▶
+          </button>
+        </main>
+      )}
+
+      {screen === 'meet' && plan && (
+        <MeetSound
+          key={plan.meet[meetIdx]}
+          letter={plan.meet[meetIdx]}
+          onNext={() => {
+            beep.tap();
+            if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
+            else setScreen('play');
+          }}
+        />
+      )}
+
+      {screen === 'play' && card && (
+        <>
+          <Progressbar done={stats.current.questions} left={queue.length + 1} />
+          {card.kind === 'sound' ? (
+            <SoundHunt key={qKey} card={card} introduced={introduced} onDone={answer} />
+          ) : (
+            <BlendIt key={qKey} card={card} introduced={introduced} onDone={answer} />
+          )}
+        </>
+      )}
+
+      {screen === 'done' && (
+        <main className="home">
+          <Bip mood="cheer" size={280} />
+          <div className="earned">{'⭐'.repeat(Math.min(stats.current.questions, 15))}</div>
+          <button className="play" onClick={() => setScreen('home')} aria-label="Done">
+            ✔
+          </button>
+        </main>
+      )}
+
+      {screen === 'parent' && (
+        <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} />
+      )}
+    </div>
+  );
+}
+
+function Progressbar({ done, left }: { done: number; left: number }) {
+  const pct = (done / (done + left)) * 100;
+  return (
+    <div className="bar" aria-hidden>
+      <div style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** Parent area: press and hold for 3 seconds so the child does not wander in. */
+function HoldGear({ onOpen }: { onOpen: () => void }) {
+  const t = useRef<number | undefined>(undefined);
+  const [holding, setHolding] = useState(false);
+  const start = () => {
+    setHolding(true);
+    t.current = window.setTimeout(onOpen, 3000);
+  };
+  const stop = () => {
+    setHolding(false);
+    window.clearTimeout(t.current);
+  };
+  return (
+    <button
+      className={`gear ${holding ? 'holding' : ''}`}
+      aria-label="Grown-ups: press and hold"
+      title="Grown-ups: press and hold for 3 seconds"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+    >
+      ⚙
+    </button>
+  );
+}
