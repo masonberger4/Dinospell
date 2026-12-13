@@ -1,3 +1,5 @@
+import { lineKey, plainText, type Line } from './lines';
+
 // Placeholder voice for milestone 1: the browser's built-in speech, pitched up
 // to sound like a friendly little robot. Milestone 2 replaces this with
 // pre-generated clips (free Kokoro voice + light robot effect) and clean
@@ -25,17 +27,57 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
+// Recorded clips (made ahead of time by scripts/make_voice.py) are listed in
+// public/voice/manifest.json. Lines without a clip fall back to the browser voice.
+let manifest: Record<string, string> = {};
+const manifestReady = fetch('./voice/manifest.json')
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((m) => {
+    manifest = m;
+  })
+  .catch(() => {});
+
+let current: HTMLAudioElement | null = null;
+
 /** Speak a line in Bip's voice. Resolves when finished (or after a timeout). */
-export function say(text: string, opts: { slow?: boolean } = {}): Promise<void> {
+export async function say(line: Line): Promise<void> {
+  await manifestReady;
+  stopSpeaking();
+  const file = manifest[lineKey(line)];
+  if (file) {
+    const ok = await playClip(`./voice/${file}`);
+    if (ok) return;
+  }
+  return speak(plainText(line.text), line.slow);
+}
+
+function playClip(src: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const a = new Audio(src);
+    current = a;
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    a.onended = () => done(true);
+    a.onerror = () => done(false);
+    a.onpause = () => done(true);
+    a.play().catch(() => done(false));
+    setTimeout(() => done(true), 15000);
+  });
+}
+
+function speak(text: string, slow?: boolean): Promise<void> {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) return resolve();
-    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
     u.lang = 'en-US';
     // A small lift keeps Bip friendly without making words hard to understand.
     u.pitch = 1.15;
-    u.rate = opts.slow ? 0.65 : 0.85;
+    u.rate = slow ? 0.65 : 0.85;
     const done = () => resolve();
     u.onend = done;
     u.onerror = done;
@@ -45,6 +87,10 @@ export function say(text: string, opts: { slow?: boolean } = {}): Promise<void> 
 }
 
 export function stopSpeaking(): void {
+  if (current) {
+    current.pause();
+    current = null;
+  }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 

@@ -1,0 +1,43 @@
+name: Make Bip's voice
+
+# Generates voice clips for every line in src/lines.ts with the free Kokoro
+# model and commits them to the branch it runs on. It runs on its own when a
+# branch changes the spoken lines, and can be run from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - src/lines.ts
+      - src/content.ts
+      - scripts/make_voice.py
+      - .github/workflows/voice.yml
+
+permissions:
+  contents: write
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/list-lines.ts > "$RUNNER_TEMP/lines.json"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: pip install "kokoro>=0.9.4" soundfile numpy
+      - run: python scripts/make_voice.py "$RUNNER_TEMP/lines.json" public/voice
+      - name: Commit clips
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/voice
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update Bip's voice clips"
+          git push

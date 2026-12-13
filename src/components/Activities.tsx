@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { soundOf, ALL_WORDS, wordReady } from '../content';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say } from '../audio';
+import { L } from '../lines';
 import { Bip, type Mood } from './Bip';
 
 function shuffle<T>(xs: T[]): T[] {
@@ -21,9 +22,9 @@ export function MeetSound({ letter, onNext }: { letter: string; onNext: () => vo
   useEffect(() => {
     let live = true;
     (async () => {
-      await say(`Beep boop! A new sound battery! This letter says ${s.say}.`);
+      await say(L.meetIntro(letter));
       if (!live) return;
-      await say('Tap the letter to hear it again.');
+      await say(L.meetTap());
       if (live) {
         setMood('happy');
         setReady(true);
@@ -32,7 +33,7 @@ export function MeetSound({ letter, onNext }: { letter: string; onNext: () => vo
     return () => {
       live = false;
     };
-  }, [letter, s.say]);
+  }, [letter]);
   return (
     <div className="activity">
       <Bip mood={mood} size={180} />
@@ -42,7 +43,7 @@ export function MeetSound({ letter, onNext }: { letter: string; onNext: () => vo
           onClick={() => {
             beep.tap();
             setMood('talk');
-            say(s.say).then(() => setMood('happy'));
+            say(L.sound(letter)).then(() => setMood('happy'));
           }}
         >
           {letter}
@@ -99,7 +100,7 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
       beep.yes();
       setMood('cheer');
       const outcome = shown ? 'shown' : classify(wrong.length, performance.now() - start.current);
-      const praise = shown ? 'You got it!' : wrong.length ? 'Yes! You kept trying!' : 'Beep boop, yes!';
+      const praise = L.praise(shown ? 'shown' : wrong.length ? 'tried' : 'clean');
       await say(praise);
       onDone(outcome);
       return;
@@ -112,7 +113,7 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
     if (next.length >= 2) {
       setShown(true);
       await hint();
-      await say('This one! Tap it.');
+      await say(L.showIt());
     } else {
       await hint();
     }
@@ -126,19 +127,18 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
 /** Sound hunt: hear a sound, tap the matching letter. */
 export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
   const target = card.target;
-  const s = soundOf(target);
   const [choices] = useState(() =>
     shuffle([target, ...shuffle(introduced.filter((l) => l !== target)).slice(0, 2)]),
   );
   const ladder = useLadder(
-    () => say(`Find the letter that says ${s.say}.`),
-    () => say(`Listen. ${s.say}.`, { slow: true }),
+    () => say(L.huntPrompt(target)),
+    () => say(L.huntHint(target)),
     onDone,
   );
   return (
     <div className="activity">
       <Bip mood={ladder.mood} size={170} />
-      <button className="replay" onClick={() => say(s.say)} aria-label="Hear the sound again">
+      <button className="replay" onClick={() => say(L.sound(target))} aria-label="Hear the sound again">
         🔊
       </button>
       <div className="choices">
@@ -179,16 +179,16 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
   const soundOut = async () => {
     for (let i = 0; i < word.length; i++) {
       setLit(i);
-      await say(soundOf(word[i]).say.split(',')[0], { slow: true });
+      await say(L.pure(word[i]));
     }
     setLit(-1);
-    await say(word, { slow: true });
+    await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(`Which word says... ${word}?`), soundOut, onDone);
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone);
   return (
     <div className="activity">
       <Bip mood={ladder.mood} size={170} />
-      <button className="replay" onClick={() => say(word)} aria-label="Hear the word again">
+      <button className="replay" onClick={() => say(L.word(word))} aria-label="Hear the word again">
         🔊
       </button>
       <div className="choices words">

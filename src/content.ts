@@ -7,10 +7,10 @@ export interface Sound {
   emoji: string;
   keyword: string;
   /**
-   * Placeholder spoken form until the clean human recordings are added.
-   * Browser voices cannot say a pure sound, so they say the sound plus a key word.
+   * The pure sound, in Kokoro's pronunciation markup: [shown text](/IPA phonemes/).
+   * The browser fallback voice reads only the shown text.
    */
-  say: string;
+  pure: string;
 }
 
 export interface Stage {
@@ -23,20 +23,20 @@ export const STAGES: Stage[] = [
   {
     n: 1,
     sounds: [
-      { letter: 's', emoji: '🐍', keyword: 'snake', say: 'sss, like snake' },
-      { letter: 'a', emoji: '🍎', keyword: 'apple', say: 'a, like apple' },
-      { letter: 't', emoji: '🐯', keyword: 'tiger', say: 't, like tiger' },
-      { letter: 'p', emoji: '🐷', keyword: 'pig', say: 'p, like pig' },
+      { letter: 's', emoji: '🐍', keyword: 'snake', pure: '[sss](/sss/)' },
+      { letter: 'a', emoji: '🍎', keyword: 'apple', pure: '[a](/æ/)' },
+      { letter: 't', emoji: '🐯', keyword: 'tiger', pure: '[t](/t/)' },
+      { letter: 'p', emoji: '🐷', keyword: 'pig', pure: '[p](/p/)' },
     ],
     words: ['at', 'sat', 'pat', 'tap', 'sap'],
   },
   {
     n: 2,
     sounds: [
-      { letter: 'i', emoji: '🐛', keyword: 'insect', say: 'i, like insect' },
-      { letter: 'n', emoji: '🪺', keyword: 'nest', say: 'nnn, like nest' },
-      { letter: 'm', emoji: '🌙', keyword: 'moon', say: 'mmm, like moon' },
-      { letter: 'd', emoji: '🐶', keyword: 'dog', say: 'd, like dog' },
+      { letter: 'i', emoji: '🐛', keyword: 'insect', pure: '[i](/ɪ/)' },
+      { letter: 'n', emoji: '🪺', keyword: 'nest', pure: '[nnn](/nnn/)' },
+      { letter: 'm', emoji: '🌙', keyword: 'moon', pure: '[mmm](/mmm/)' },
+      { letter: 'd', emoji: '🐶', keyword: 'dog', pure: '[d](/d/)' },
     ],
     words: ['it', 'in', 'sit', 'pin', 'tin', 'man', 'map', 'mat', 'nap', 'dad', 'dip', 'pit'],
   },
