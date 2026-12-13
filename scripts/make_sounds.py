@@ -171,8 +171,8 @@ SHORT, LONG, HELD = 0.55, 0.75, 0.7
 RECIPES = {
     "p": ("release", "ˈæp", {}), "t": ("release", "ˈæt", {}), "k": ("release", "ˈæk", {}),
     "ch": ("release", "ˈæʧ", {}), "ks": ("release", "ˈæks", {}),
-    "b": ("onset", "ˈɑ. bˈʌ", {"burst": 1, "len": 0.075}), "d": ("onset", "ˈɑ. dˈʌ", {"burst": 1, "len": 0.075}),
-    "g": ("onset", "ˈɑ. ɡˈʌ", {"burst": 1, "len": 0.08}), "j": ("onset", "ˈɑ. ʤˈʌ", {"burst": 1, "len": 0.15}),
+    "b": ("onset", "ˈɑ. bˈʌ", {"burst": 1, "len": 0.14}), "d": ("onset", "ˈɑ. dˈʌ", {"burst": 1, "len": 0.14}),
+    "g": ("onset", "ˈɑ. ɡˈʌ", {"burst": 1, "len": 0.14}), "j": ("onset", "ˈɑ. ʤˈʌ", {"burst": 1, "len": 0.18}),
     "kw": ("onset", "ˈɑ. kwˈɪ", {"burst": 1, "len": 0.2}),
     "w": ("onset", "ˈɑ. wˈʌ", {"len": 0.2}), "y": ("onset", "ˈɑ. jˈʌ", {"len": 0.2}),
     "h": ("breath", "ˈɑ, hˈʌ", {"tail": 0.05}),
@@ -213,7 +213,9 @@ def build(sound_id: str) -> np.ndarray:
         w = after_pause(a)
         if o.get("burst"):
             w = w[max(burst_onset(w) - 1, 0) * HOP:]
-        x = fade(w[: T(o["len"])], 0.006, 0.05)
+        # Fade the vowel out over most of its length, so it is heard as part of the
+        # consonant ("g") rather than as a separate "uh".
+        x = fade(w[: T(o["len"])], 0.006, o["len"] * 0.55)
     elif how == "breath":
         h = band_db(a, 2500, 12000) - band_db(a, 200, 1500)
         s, e = longest([r for r in runs(h > -5) if r[0] > 10])
@@ -231,9 +233,10 @@ def build(sound_id: str) -> np.ndarray:
 def main() -> None:
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    pad = np.zeros(T(0.03), np.float32)
+    # Leading silence: browsers can swallow the first moments of a clip as it starts.
+    lead, tail = np.zeros(T(0.15), np.float32), np.zeros(T(0.05), np.float32)
     for sid in sys.argv[2:] or RECIPES:
-        x = np.concatenate([pad, build(sid), pad])
+        x = np.concatenate([lead, build(sid), tail])
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             sf.write(tmp.name, x, SR)
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-ac", "1", "-b:a", "96k",
