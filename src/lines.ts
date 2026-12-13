@@ -5,20 +5,32 @@ import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
 export interface Line {
   text: string;
   slow?: boolean;
+  /** A pure letter sound: made extra slow, louder and with no robot effect. */
+  pure?: boolean;
 }
 
-const soundSay = (letter: string) => {
-  const s = soundOf(letter);
-  return `${s.pure}, like ${s.keyword}`;
+/** Something Bip says: one clip, or several played in a row with short pauses. */
+export type Speech = Line | Line[];
+
+/** The sound said twice, slowly and clearly: "sss ... sss". */
+const pureTwice = (letter: string): Line => {
+  const p = soundOf(letter).pure;
+  return { text: `${p}... ${p}.`, pure: true };
 };
+const likeWord = (letter: string): Line => ({ text: `Like ${soundOf(letter).keyword}.` });
 
 export const L = {
-  pure: (letter: string): Line => ({ text: `${soundOf(letter).pure}.`, slow: true }),
-  sound: (letter: string): Line => ({ text: `${soundSay(letter)}.` }),
-  meetIntro: (letter: string): Line => ({ text: `Beep boop! A new sound battery! This letter says ${soundSay(letter)}.` }),
+  /** The sound once, for blending a word sound by sound. */
+  pure: (letter: string): Line => ({ text: `${soundOf(letter).pure}.`, pure: true }),
+  sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
+  meetIntro: (letter: string): Speech => [
+    { text: 'Beep boop! A new sound battery! This letter says:' },
+    pureTwice(letter),
+    likeWord(letter),
+  ],
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
-  huntPrompt: (letter: string): Line => ({ text: `Find the letter that says ${soundSay(letter)}.` }),
-  huntHint: (letter: string): Line => ({ text: `Listen. ${soundSay(letter)}.`, slow: true }),
+  huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter)],
+  huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
   blendPrompt: (word: string): Line => ({ text: `Which word says... ${word}?` }),
   word: (word: string): Line => ({ text: `${word}.` }),
   wordSlow: (word: string): Line => ({ text: `${word}.`, slow: true }),
@@ -27,6 +39,10 @@ export const L = {
   }),
   showIt: (): Line => ({ text: 'This one! Tap it.' }),
   start: (): Line => ({ text: "Beep boop! Let's power up!" }),
+  shop: (): Line => ({ text: 'Welcome to the sticker shop! Tap a sticker to buy it with your stars.' }),
+  needStars: (): Line => ({ text: 'Ooh, that one needs more stars. Play again to earn more!' }),
+  bought: (): Line => ({ text: 'Beep boop! Great choice! It is in your sticker tray.' }),
+  scene: (): Line => ({ text: 'Tap a sticker, then tap the picture to stick it on!' }),
   finish: (stars: number): Line => ({ text: `ROAR! You powered up Bip! You earned ${stars} stars!` }),
 };
 
@@ -34,18 +50,19 @@ export const L = {
 export const MAX_STARS_LINE = 40;
 
 export function allLines(): Line[] {
-  const out: Line[] = [];
+  const out: Speech[] = [];
   for (const { letter } of ALL_SOUNDS) {
     out.push(L.pure(letter), L.sound(letter), L.meetIntro(letter), L.huntPrompt(letter), L.huntHint(letter));
   }
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
   out.push(L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
+  out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
-  return out;
+  return out.flat();
 }
 
 /** The key a clip is stored under. */
-export const lineKey = (l: Line) => `${l.slow ? 'slow|' : ''}${l.text}`;
+export const lineKey = (l: Line) => `${l.pure ? 'pure|' : ''}${l.slow ? 'slow|' : ''}${l.text}`;
 
 /** What a voice without Kokoro's markup should read: "[sss](/sss/)" becomes "sss". */
 export const plainText = (text: string) => text.replace(/\[([^\]]+)\]\(\/[^)]*\/\)/g, '$1');

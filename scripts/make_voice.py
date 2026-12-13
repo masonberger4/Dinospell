@@ -22,6 +22,9 @@ from kokoro import KPipeline
 VOICE = os.environ.get("BIP_VOICE", "af_heart")
 SPEED = float(os.environ.get("BIP_SPEED", "0.92"))
 SLOW_SPEED = float(os.environ.get("BIP_SLOW_SPEED", "0.72"))
+# Pure letter sounds: extra slow, louder, and clean (no robot effect) so they are easy to hear.
+PURE_SPEED = float(os.environ.get("BIP_PURE_SPEED", "0.55"))
+PURE_FILTER = os.environ.get("BIP_PURE_FILTER", "volume=1.8,alimiter=limit=0.95")
 # Light robot effect: a 5% pitch lift (same speed) and a very short metallic echo.
 EFFECT = os.environ.get(
     "BIP_EFFECT",
@@ -32,6 +35,8 @@ RATE = 24000
 
 def file_for(key: str) -> str:
     settings = f"{VOICE}|{SPEED}|{SLOW_SPEED}|{EFFECT}"
+    if key.startswith("pure|"):
+        settings = f"{VOICE}|{PURE_SPEED}|{PURE_FILTER}"
     return hashlib.sha1(f"{settings}|{key}".encode()).hexdigest()[:12] + ".mp3"
 
 
@@ -49,7 +54,8 @@ def main() -> None:
         dest = os.path.join(out_dir, name)
         if os.path.exists(dest):
             continue
-        speed = SLOW_SPEED if line["slow"] else SPEED
+        pure = line.get("pure", False)
+        speed = PURE_SPEED if pure else SLOW_SPEED if line["slow"] else SPEED
         chunks = [a for _, _, a in pipe(line["text"], voice=VOICE, speed=speed) if a is not None]
         if not chunks:
             print(f"WARN no audio for {line['key']!r}", file=sys.stderr)
@@ -60,7 +66,7 @@ def main() -> None:
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             sf.write(tmp.name, audio, RATE)
             subprocess.run(
-                ["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-af", EFFECT,
+                ["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-af", PURE_FILTER if pure else EFFECT,
                  "-ac", "1", "-b:a", "64k", dest],
                 check=True,
             )
