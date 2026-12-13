@@ -5,12 +5,17 @@
 
 let voice: SpeechSynthesisVoice | null = null;
 
+/** Clearest voices first: Edge's "Natural" voices, then Chrome's Google voice, then macOS voices. */
+const PREFERRED = [/natural/i, /google us english/i, /\b(aria|jenny|ava|samantha|allison|susan)\b/i];
+
 function pickVoice(): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis?.getVoices() ?? [];
-  const us = voices.filter((v) => v.lang === 'en-US');
-  return (
-    us.find((v) => /samantha|aria|jenny|google us english/i.test(v.name)) ?? us[0] ?? voices[0] ?? null
-  );
+  const us = voices.filter((v) => v.lang.replace('_', '-') === 'en-US');
+  for (const re of PREFERRED) {
+    const v = us.find((x) => re.test(x.name));
+    if (v) return v;
+  }
+  return us[0] ?? voices.find((v) => v.lang.startsWith('en')) ?? null;
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -28,8 +33,9 @@ export function say(text: string, opts: { slow?: boolean } = {}): Promise<void> 
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
     u.lang = 'en-US';
-    u.pitch = 1.7;
-    u.rate = opts.slow ? 0.7 : 0.95;
+    // A small lift keeps Bip friendly without making words hard to understand.
+    u.pitch = 1.15;
+    u.rate = opts.slow ? 0.65 : 0.85;
     const done = () => resolve();
     u.onend = done;
     u.onerror = done;
