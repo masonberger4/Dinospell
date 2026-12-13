@@ -115,7 +115,21 @@ export function Shop({
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 3;
 
-/** The sticker scene: place stickers from the tray, drag them, resize, flip or put them back. */
+/** A sticker picked up from the tray, sized and flipped before it is stuck down. */
+interface Held {
+  index: number;
+  scale: number;
+  flip: boolean;
+}
+
+const stickerTransform = (scale: number, flip: boolean) =>
+  `translate(-50%, -50%) scale(${flip ? -scale : scale}, ${scale})`;
+
+/**
+ * The sticker scene, which works like real stickers: pick one from the tray, make it bigger,
+ * smaller or flip it, then tap the picture to stick it down. Once stuck it cannot move or change;
+ * the only thing left to do is peel it off, which throws it away.
+ */
 export function Scene({
   progress,
   onChange,
@@ -126,9 +140,9 @@ export function Scene({
   onShop: () => void;
 }) {
   const board = useRef<HTMLDivElement>(null);
-  const [holding, setHolding] = useState<number | null>(null); // tray index picked up
+  const [held, setHeld] = useState<Held | null>(null);
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const drag = useRef<{ uid: string; dx: number; dy: number } | null>(null);
   const tray = progress.tray ?? [];
   const placed = progress.scene ?? [];
 
@@ -139,99 +153,109 @@ export function Scene({
     return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
   };
 
-  const placeHere = (e: React.PointerEvent) => {
-    if (holding === null) {
+  const stickHere = (e: React.PointerEvent) => {
+    if (held === null) {
       setSelected(null);
       return;
     }
     const { x, y } = pos(e);
     const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const next = [...placed, { uid, sticker: tray[holding], x, y, scale: 1, flip: false }];
+    const next = [...placed, { uid, sticker: tray[held.index], x, y, scale: held.scale, flip: held.flip }];
     beep.tap();
     save(
       next,
-      tray.filter((_, i) => i !== holding),
+      tray.filter((_, i) => i !== held.index),
     );
-    setHolding(null);
-    setSelected(null);
+    setHeld(null);
+    setHover(null);
   };
 
-  const update = (uid: string, f: (p: Placed) => Placed) => save(placed.map((p) => (p.uid === uid ? f(p) : p)));
+  const resize = (f: number) =>
+    setHeld((h) => h && { ...h, scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, h.scale * f)) });
   const sel = placed.find((p) => p.uid === selected);
+  const heldArt = held !== null ? stickerById(tray[held.index])?.art : null;
 
   return (
     <main className="scene-wrap">
       <div
         ref={board}
-        className={`scene ${holding !== null ? 'placing' : ''}`}
-        onPointerDown={placeHere}
-        onPointerMove={(e) => {
-          if (!drag.current) return;
-          const { x, y } = pos(e);
-          const d = drag.current;
-          update(d.uid, (p) => ({
-            ...p,
-            x: Math.min(100, Math.max(0, x - d.dx)),
-            y: Math.min(100, Math.max(0, y - d.dy)),
-          }));
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerLeave={() => (drag.current = null)}
+        className={`scene ${held !== null ? 'placing' : ''}`}
+        onPointerDown={stickHere}
+        onPointerMove={(e) => held !== null && e.pointerType === 'mouse' && setHover(pos(e))}
+        onPointerLeave={() => setHover(null)}
       >
         <SceneBackground />
         {placed.map((p) => (
           <div
             key={p.uid}
             className={`placed ${p.uid === selected ? 'sel' : ''}`}
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              transform: `translate(-50%, -50%) scale(${p.flip ? -p.scale : p.scale}, ${p.scale})`,
-            }}
+            style={{ left: `${p.x}%`, top: `${p.y}%`, transform: stickerTransform(p.scale, p.flip) }}
             onPointerDown={(e) => {
-              if (holding !== null) return;
+              if (held !== null) return; // let the tap stick the held sticker on top
               e.stopPropagation();
-              const { x, y } = pos(e);
-              drag.current = { uid: p.uid, dx: x - p.x, dy: y - p.y };
-              setSelected(p.uid);
+              beep.tap();
+              setSelected(p.uid === selected ? null : p.uid);
             }}
           >
             {stickerById(p.sticker)?.art}
           </div>
         ))}
+        {held && hover && heldArt && (
+          <div
+            className="placed ghost"
+            style={{ left: `${hover.x}%`, top: `${hover.y}%`, transform: stickerTransform(held.scale, held.flip) }}
+          >
+            {heldArt}
+          </div>
+        )}
       </div>
 
       <div className="scene-tools">
-        {sel ? (
+        {held && heldArt ? (
           <>
-            <button
-              aria-label="Smaller"
-              onClick={() => update(sel.uid, (p) => ({ ...p, scale: Math.max(MIN_SCALE, p.scale / 1.25) }))}
-            >
+            <div className="held-preview" aria-label="Sticker in my hand">
+              <span style={{ fontSize: `${Math.round(20 + 24 * held.scale)}px` }}>
+                <span className="flipper" style={{ transform: `scaleX(${held.flip ? -1 : 1})` }}>
+                  {heldArt}
+                </span>
+              </span>
+            </div>
+            <button aria-label="Smaller" onClick={() => resize(1 / 1.25)} disabled={held.scale <= MIN_SCALE}>
               ➖
             </button>
-            <button
-              aria-label="Bigger"
-              onClick={() => update(sel.uid, (p) => ({ ...p, scale: Math.min(MAX_SCALE, p.scale * 1.25) }))}
-            >
+            <button aria-label="Bigger" onClick={() => resize(1.25)} disabled={held.scale >= MAX_SCALE}>
               ➕
             </button>
-            <button aria-label="Flip" onClick={() => update(sel.uid, (p) => ({ ...p, flip: !p.flip }))}>
+            <button aria-label="Flip" onClick={() => setHeld({ ...held, flip: !held.flip })}>
               ↔️
             </button>
             <button
-              aria-label="Put back"
+              aria-label="Put it back in the tray"
               onClick={() => {
-                save(
-                  placed.filter((p) => p.uid !== sel.uid),
-                  [...tray, sel.sticker],
-                );
+                setHeld(null);
+                setHover(null);
+              }}
+            >
+              ↩️
+            </button>
+          </>
+        ) : sel ? (
+          <>
+            <div className="held-preview peel" aria-hidden>
+              <span>{stickerById(sel.sticker)?.art}</span>
+            </div>
+            <button
+              className="peel-btn"
+              aria-label="Peel off and throw away"
+              onClick={() => {
+                beep.oops();
+                save(placed.filter((p) => p.uid !== sel.uid));
                 setSelected(null);
               }}
             >
               🗑️
             </button>
-            <button aria-label="Done" onClick={() => setSelected(null)}>
+            <button aria-label="Keep it" onClick={() => setSelected(null)}>
               ✔
             </button>
           </>
@@ -242,10 +266,11 @@ export function Scene({
               {tray.map((id, i) => (
                 <button
                   key={`${id}-${i}`}
-                  className={`tray-item ${holding === i ? 'holding' : ''}`}
+                  className="tray-item"
                   onClick={() => {
                     beep.tap();
-                    setHolding(holding === i ? null : i);
+                    setSelected(null);
+                    setHeld({ index: i, scale: 1, flip: false });
                   }}
                   aria-label={stickerById(id)?.name}
                 >
