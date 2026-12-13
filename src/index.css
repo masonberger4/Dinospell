@@ -436,8 +436,15 @@ header {
   position: absolute;
   font-size: clamp(40px, 7vw, 80px);
   line-height: 1;
-  cursor: grab;
+  cursor: pointer;
   user-select: none;
+}
+.scene.placing .placed {
+  cursor: copy;
+}
+.placed.ghost {
+  opacity: 0.55;
+  pointer-events: none;
 }
 .placed.sel {
   filter: drop-shadow(0 0 8px var(--sun)) drop-shadow(0 0 4px #fff);
@@ -447,6 +454,38 @@ header {
   align-items: center;
   gap: 14px;
   min-height: 96px;
+}
+.held-preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92px;
+  overflow: hidden;
+  background: #fff8dc;
+  border: 4px dashed var(--sun);
+  border-radius: 20px;
+  line-height: 1;
+}
+.held-preview span {
+  display: inline-block;
+}
+.held-preview > span {
+  font-size: 56px;
+  animation: pulse 0.9s ease-in-out infinite;
+}
+.held-preview.peel {
+  background: rgba(255, 255, 255, 0.7);
+  border-style: solid;
+}
+.held-preview.peel > span {
+  animation: none;
+}
+.scene-tools > button:disabled {
+  opacity: 0.35;
+}
+.scene-tools > button.peel-btn {
+  border-color: #e85a4f;
 }
 .scene-tools > button:not(.shop-btn):not(.print-btn) {
   width: 84px;
@@ -478,11 +517,6 @@ header {
   border: 4px solid transparent;
   border-radius: 16px;
   line-height: 1.1;
-}
-.tray-item.holding {
-  border-color: var(--sun);
-  background: #fff8dc;
-  animation: pulse 0.9s ease-in-out infinite;
 }
 
 @media print {
