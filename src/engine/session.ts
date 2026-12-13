@@ -1,0 +1,69 @@
+import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
+import { buildQueue, newCard, newSoundsAllowed, type Card, type QueueItem } from './scheduler';
+
+export interface Progress {
+  version: 1;
+  /** Sessions finished so far. The next session is number `sessions + 1`. */
+  sessions: number;
+  /** Share answered with no help in the last session, or null before the first. */
+  lastAccuracy: number | null;
+  cards: Record<string, Card>;
+  stars: number;
+  history: { session: number; date: string; questions: number; clean: number; minutes: number }[];
+}
+
+export function emptyProgress(): Progress {
+  return { version: 1, sessions: 0, lastAccuracy: null, cards: {}, stars: 0, history: [] };
+}
+
+export interface SessionPlan {
+  session: number;
+  /** Letters to introduce with "Meet the sound" before questions start. */
+  meet: string[];
+  queue: QueueItem[];
+  cards: Record<string, Card>;
+}
+
+export const SESSION_QUESTIONS = 10;
+/** Pause new sounds while this many introduced sounds are still weak (box 0 or 1). */
+const MAX_WEAK_BEFORE_PAUSE = 3;
+const NEW_WORDS_PER_SESSION = 2;
+
+export function introducedLetters(cards: Record<string, Card>): Set<string> {
+  return new Set(
+    Object.values(cards)
+      .filter((c) => c.kind === 'sound' && c.seen)
+      .map((c) => c.target),
+  );
+}
+
+export function planSession(progress: Progress, rand: () => number = Math.random): SessionPlan {
+  const session = progress.sessions + 1;
+  const cards: Record<string, Card> = { ...progress.cards };
+  const introduced = introducedLetters(cards);
+
+  const weakSounds = Object.values(cards).filter((c) => c.kind === 'sound' && c.seen && c.box <= 1).length;
+  let allowed = newSoundsAllowed(progress.lastAccuracy);
+  if (weakSounds >= MAX_WEAK_BEFORE_PAUSE) allowed = 0;
+  // Always have at least two sounds to choose between.
+  if (introduced.size < 2) allowed = Math.max(allowed, 2 - introduced.size);
+
+  const meet = SOUND_ORDER.filter((l) => !introduced.has(l)).slice(0, allowed);
+  const newIds: string[] = [];
+  for (const l of meet) {
+    const c = cards[`sound:${l}`] ?? newCard('sound', l);
+    cards[c.id] = c;
+    newIds.push(c.id);
+  }
+
+  // New words use only sounds met in earlier sessions, so blending builds on known ground.
+  const readyWords = ALL_WORDS.filter((w) => wordReady(w, introduced) && !cards[`read:${w}`]?.seen);
+  for (const w of readyWords.slice(0, NEW_WORDS_PER_SESSION)) {
+    const c = cards[`read:${w}`] ?? newCard('read', w);
+    cards[c.id] = c;
+    newIds.push(c.id);
+  }
+
+  const queue = buildQueue(Object.values(cards), session, newIds, SESSION_QUESTIONS, rand);
+  return { session, meet, queue, cards };
+}
