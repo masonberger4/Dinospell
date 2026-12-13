@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinospell letter sounds</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f3fbf9; color: #17323a; margin: 0; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  p { margin: 0 0 18px; max-width: 640px; line-height: 1.4; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+  button { font: inherit; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 2px 6px #0002;
+           padding: 14px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  button:active, button.on { background: #c9f1e8; }
+  .l { font-size: 34px; font-weight: 700; }
+  .k { font-size: 14px; color: #4b6a72; }
+</style>
+</head>
+<body>
+<h1>Letter sounds</h1>
+<p>Tap a letter to hear its pure sound, the way the game says it. Letters that make the same sound (c, k and ck) share one clip.</p>
+<div class="grid" id="g"></div>
+<script>
+const S = [{"l": "s", "e": "🐍", "k": "snake", "c": "s"}, {"l": "a", "e": "🍎", "k": "apple", "c": "a"}, {"l": "t", "e": "🐯", "k": "tiger", "c": "t"}, {"l": "p", "e": "🐷", "k": "pig", "c": "p"}, {"l": "i", "e": "🐛", "k": "insect", "c": "i"}, {"l": "n", "e": "🪺", "k": "nest", "c": "n"}, {"l": "m", "e": "🐭", "k": "mouse", "c": "m"}, {"l": "d", "e": "🐶", "k": "dog", "c": "d"}, {"l": "g", "e": "🐐", "k": "goat", "c": "g"}, {"l": "o", "e": "🐙", "k": "octopus", "c": "o"}, {"l": "c", "e": "🐱", "k": "cat", "c": "k"}, {"l": "k", "e": "🪁", "k": "kite", "c": "k"}, {"l": "ck", "e": "🦆", "k": "duck", "c": "k"}, {"l": "e", "e": "🥚", "k": "egg", "c": "e"}, {"l": "u", "e": "☂️", "k": "umbrella", "c": "u"}, {"l": "r", "e": "🐰", "k": "rabbit", "c": "r"}, {"l": "h", "e": "🎩", "k": "hat", "c": "h"}, {"l": "b", "e": "⚽", "k": "ball", "c": "b"}, {"l": "f", "e": "🐟", "k": "fish", "c": "f"}, {"l": "ff", "e": "🧁", "k": "muffin", "c": "f"}, {"l": "l", "e": "🦁", "k": "lion", "c": "l"}, {"l": "ll", "e": "🔔", "k": "bell", "c": "l"}, {"l": "ss", "e": "👗", "k": "dress", "c": "s"}, {"l": "j", "e": "🫙", "k": "jar", "c": "j"}, {"l": "v", "e": "🚐", "k": "van", "c": "v"}, {"l": "w", "e": "🕸️", "k": "web", "c": "w"}, {"l": "x", "e": "🦊", "k": "fox", "c": "ks"}, {"l": "y", "e": "🪀", "k": "yo-yo", "c": "y"}, {"l": "z", "e": "🦓", "k": "zebra", "c": "z"}, {"l": "zz", "e": "🥤", "k": "fizz", "c": "z"}, {"l": "qu", "e": "👑", "k": "queen", "c": "kw"}, {"l": "sh", "e": "🚢", "k": "ship", "c": "sh"}, {"l": "ch", "e": "🐥", "k": "chick", "c": "ch"}, {"l": "th", "e": "👍", "k": "thumb", "c": "th"}, {"l": "ng", "e": "💍", "k": "ring", "c": "ng"}, {"l": "ee", "e": "🐝", "k": "bee", "c": "ee"}, {"l": "ai", "e": "🌧️", "k": "rain", "c": "ai"}, {"l": "oa", "e": "⛵", "k": "boat", "c": "oa"}, {"l": "igh", "e": "🌃", "k": "night", "c": "igh"}, {"l": "oo", "e": "🌙", "k": "moon", "c": "oo"}, {"l": "ar", "e": "🚗", "k": "car", "c": "ar"}, {"l": "or", "e": "🍴", "k": "fork", "c": "or"}];
+const g = document.getElementById('g');
+let cur;
+for (const s of S) {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="l">${s.l}</span><span class="k">${s.e} ${s.k}</span>`;
+  b.onclick = () => {
+    if (cur) cur.pause();
+    cur = new Audio(`./${s.c}.mp3`);
+    b.classList.add('on'); cur.onended = () => b.classList.remove('on');
+    cur.play();
+  };
+  g.appendChild(b);
+}
+</script>
+</body>
+</html>

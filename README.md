@@ -24,3 +24,13 @@ Pushing to `main` deploys to GitHub Pages (Settings → Pages → Source: GitHub
 ## Status
 
 Milestone 1 (playable first slice): stages 1–2 sounds (s a t p i n m d), Meet the sound, Sound hunt, Blend it, saved progress, simple grown-ups page. Voice is a placeholder browser voice; milestone 2 adds the free Kokoro robot voice and clean recordings of the pure sounds.
+
+## Voice and letter sounds
+
+- **Bip's voice:** the free, open-source [Kokoro](https://github.com/hexgrad/kokoro) model (Apache 2.0, voice `af_heart`). Clips are made by `scripts/make_voice.py` in GitHub Actions (`.github/workflows/voice.yml`).
+- **Pure letter sounds** (`public/sounds/`): a voice model mangles a sound said on its own (a lone "b" becomes "buh"), so `scripts/make_sounds.py` cuts each sound out of a whole word where Kokoro says it naturally ("at" → t, "as" → s, "had" → a), then holds the stretchy sounds (sss, mmm, aaa) longer. It runs Kokoro with onnxruntime using the [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) model files (MIT / Apache 2.0). To hear every sound, open `/sounds/` on the site.
+
+```sh
+pip install kokoro-onnx librosa audiotsm soundfile numpy   # and ffmpeg
+python scripts/make_sounds.py public/sounds                # or: ... public/sounds b d g
+```

@@ -2,6 +2,7 @@ import { lineKey, plainText, type Line, type Speech } from './lines';
 
 // Bip's voice: pre-made Kokoro clips (natural voice, no effect), with the
 // browser's built-in speech as a backup for any line without a clip.
+// Pure letter sounds play clean clips from public/sounds (scripts/make_sounds.py).
 
 let voice: SpeechSynthesisVoice | null = null;
 
@@ -47,12 +48,21 @@ export async function say(speech: Speech): Promise<void> {
   const lines = Array.isArray(speech) ? speech : [speech];
   for (let i = 0; i < lines.length; i++) {
     if (id !== speechId) return; // something newer started
-    if (i > 0) await new Promise((r) => setTimeout(r, lines[i].pure || lines[i - 1].pure ? 350 : 120));
+    if (i > 0) await new Promise((r) => setTimeout(r, lines[i].pure || lines[i - 1].pure ? 450 : 120));
     await sayLine(lines[i]);
   }
 }
 
 async function sayLine(line: Line): Promise<void> {
+  if (line.clip) {
+    const id = speechId;
+    const ok = await playClip(`./sounds/${line.clip}.mp3`);
+    if (ok && line.twice && id === speechId) {
+      await new Promise((r) => setTimeout(r, 650));
+      if (id === speechId) await playClip(`./sounds/${line.clip}.mp3`);
+    }
+    if (ok) return;
+  }
   const file = manifest[lineKey(line)];
   if (file) {
     const ok = await playClip(`./voice/${file}`);

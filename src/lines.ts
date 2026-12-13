@@ -5,23 +5,27 @@ import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
 export interface Line {
   text: string;
   slow?: boolean;
-  /** A pure letter sound: made extra slow, louder and with no robot effect. */
+  /** A pure letter sound: played from its clean clip in public/sounds, not the voice model. */
   pure?: boolean;
+  /** The pure sound's clip id (public/sounds/<clip>.mp3). */
+  clip?: string;
+  /** Play the clip twice with a pause: "sss ... sss". */
+  twice?: boolean;
 }
 
 /** Something Bip says: one clip, or several played in a row with short pauses. */
 export type Speech = Line | Line[];
 
 /** The sound said twice, slowly and clearly: "sss ... sss". */
-const pureTwice = (letter: string): Line => {
-  const p = soundOf(letter).pure;
-  return { text: `${p}... ${p}.`, pure: true };
-};
+const pureTwice = (letter: string): Line => ({ ...L.pure(letter), twice: true });
 const likeWord = (letter: string): Line => ({ text: `Like ${soundOf(letter).keyword}.` });
 
 export const L = {
   /** The sound once, for blending a word sound by sound. */
-  pure: (letter: string): Line => ({ text: `${soundOf(letter).pure}.`, pure: true }),
+  pure: (letter: string): Line => {
+    const s = soundOf(letter);
+    return { text: `${s.pure}.`, pure: true, clip: s.clip };
+  },
   sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
   meetIntro: (letter: string): Speech => [
     { text: 'Beep boop! A new sound battery! This letter says:' },
@@ -58,7 +62,8 @@ export function allLines(): Line[] {
   out.push(L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
-  return out.flat();
+  // Pure sounds are clips in public/sounds, not made by the voice model.
+  return out.flat().filter((l) => !l.pure);
 }
 
 /** The key a clip is stored under. */
