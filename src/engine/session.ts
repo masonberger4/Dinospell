@@ -39,6 +39,8 @@ export interface SessionPlan {
   session: number;
   /** Letters to introduce with "Meet the sound" before questions start. */
   meet: string[];
+  /** Index in `meet` where bonus sounds, earned mid-session, start. */
+  bonusFrom?: number;
   queue: QueueItem[];
   cards: Record<string, Card>;
 }
@@ -85,4 +87,32 @@ export function planSession(progress: Progress, rand: () => number = Math.random
 
   const queue = buildQueue(Object.values(cards), session, newIds, SESSION_QUESTIONS, rand);
   return { session, meet, queue, cards };
+}
+
+/** Clean first answers in a row that earn a bonus new sound mid-session. */
+export const BONUS_STREAK = 4;
+/** At most this many bonus sounds in one session. */
+export const MAX_BONUS = 2;
+
+/**
+ * The next sound to meet now, mid-session, after a run of clean answers,
+ * or null when it is not time: streak too short, enough bonus sounds already,
+ * too many weak sounds, or every sound met.
+ */
+export function bonusSound(
+  cards: Record<string, Card>,
+  meet: string[],
+  streak: number,
+  bonusSoFar: number,
+): string | null {
+  if (streak < BONUS_STREAK || bonusSoFar >= MAX_BONUS) return null;
+  const weak = Object.values(cards).filter((c) => c.kind === 'sound' && c.seen && c.box <= 1).length;
+  // Sounds met this session are still weak; don't count them against the bonus.
+  const metNow = meet.filter((l) => {
+    const c = cards[`sound:${l}`];
+    return c && c.seen && c.box <= 1;
+  }).length;
+  if (weak - metNow >= MAX_WEAK_BEFORE_PAUSE) return null;
+  const known = introducedLetters(cards);
+  return SOUND_ORDER.find((l) => !known.has(l) && !meet.includes(l)) ?? null;
 }

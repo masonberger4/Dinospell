@@ -32,6 +32,7 @@ export const L = {
     pureTwice(letter),
     likeWord(letter),
   ],
+  bonus: (): Line => ({ text: 'Wow, you are so fast! You powered up a bonus sound!' }),
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
   huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter)],
   huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
@@ -59,7 +60,7 @@ export function allLines(): Line[] {
     out.push(L.pure(letter), L.sound(letter), L.meetIntro(letter), L.huntPrompt(letter), L.huntHint(letter));
   }
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
-  out.push(L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
+  out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.

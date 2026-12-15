@@ -22,8 +22,12 @@ export const BOX_INTERVAL = [0, 1, 2, 4, 8, 15] as const;
 export const MAX_BOX = 5;
 /** A right answer slower than this counts as needing a hint. */
 export const SLOW_MS = 8000;
-/** In-session gaps (number of other questions) before a missed card is asked again. */
-export const REQUEUE_GAPS = [1, 2, 3] as const;
+/**
+ * In-session gaps (number of other questions) before a missed card is asked again.
+ * A miss climbs the whole ladder (back after 1, 2, 3, then 4 others); a hint starts
+ * on the second rung. Any slip on the way starts the climb again.
+ */
+export const REQUEUE_GAPS = [1, 2, 3, 4] as const;
 
 export function newCard(kind: CardKind, target: string): Card {
   return { id: `${kind}:${target}`, kind, target, box: 0, dueSession: 0, seen: false, right: 0, helped: 0 };
@@ -61,8 +65,9 @@ export function isDue(card: Card, session: number): boolean {
 export function newSoundsAllowed(lastAccuracy: number | null): number {
   if (lastAccuracy === null) return 3; // first session: s, a, t gives enough variety
   if (lastAccuracy < 0.7) return 0;
-  if (lastAccuracy > 0.9) return 2;
-  return 1;
+  if (lastAccuracy < 0.85) return 1;
+  if (lastAccuracy < 0.95) return 2;
+  return 3;
 }
 
 /** Weakest first: lowest box, then most help needed. */
@@ -80,30 +85,25 @@ export interface QueueItem {
 }
 
 /**
- * Re-insert a card into the remaining queue after an answer.
- * A missed card ('shown') comes back after 1 other question, then 2, then 3
- * (expanding retrieval). 'hint' brings it back once more after 2.
+ * Re-insert a card into the remaining queue after an answer (expanding retrieval).
+ * A miss ('shown') comes back after 1 other question, then 2, 3 and 4: four more goes.
+ * A hint comes back after 2, then 3 and 4. A slip on any repeat starts the climb again.
+ * A clean first answer is not asked again this session. With no other questions
+ * left, the climb stops, so a card is never asked twice in a row for nothing.
  */
 export function requeue(queue: QueueItem[], item: QueueItem, outcome: Outcome): QueueItem[] {
-  // Answered right first time: no need to ask it again this session.
   const q =
     outcome === 'clean' && item.step === 0
       ? queue.filter((i) => !(i.cardId === item.cardId && i.step === 0))
       : [...queue];
-  let gap: number | null = null;
-  let step = item.step;
-  if (outcome === 'shown') {
-    step = 0;
-    gap = REQUEUE_GAPS[0];
-  } else if (outcome === 'hint' && item.step === 0) {
-    gap = 2;
-    step = 1;
-  } else if (item.step > 0 && item.step < REQUEUE_GAPS.length && outcome === 'clean') {
-    gap = REQUEUE_GAPS[item.step];
-    step = item.step + 1;
-  }
-  if (gap === null) return q;
-  q.splice(Math.min(gap, q.length), 0, { cardId: item.cardId, step });
+  let rung: number | null = null; // index into REQUEUE_GAPS
+  if (outcome === 'shown') rung = 0;
+  else if (outcome === 'hint') rung = 1;
+  else if (item.step > 0 && item.step < REQUEUE_GAPS.length) rung = item.step;
+  if (rung === null) return q;
+  // Nothing left to space it with: one more try after a miss, otherwise stop.
+  if (q.length === 0 && rung > 0) return q;
+  q.splice(Math.min(REQUEUE_GAPS[rung], q.length), 0, { cardId: item.cardId, step: rung + 1 });
   return q;
 }
 
@@ -143,10 +143,10 @@ export function buildQueue(
 
   const order = shuffle(picked);
   const out: QueueItem[] = order.map((c) => ({ cardId: c.id, step: 0 }));
-  // Second practice of each new card, placed later in the session.
-  for (const c of fresh) {
-    if (out.length < size + fresh.length) out.push({ cardId: c.id, step: 0 });
-  }
+  // Second practice of each new card, and of each card missed last time (box 0),
+  // placed later in the session. A clean first answer drops the second go.
+  const twice = [...fresh, ...picked.filter((c) => c.box === 0 && c.seen)];
+  for (const c of twice) out.push({ cardId: c.id, step: 0 });
   // Never ask the same card twice in a row.
   for (let i = 1; i < out.length; i++) {
     if (out[i].cardId === out[i - 1].cardId) {
