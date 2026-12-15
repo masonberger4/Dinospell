@@ -8,7 +8,9 @@ A phonics game that teaches a 4-year-old to read and spell, guided by Bip, a fri
 
 ## Play
 
-Open the GitHub Pages site for this repo in Chrome or Edge on a laptop, turn the sound on, and press the big play button.
+Open the GitHub Pages site for this repo in Chrome or Edge on a laptop, turn the sound on, and press the big play button. Pressing play (or the shop or picture buttons) turns on full screen; the ⛶ button on the home screen switches it on or off, and Esc leaves it.
+
+**Fire tablet (Silk browser):** open the site in Silk, open the menu (⋮) and choose **Add to Home screen**. The Dinospell icon then opens the game full screen with no browser bars.
 
 ## Develop
 
