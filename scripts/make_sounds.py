@@ -11,6 +11,7 @@ you can stretch (sss, mmm, aaa):
   * s, f, th, sh, m, n, ng, l: the end of a word, held
   * z, v: the start of a word, held
   * vowels and r: the vowel of "h_d" ("had" -> a), held
+  * yoo (long u): the word "you", whole
 Voice: the free Kokoro model (af_heart, the same voice as Bip), run with
 onnxruntime from the kokoro-onnx release files on GitHub. No accounts or keys.
 Needs: pip install kokoro-onnx librosa audiotsm soundfile numpy; ffmpeg.
@@ -191,6 +192,8 @@ RECIPES = {
     "oo": ("vowel", "ˈɑ. hˈud", {"dur": LONG}),
     "ar": ("vowel", "ˈæ. hˈɑɹd", {"dur": LONG, "thr": 14, "glide": 1}),
     "or": ("vowel", "ˈɑ. hˈɔɹd", {"dur": LONG, "thr": 14, "glide": 1}),
+    # Long u (magic e in cube) is the letter's name, "yoo": the word "you" said on its own.
+    "yoo": ("whole", "jˈu", {}),
 }
 
 
@@ -220,6 +223,8 @@ def build(sound_id: str) -> np.ndarray:
         h = band_db(a, 2500, 12000) - band_db(a, 200, 1500)
         s, e = longest([r for r in runs(h > -5) if r[0] > 10])
         x = fade(a[s * HOP: e * HOP + T(o["tail"])], 0.01, 0.05)
+    elif how == "whole":
+        x = fade(a, 0.02, 0.09)
     elif how == "vowel":
         w = after_pause(a)
         s, e = vowel_run(w, o.get("thr", 8))

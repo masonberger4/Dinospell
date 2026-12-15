@@ -14,6 +14,13 @@ export interface Sound {
    * Only the browser fallback voice uses it (it reads the shown text).
    */
   pure: string;
+  /**
+   * Magic e (split digraphs): a short word and the same word with e on the end,
+   * shown and said together so the child hears the vowel change: cap -> cape.
+   */
+  pair?: [string, string];
+  /** For a long vowel, its short partner letter (a_e -> a), practised side by side. */
+  short?: string;
 }
 
 export interface Stage {
@@ -113,6 +120,23 @@ export const STAGES: Stage[] = [
     ],
     words: ['see', 'feet', 'sheep', 'rain', 'tail', 'boat', 'coat', 'night', 'light', 'moon', 'food', 'car', 'park', 'fork', 'corn'],
   },
+  {
+    // Long vowels with magic e (split digraphs, Letters and Sounds phase 5):
+    // the e on the end makes the vowel say its name. Each one is taught against
+    // its short sound with minimal pairs (cap / cape), which is how the child
+    // learns to hear and read the difference between short and long vowels.
+    n: 9,
+    sounds: [
+      { letter: 'a_e', emoji: '🎂', keyword: 'cake', clip: 'ai', pure: '[a-e](/A/)', pair: ['cap', 'cape'], short: 'a' },
+      { letter: 'i_e', emoji: '🚲', keyword: 'bike', clip: 'igh', pure: '[i-e](/I/)', pair: ['kit', 'kite'], short: 'i' },
+      { letter: 'o_e', emoji: '🦴', keyword: 'bone', clip: 'oa', pure: '[o-e](/O/)', pair: ['hop', 'hope'], short: 'o' },
+      { letter: 'u_e', emoji: '🧊', keyword: 'cube', clip: 'yoo', pure: '[u-e](/ju/)', pair: ['cub', 'cube'], short: 'u' },
+    ],
+    words: [
+      'cake', 'tape', 'cape', 'game', 'gate', 'made', 'bike', 'kite', 'time', 'five', 'pine', 'ride',
+      'bone', 'home', 'rope', 'note', 'hope', 'nose', 'cube', 'cute', 'mule',
+    ],
+  },
 ];
 
 export const ALL_SOUNDS: Sound[] = STAGES.flatMap((s) => s.sounds);
@@ -129,20 +153,71 @@ export const SOUND_ORDER: string[] = ALL_SOUNDS.map((s) => s.letter);
 /** All words, with the stage that introduces them. */
 export const ALL_WORDS: string[] = STAGES.flatMap((s) => s.words);
 
-/** Every grapheme the game teaches, longest first, for splitting words. */
-const GRAPHEMES = [...new Set(ALL_SOUNDS.map((s) => s.letter))].sort((a, b) => b.length - a.length);
+/** How a sound is written on a tile: the magic e sound a_e is shown as "a‑e". */
+export const showLetter = (letter: string) => letter.replace('_', '\u2011');
 
-/** Split a word into the sounds it is spelled with: "night" -> ["n", "igh", "t"]. */
-export function graphemes(word: string): string[] {
-  const out: string[] = [];
-  let i = 0;
-  while (i < word.length) {
-    const g = GRAPHEMES.find((x) => word.startsWith(x, i)) ?? word[i];
-    out.push(g);
-    i += g.length;
-  }
-  return out;
+/** Every grapheme the game teaches, longest first, for splitting words. Split digraphs are handled apart. */
+const GRAPHEMES = [...new Set(ALL_SOUNDS.map((s) => s.letter))]
+  .filter((g) => !g.includes('_'))
+  .sort((a, b) => b.length - a.length);
+
+/** The vowel of a magic e word: "cake" -> its "a" is at index 1. -1 when there is none. */
+function magicVowel(word: string): number {
+  const m = /([aiou])([bcdfgklmnprstvz])e$/.exec(word);
+  return m ? m.index : -1;
 }
+
+/**
+ * Split a word into the sounds it is spelled with, in the order they are said:
+ * "night" -> ["n", "igh", "t"], "cake" -> ["c", "a_e", "k"].
+ */
+export function graphemes(word: string): string[] {
+  return letterParts(word).sounds;
+}
+
+/**
+ * The sounds of a word, plus which sound each letter belongs to, for showing a
+ * word with its sounds lit up: in "cake" the a and the final e both light up for a_e.
+ */
+export function letterParts(word: string): { sounds: string[]; letterSound: number[] } {
+  const v = magicVowel(word);
+  const body = v >= 0 ? word.slice(0, -1) : word;
+  const sounds: string[] = [];
+  const letterSound: number[] = [];
+  let i = 0;
+  while (i < body.length) {
+    const g = i === v ? `${word[v]}_e` : (GRAPHEMES.find((x) => body.startsWith(x, i)) ?? body[i]);
+    const len = i === v ? 1 : g.length;
+    for (let k = 0; k < len; k++) letterSound.push(sounds.length);
+    sounds.push(g);
+    i += len;
+  }
+  if (v >= 0) letterSound.push(letterSound[v]);
+  return { sounds, letterSound };
+}
+
+/** Write a word back from its sounds: ["c", "a_e", "k"] -> "cake". */
+export function spell(sounds: string[]): string {
+  const magic = sounds.find((g) => g.includes('_'));
+  return sounds.map((g) => (g.includes('_') ? g[0] : g)).join('') + (magic ? 'e' : '');
+}
+
+/**
+ * The short and long partner of a word, if it is one of a pair the child can read:
+ * "cape" -> "cap", "cap" -> "cape".
+ */
+export function vowelPartner(word: string, introduced: Set<string>): string | null {
+  const other = magicVowel(word) >= 0 ? word.slice(0, -1) : `${word}e`;
+  return REAL_WORDS.has(other) && wordReady(other, introduced) ? other : null;
+}
+
+/** Real words that may be shown, so a made-up partner like "tine" never appears. */
+const REAL_WORDS = new Set([
+  ...ALL_WORDS,
+  ...ALL_SOUNDS.flatMap((s) => s.pair ?? []),
+  // Short partners of magic e words that are not taught words themselves.
+  'cub', 'cut', 'mad', 'rid',
+]);
 
 /** A word is ready once every sound in it has been introduced. */
 export function wordReady(word: string, introduced: Set<string>): boolean {

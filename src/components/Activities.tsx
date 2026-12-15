@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { soundOf, ALL_WORDS, graphemes, wordReady } from '../content';
+import { soundOf, ALL_SOUNDS, ALL_WORDS, graphemes, letterParts, showLetter, spell, vowelPartner, wordReady } from '../content';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say } from '../audio';
 import { L } from '../lines';
@@ -19,6 +19,8 @@ export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: b
   const s = soundOf(letter);
   const [mood, setMood] = useState<Mood>('talk');
   const [ready, setReady] = useState(false);
+  /** Magic e demo: 0 hidden, 1 short word shown, 2 both shown. */
+  const [demo, setDemo] = useState(0);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -26,7 +28,17 @@ export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: b
       if (!live) return;
       await say(L.meetIntro(letter));
       if (!live) return;
-      await say(L.meetTap());
+      const pair = soundOf(letter).pair;
+      if (pair) {
+        // Magic e: show the short word, then the long one, so the change is heard.
+        setDemo(1);
+        await say(L.word(pair[0]));
+        if (!live) return;
+        setDemo(2);
+        await say(L.magicDemo(letter));
+      } else {
+        await say(L.meetTap());
+      }
       if (live) {
         setMood('happy');
         setReady(true);
@@ -41,19 +53,39 @@ export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: b
       <Bip mood={mood} size={180} />
       <div className="meet">
         <button
-          className="tile tile-big"
+          className={`tile tile-big ${letter.includes('_') ? 'split' : ''}`}
           onClick={() => {
             beep.tap();
             setMood('talk');
             say(L.sound(letter)).then(() => setMood('happy'));
           }}
         >
-          {letter}
+          {showLetter(letter)}
         </button>
         <div className="cue" aria-label={s.keyword}>
           {s.emoji}
         </div>
       </div>
+      {s.pair && demo > 0 && (
+        <div className="magic">
+          {s.pair.slice(0, demo).map((w, i) => (
+            <button
+              key={w}
+              className="tile word"
+              onClick={() => {
+                beep.tap();
+                say(L.word(w));
+              }}
+            >
+              {[...w].map((ch, k) => (
+                <span key={k} className={i === 1 && k === w.length - 1 ? 'magic-e' : i === 1 && k === w.length - 3 ? 'long' : ''}>
+                  {ch}
+                </span>
+              ))}
+            </button>
+          ))}
+        </div>
+      )}
       {ready && (
         <button className="go" onClick={onNext} aria-label="Next">
           ➜
@@ -127,14 +159,25 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
 }
 
 /** Sound hunt: hear a sound, tap the matching letter. */
+/** The long vowel paired with a short one, or the long vowel itself: "a" -> "a_e", "a_e" -> "a_e". */
+function longOf(letter: string): string | undefined {
+  return ALL_SOUNDS.find((s) => s.short && (s.letter === letter || s.short === letter))?.letter;
+}
+
 export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
   const target = card.target;
-  const [choices] = useState(() =>
-    shuffle([target, ...shuffle(introduced.filter((l) => l !== target)).slice(0, 2)]),
-  );
+  // Short and long vowels are practised side by side: when both are known, the
+  // other one is always a choice, so the child has to listen for the difference.
+  const long = longOf(target);
+  const partner = long && [long, soundOf(long).short!].find((l) => l !== target && introduced.includes(l));
+  const [choices] = useState(() => {
+    const others = shuffle(introduced.filter((l) => l !== target && l !== partner));
+    return shuffle([target, ...(partner ? [partner, others[0]] : others.slice(0, 2))].filter(Boolean));
+  });
   const ladder = useLadder(
     () => say(L.huntPrompt(target)),
-    () => say(L.huntHint(target)),
+    // With a short/long partner on screen, the hint plays the two sounds side by side.
+    () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
   );
   return (
@@ -150,7 +193,7 @@ export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
             className={`tile ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === target ? 'glow' : ''}`}
             onClick={() => ladder.pick(c, target)}
           >
-            {c}
+            {showLetter(c)}
           </button>
         ))}
       </div>
@@ -161,16 +204,20 @@ export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
 function distractorWords(target: string, introduced: string[]): string[] {
   const known = new Set(introduced);
   const parts = graphemes(target);
+  // Its short or long partner first (cap / cape), so the vowel sound has to be read.
+  const partner = vowelPartner(target, known);
   const real = ALL_WORDS.filter(
-    (w) => w !== target && graphemes(w).length === parts.length && wordReady(w, known),
+    (w) => w !== target && w !== partner && graphemes(w).length === parts.length && wordReady(w, known),
   );
-  const picks = shuffle(real).slice(0, 2);
+  const picks = [...(partner ? [partner] : []), ...shuffle(real)].slice(0, 2);
   // Not enough real words yet: swap one sound for another known sound.
   let guard = 0;
   while (picks.length < 2 && guard++ < 50) {
     const i = Math.floor(Math.random() * parts.length);
     const l = introduced[Math.floor(Math.random() * introduced.length)];
-    const w = [...parts.slice(0, i), l, ...parts.slice(i + 1)].join('');
+    // Keep a magic e word's vowel as it is: only swap consonants in and out.
+    if (parts[i].includes('_') || l.includes('_')) continue;
+    const w = spell([...parts.slice(0, i), l, ...parts.slice(i + 1)]);
     if (w !== target && !picks.includes(w)) picks.push(w);
   }
   return picks;
@@ -204,8 +251,8 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
             className={`tile word ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === word ? 'glow' : ''}`}
             onClick={() => ladder.pick(c, word)}
           >
-            {graphemes(c).map((ch, i) => (
-              <span key={i} className={c === word && lit === i ? 'lit' : ''}>
+            {[...c].map((ch, k) => (
+              <span key={k} className={c === word && lit === letterParts(c).letterSound[k] ? 'lit' : ''}>
                 {ch}
               </span>
             ))}

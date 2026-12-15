@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ALL_SOUNDS } from '../content';
+import { ALL_SOUNDS, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
 import type { Progress } from '../engine/session';
 import { exportProgress, importProgress, resetProgress } from '../storage';
@@ -33,7 +33,7 @@ export function Parent({
           const box = c?.seen ? c.box : -1;
           return (
             <div key={s.letter} className={`cell box${box}`} title={box < 0 ? 'Not met yet' : BOX_LABEL[box]}>
-              {s.letter}
+              {showLetter(s.letter)}
             </div>
           );
         })}
