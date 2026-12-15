@@ -15,7 +15,18 @@ function shuffle<T>(xs: T[]): T[] {
 }
 
 /** "Meet the sound": introduce a new letter-sound with its picture cue. */
-export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: boolean; onNext: () => void }) {
+export function MeetSound({
+  letter,
+  bonus,
+  training,
+  onNext,
+}: {
+  letter: string;
+  bonus?: boolean;
+  /** The first new sound before a battle: "Training time!" */
+  training?: boolean;
+  onNext: () => void;
+}) {
   const s = soundOf(letter);
   const [mood, setMood] = useState<Mood>('talk');
   const [ready, setReady] = useState(false);
@@ -25,6 +36,7 @@ export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: b
     let live = true;
     (async () => {
       if (bonus) await say(L.bonus());
+      else if (training) await say(L.training());
       if (!live) return;
       await say(L.meetIntro(letter));
       if (!live) return;
@@ -47,6 +59,7 @@ export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: b
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [letter, bonus]);
   return (
     <div className="activity">
@@ -99,18 +112,29 @@ interface QuestionProps {
   card: Card;
   introduced: string[];
   onDone: (outcome: Outcome) => void;
+  /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
+  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean) => void };
 }
 
 /**
  * Shared tap-the-answer logic with the help ladder:
  * 1st wrong tap: choice fades and Bip repeats slowly. 2nd wrong tap: answer glows.
  */
-function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDone: (o: Outcome) => void) {
+function useLadder(
+  prompt: () => Promise<void>,
+  hint: () => Promise<void>,
+  onDone: (o: Outcome) => void,
+  battle?: QuestionProps['battle'],
+) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
   const [mood, setMood] = useState<Mood>('talk');
   const [locked, setLocked] = useState(true);
   const start = useRef(0);
+  const onMood = battle?.onMood;
+  useEffect(() => {
+    onMood?.(mood);
+  }, [mood, onMood]);
 
   useEffect(() => {
     let live = true;
@@ -133,6 +157,7 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
       setLocked(true);
       beep.yes();
       setMood('cheer');
+      battle?.onRight(shown);
       const outcome = shown ? 'shown' : classify(wrong.length, performance.now() - start.current);
       const praise = L.praise(shown ? 'shown' : wrong.length ? 'tried' : 'clean');
       await say(praise);
@@ -140,6 +165,7 @@ function useLadder(prompt: () => Promise<void>, hint: () => Promise<void>, onDon
       return;
     }
     beep.oops();
+    battle?.onMiss();
     const next = [...wrong, choice];
     setWrong(next);
     setLocked(true);
@@ -164,7 +190,7 @@ function longOf(letter: string): string | undefined {
   return ALL_SOUNDS.find((s) => s.short && (s.letter === letter || s.short === letter))?.letter;
 }
 
-export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
+export function SoundHunt({ card, introduced, onDone, battle }: QuestionProps) {
   const target = card.target;
   // Short and long vowels are practised side by side: when both are known, the
   // other one is always a choice, so the child has to listen for the difference.
@@ -179,10 +205,11 @@ export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
     // With a short/long partner on screen, the hint plays the two sounds side by side.
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
+    battle,
   );
   return (
     <div className="activity">
-      <Bip mood={ladder.mood} size={170} />
+      {!battle && <Bip mood={ladder.mood} size={170} />}
       <button className="replay" onClick={() => say(L.sound(target))} aria-label="Hear the sound again">
         🔊
       </button>
@@ -191,6 +218,7 @@ export function SoundHunt({ card, introduced, onDone }: QuestionProps) {
           <button
             key={c}
             className={`tile ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === target ? 'glow' : ''}`}
+            data-right={import.meta.env.DEV && c === target ? '' : undefined}
             onClick={() => ladder.pick(c, target)}
           >
             {showLetter(c)}
@@ -224,7 +252,7 @@ function distractorWords(target: string, introduced: string[]): string[] {
 }
 
 /** Blend it: hear a word, tap the written word that says it. Help sounds it out. */
-export function BlendIt({ card, introduced, onDone }: QuestionProps) {
+export function BlendIt({ card, introduced, onDone, battle }: QuestionProps) {
   const word = card.target;
   const [choices] = useState(() => shuffle([word, ...distractorWords(word, introduced)]));
   const [lit, setLit] = useState(-1);
@@ -237,10 +265,10 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone);
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle);
   return (
     <div className="activity">
-      <Bip mood={ladder.mood} size={170} />
+      {!battle && <Bip mood={ladder.mood} size={170} />}
       <button className="replay" onClick={() => say(L.word(word))} aria-label="Hear the word again">
         🔊
       </button>
@@ -249,6 +277,7 @@ export function BlendIt({ card, introduced, onDone }: QuestionProps) {
           <button
             key={c}
             className={`tile word ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === word ? 'glow' : ''}`}
+            data-right={import.meta.env.DEV && c === word ? '' : undefined}
             onClick={() => ladder.pick(c, word)}
           >
             {[...c].map((ch, k) => (

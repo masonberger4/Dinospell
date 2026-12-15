@@ -135,6 +135,49 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
   o.stop(ctx.currentTime + start + dur);
 }
 
+/** A tone that slides from one pitch to another. */
+function slide(from: number, to: number, start: number, dur: number, type: OscillatorType, vol: number) {
+  ctx ??= new AudioContext();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  const t0 = ctx.currentTime + start;
+  o.type = type;
+  o.frequency.setValueAtTime(from, t0);
+  o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t0);
+  o.stop(t0 + dur);
+}
+
+/** Battle sound effects: short and friendly, never scary. */
+export const sfx = {
+  zap: () => {
+    slide(300, 1400, 0, 0.35, 'sawtooth', 0.05);
+    slide(600, 2400, 0.05, 0.3, 'square', 0.03);
+  },
+  whoosh: () => slide(200, 900, 0, 0.5, 'triangle', 0.1),
+  roar: () => {
+    slide(110, 70, 0, 0.7, 'sawtooth', 0.07);
+    slide(165, 90, 0, 0.7, 'square', 0.04);
+  },
+  hit: () => {
+    slide(500, 120, 0, 0.18, 'square', 0.06);
+    tone(1200, 0.05, 0.08, 'triangle', 0.05);
+  },
+  boing: () => {
+    slide(180, 420, 0, 0.15, 'sine', 0.14);
+    slide(420, 160, 0.15, 0.2, 'sine', 0.12);
+  },
+  shield: () => slide(800, 1600, 0, 0.25, 'sine', 0.08),
+  stomp: () => {
+    slide(90, 50, 0, 0.18, 'sine', 0.2);
+    slide(90, 50, 0.35, 0.18, 'sine', 0.2);
+  },
+  sparkle: () => [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.07, 0.15, 'triangle', 0.06)),
+};
+
 export const beep = {
   tap: () => tone(660, 0, 0.08),
   yes: () => {

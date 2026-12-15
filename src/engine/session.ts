@@ -1,4 +1,5 @@
 import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
+import { emptyRecord, type BattleRecord } from '../battle/battle';
 import { buildQueue, newCard, newSoundsAllowed, type Card, type QueueItem } from './scheduler';
 
 /** A sticker placed on the scene. x and y are percentages of the scene's size. */
@@ -12,7 +13,7 @@ export interface Placed {
 }
 
 export interface Progress {
-  version: 1;
+  version: 2;
   /** Sessions finished so far. The next session is number `sessions + 1`. */
   sessions: number;
   /** Share answered with no help in the last session, or null before the first. */
@@ -29,10 +30,17 @@ export interface Progress {
   /** The background the sticker picture shows now. */
   bg?: string;
   history: { session: number; date: string; questions: number; clean: number; minutes: number }[];
+  /** Dino Battle wins and who was beaten. Added in version 2. */
+  battles: BattleRecord;
 }
 
 export function emptyProgress(): Progress {
-  return { version: 1, sessions: 0, lastAccuracy: null, cards: {}, stars: 0, history: [] };
+  return { version: 2, sessions: 0, lastAccuracy: null, cards: {}, stars: 0, history: [], battles: emptyRecord() };
+}
+
+/** Bring saved progress from an older version up to date, keeping everything. */
+export function migrate(p: Omit<Progress, 'version' | 'battles'> & { version: number; battles?: BattleRecord }): Progress {
+  return { ...p, version: 2, battles: p.battles ?? emptyRecord() };
 }
 
 export interface SessionPlan {

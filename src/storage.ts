@@ -1,11 +1,11 @@
 import Dexie, { type Table } from 'dexie';
-import { emptyProgress, type Progress } from './engine/session';
+import { emptyProgress, migrate, type Progress } from './engine/session';
 
 // Progress is kept only in this browser, in IndexedDB. Nothing is sent anywhere.
 
 interface Row {
   key: string;
-  value: Progress;
+  value: Parameters<typeof migrate>[0];
 }
 
 class DinospellDB extends Dexie {
@@ -22,7 +22,7 @@ const KEY = 'progress';
 export async function loadProgress(): Promise<Progress> {
   try {
     const row = await db.kv.get(KEY);
-    return row?.value ?? emptyProgress();
+    return row ? migrate(row.value) : emptyProgress();
   } catch {
     return emptyProgress();
   }
@@ -49,10 +49,11 @@ export function exportProgress(p: Progress): void {
 }
 
 export async function importProgress(file: File): Promise<Progress> {
-  const p = JSON.parse(await file.text()) as Progress;
-  if (p.version !== 1 || typeof p.sessions !== 'number' || typeof p.cards !== 'object') {
+  const raw = JSON.parse(await file.text());
+  if (![1, 2].includes(raw?.version) || typeof raw.sessions !== 'number' || typeof raw.cards !== 'object') {
     throw new Error('That file is not a Dinospell backup.');
   }
+  const p = migrate(raw);
   await saveProgress(p);
   return p;
 }

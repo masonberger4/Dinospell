@@ -18,6 +18,8 @@ function audioVersions(dir: string): Record<string, string> {
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // three.js (the 3D battle art) is one ~560 kB chunk, loaded after the first screen.
+  build: { chunkSizeWarningLimit: 700 },
   define: {
     __AUDIO_VERSIONS__: JSON.stringify({ sounds: audioVersions('sounds'), voice: audioVersions('voice') }),
   },

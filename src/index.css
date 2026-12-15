@@ -589,3 +589,170 @@ header {
     box-shadow: none;
   }
 }
+
+/* ---------- 3D ---------- */
+.bip3d {
+  position: relative;
+  flex: none;
+}
+.stage3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- Dino Battle ---------- */
+.battle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.arena {
+  position: relative;
+  flex: 0 0 auto;
+  height: min(50vh, 460px);
+  height: min(50dvh, 460px);
+  min-height: 220px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: linear-gradient(#7fc8f0, #cfeefa 55%, #a8d98f 56%);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.08);
+}
+.arena-flat {
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding-bottom: 12px;
+}
+.opp-flat {
+  font-size: 160px;
+  transform: scaleX(-1);
+  align-self: center;
+  transition: opacity 1s;
+}
+.hud {
+  z-index: 2;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+}
+.hud-opp {
+  top: 10px;
+  right: 12px;
+  align-items: flex-end;
+}
+.hud-bip {
+  bottom: 10px;
+  left: 12px;
+}
+.hud-name {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hearts {
+  font-size: 22px;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+.heart {
+  display: inline-block;
+  transition: transform 0.3s;
+}
+.heart.empty {
+  opacity: 0.55;
+  transform: scale(0.8);
+}
+.battle-panel {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  transition: opacity 0.2s;
+}
+.battle-panel.busy {
+  opacity: 0.6;
+}
+.battle-panel .activity {
+  justify-content: center;
+  gap: 10px;
+  padding-top: 0;
+  position: relative;
+}
+.battle-panel .replay {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.battle-panel .choices {
+  gap: 24px;
+}
+.battle-panel .tile {
+  min-width: 128px;
+  height: 128px;
+  font-size: 84px;
+}
+.battle-panel .tile.word {
+  font-size: 64px;
+}
+.prize {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(232, 251, 247, 0.88);
+  z-index: 20;
+  animation: fade-in 0.4s;
+}
+.prize-sticker {
+  font-size: 180px;
+  line-height: 1;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.12));
+  animation: pop-in 0.8s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.prize-stars {
+  font-size: 48px;
+  font-weight: 800;
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0) rotate(-30deg);
+  }
+  to {
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-height: 640px) {
+  .battle-panel .tile {
+    min-width: 104px;
+    height: 104px;
+    font-size: 68px;
+  }
+  .battle-panel .tile.word {
+    font-size: 52px;
+  }
+  .battle-panel .choices {
+    gap: 16px;
+  }
+}
