@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { BIP_HEARTS, bump, emptyRecord, hit, moveFor, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
+import { OPPONENTS } from './dinoBattle';
+
+const rusty = OPPONENTS[0];
+const boss: Opponent = { id: 'boomer', name: 'Boomer', kind: 'rex', hearts: 10, unlockAt: 12, boss: true };
+
+/** Play a normal battle of `n` questions; `misses[i]` wrong taps before question i. */
+function play(n: number, misses: number[] = []) {
+  let s = startBattle(rusty);
+  const hearts: number[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let m = 0; m < (misses[i] ?? 0); m++) s = bump(s).state;
+    s = hit(s, i + 1, n - i - 1);
+    hearts.push(s.opp);
+  }
+  return { s, hearts };
+}
+
+describe('normal battle', () => {
+  it('always ends in a win, on the last question and never before', () => {
+    for (const n of [1, 3, 8, 10, 14, 25]) {
+      const { s, hearts } = play(n, Array(n).fill(2));
+      expect(s.won).toBe(true);
+      expect(hearts.at(-1)).toBe(0);
+      expect(hearts.slice(0, -1).every((h) => h >= 1)).toBe(true);
+    }
+  });
+
+  it('hearts only go down', () => {
+    const { hearts } = play(14);
+    for (let i = 1; i < hearts.length; i++) expect(hearts[i]).toBeLessThanOrEqual(hearts[i - 1]);
+  });
+
+  it('a 10-question battle takes a heart on almost every hit', () => {
+    const { hearts } = play(10);
+    const drops = hearts.filter((h, i) => h < (i ? hearts[i - 1] : 8)).length;
+    expect(drops).toBeGreaterThanOrEqual(8);
+  });
+
+  it('keeps hearts above zero when questions are added mid-battle', () => {
+    let s = startBattle(rusty);
+    s = hit(s, 1, 1); // looked like 2 questions
+    s = hit(s, 2, 6); // a miss was requeued and a bonus sound arrived
+    expect(s.opp).toBeGreaterThanOrEqual(1);
+    expect(s.won).toBe(false);
+  });
+
+  it('Bip cannot be knocked out: the shield comes up at 1 heart', () => {
+    let s = startBattle(rusty);
+    for (let i = 0; i < 6; i++) s = bump(s).state;
+    expect(s.bip).toBe(1);
+    expect(s.shield).toBe(true);
+  });
+});
+
+describe('boss battle', () => {
+  it('loses one heart a hit and can be beaten', () => {
+    let s = startBattle(boss);
+    for (let i = 0; i < 9; i++) s = hit(s, i + 1, 5);
+    expect(s.opp).toBe(1);
+    s = hit(s, 10, 0);
+    expect(s.won).toBe(true);
+  });
+
+  it('restarts with full hearts on both sides when Bip runs out', () => {
+    let s = startBattle(boss);
+    s = hit(s, 1, 9);
+    let retry = false;
+    for (let i = 0; i < BIP_HEARTS; i++) ({ state: s, retry } = bump(s));
+    expect(retry).toBe(true);
+    expect(s.bip).toBe(BIP_HEARTS);
+    expect(s.opp).toBe(10);
+    expect(s.retries).toBe(1);
+  });
+});
+
+describe('opponents', () => {
+  it('Rusty comes first, then each new one as it unlocks', () => {
+    let rec = emptyRecord();
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const o = pickOpponent(OPPONENTS, rec, () => 0);
+      seen.push(o.id);
+      rec = recordWin(rec, o);
+    }
+    expect(seen[0]).toBe('rusty');
+    expect(seen[2]).toBe('clank');
+    expect(seen[4]).toBe('zippy');
+    expect(rec.wins).toBe(6);
+  });
+
+  it('does not repeat last battle’s opponent once all are met', () => {
+    let rec = emptyRecord();
+    for (const o of OPPONENTS) rec = recordWin(rec, o);
+    for (let i = 0; i < 20; i++) expect(pickOpponent(OPPONENTS, rec, Math.random).id).not.toBe(rec.last);
+  });
+
+  it('never picks a boss as a normal opponent', () => {
+    const rec = { ...emptyRecord(), wins: 50, beaten: { rusty: 1, clank: 1, zippy: 1 } };
+    for (let i = 0; i < 20; i++) expect(pickOpponent([...OPPONENTS, boss], rec).boss).toBeFalsy();
+  });
+
+  it('picks a move by question type', () => {
+    expect(moveFor({ kind: 'sound', target: 's' })).toBe('zap');
+    expect(moveFor({ kind: 'read', target: 'sat' })).toBe('spin');
+    expect(moveFor({ kind: 'sound', target: 'a_e' })).toBe('roar');
+  });
+});
+
+describe('saved progress', () => {
+  it('moves version 1 progress to version 2 with an empty battle record, keeping the rest', async () => {
+    const { migrate } = await import('../engine/session');
+    const v1 = { version: 1, sessions: 4, lastAccuracy: 0.8, cards: {}, stars: 12, history: [], tray: ['egg'] };
+    const p = migrate(v1);
+    expect(p.version).toBe(2);
+    expect(p.battles).toEqual(emptyRecord());
+    expect(p.stars).toBe(12);
+    expect(p.tray).toEqual(['egg']);
+  });
+});

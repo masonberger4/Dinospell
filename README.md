@@ -27,6 +27,12 @@ Pushing to `main` deploys to GitHub Pages (Settings → Pages → Source: GitHub
 
 Milestone 1 (playable first slice): stages 1–2 sounds (s a t p i n m d), Meet the sound, Sound hunt, Blend it, saved progress, simple grown-ups page. Voice is a placeholder browser voice; milestone 2 adds the free Kokoro robot voice and clean recordings of the pure sounds.
 
+## Dino Battle
+
+Every session is a battle. Bip faces a robot dinosaur in a real-time 3D arena (three.js, `src/three/`); each question is an attack: a right answer fires Bip's move (Zap Beam for Sound hunt, Tail Spin for Blend it, Roar Blast for magic e), a wrong tap lets the opponent bump Bip. Normal opponents always fall on the session's last question; the battle rules are in `src/battle/battle.ts` with tests. Winning gives a random sticker and stars. Opponents so far: Rusty (rex), Clank (triceratops, after 2 wins) and Zippy (raptor, after 4 wins).
+
+3D quality steps down by itself if frames come slowly (a tablet) and remembers the level on that device; without WebGL the flat drawings are used.
+
 ## Voice and letter sounds
 
 - **Bip's voice:** the free, open-source [Kokoro](https://github.com/hexgrad/kokoro) model (Apache 2.0, voice `af_heart`). Clips are made by `scripts/make_voice.py` in GitHub Actions (`.github/workflows/voice.yml`).

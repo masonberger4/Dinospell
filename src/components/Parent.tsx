@@ -23,7 +23,7 @@ export function Parent({
     <main className="parent">
       <h1>Grown-ups</h1>
       <p>
-        {progress.sessions} sessions played · last session {progress.lastAccuracy === null ? '—' : `${Math.round(progress.lastAccuracy * 100)}% with no help`}
+        {progress.sessions} sessions played · {progress.battles.wins} battles won · last session {progress.lastAccuracy === null ? '—' : `${Math.round(progress.lastAccuracy * 100)}% with no help`}
       </p>
 
       <h2>Sounds</h2>

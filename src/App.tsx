@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bip } from './components/Bip';
-import { BlendIt, MeetSound, SoundHunt } from './components/Activities';
+import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
-import { Scene, Shop } from './components/Stickers';
+import { Scene, Shop, STICKERS } from './components/Stickers';
+import { BattleShell, type Reward } from './battle/BattleShell';
+import { bump, hit, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
+import { OPPONENTS } from './battle/dinoBattle';
 import { applyOutcome, newCard, requeue, type Outcome, type QueueItem } from './engine/scheduler';
 import { bonusSound, introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
@@ -11,7 +14,7 @@ import { L } from './lines';
 import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent' | 'shop' | 'scene';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -21,6 +24,11 @@ export default function App() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [current, setCurrent] = useState<QueueItem | null>(null);
   const [qKey, setQKey] = useState(0);
+  // Every session is one Dino Battle.
+  const [opponent, setOpponent] = useState<Opponent>(OPPONENTS[0]);
+  const [battle, setBattle] = useState<BattleState>(() => startBattle(OPPONENTS[0]));
+  const [entered, setEntered] = useState(false);
+  const [reward, setReward] = useState<Reward | null>(null);
   const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>(), streak: 0, bonus: 0 });
 
   useEffect(() => {
@@ -42,8 +50,12 @@ export default function App() {
     setQueue(rest);
     setCurrent(first);
     setMeetIdx(0);
+    const o = pickOpponent(OPPONENTS, progress.battles);
+    setOpponent(o);
+    setBattle(startBattle(o));
+    setEntered(false);
+    setReward(null);
     setScreen(p.meet.length ? 'meet' : 'play');
-    if (!p.meet.length) await say(L.start());
   };
 
   const answer = async (outcome: Outcome) => {
@@ -77,6 +89,8 @@ export default function App() {
     }
     if (updated !== plan) setPlan(updated);
     const next = rest.shift() ?? null;
+    // The attack lands. A normal opponent falls on the session's last question.
+    setBattle((b) => hit(b, s.questions, rest.length + (next ? 1 : 0)));
     setQueue(rest);
     setCurrent(next);
     setQKey((k) => k + 1);
@@ -92,9 +106,13 @@ export default function App() {
     const s = stats.current;
     const scored = s.scored.size || 1;
     const earned = s.questions;
+    // A win: a random sticker for the tray, plus stars for the shop.
+    const sticker = STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards,
+      tray: [...(progress.tray ?? []), sticker],
+      battles: recordWin(progress.battles, opponent),
       sessions: plan.session,
       lastAccuracy: s.clean / scored,
       stars: progress.stars + earned,
@@ -111,9 +129,7 @@ export default function App() {
     };
     await saveProgress(p);
     setProgress(p);
-    setScreen('done');
-    beep.win();
-    await say(L.finish(earned));
+    setReward({ stars: earned, sticker });
   };
 
   const changeProgress = (p: Progress) => {
@@ -133,7 +149,8 @@ export default function App() {
 
   if (screen === 'loading' || !progress) return <div className="app" />;
 
-  const introduced = plan ? [...introducedLetters(plan.cards), ...plan.meet] : [];
+  // A sound met this session is in both lists: count it once.
+  const introduced = plan ? [...new Set([...introducedLetters(plan.cards), ...plan.meet])] : [];
   const card = plan && current ? plan.cards[current.cardId] : null;
 
   return (
@@ -180,6 +197,7 @@ export default function App() {
           key={plan.meet[meetIdx]}
           letter={plan.meet[meetIdx]}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
+          training={meetIdx === 0 && !entered}
           onNext={() => {
             beep.tap();
             if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
@@ -188,30 +206,28 @@ export default function App() {
         />
       )}
 
-      {screen === 'play' && card && (
-        <>
-          <Progressbar done={stats.current.questions} left={queue.length + 1} />
-          {card.kind === 'sound' ? (
-            <SoundHunt key={qKey} card={card} introduced={introduced} onDone={answer} />
-          ) : (
-            <BlendIt key={qKey} card={card} introduced={introduced} onDone={answer} />
-          )}
-        </>
-      )}
-
-      {screen === 'done' && (
-        <main className="home">
-          <Bip mood="cheer" size={280} />
-          <div className="earned">{'⭐'.repeat(Math.min(stats.current.questions, 15))}</div>
-          <div className="home-buttons">
-            <button className="play" onClick={() => setScreen('home')} aria-label="Done">
-              ✔
-            </button>
-            <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
-              🛍️
-            </button>
-          </div>
-        </main>
+      {screen === 'play' && plan && (
+        <BattleShell
+          key={plan.session}
+          opponent={opponent}
+          state={battle}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
+          onAnswer={answer}
+          onMiss={() => setBattle((b) => bump(b).state)}
+          reward={reward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onScene={() => {
+            enterFullscreen();
+            goScene();
+          }}
+        />
       )}
 
       {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
@@ -220,15 +236,6 @@ export default function App() {
       {screen === 'parent' && (
         <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} />
       )}
-    </div>
-  );
-}
-
-function Progressbar({ done, left }: { done: number; left: number }) {
-  const pct = (done / (done + left)) * 100;
-  return (
-    <div className="bar" aria-hidden>
-      <div style={{ width: `${pct}%` }} />
     </div>
   );
 }

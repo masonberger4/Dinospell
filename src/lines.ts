@@ -1,6 +1,7 @@
 // Every line Bip says, in one place. The game speaks these, and
 // scripts/list-lines.ts lists them all so the voice clips can be made ahead of time.
 import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
+import { OPPONENTS } from './battle/dinoBattle';
 
 export interface Line {
   text: string;
@@ -77,6 +78,12 @@ export const L = {
   bought: (): Line => ({ text: 'Beep boop! Great choice! It is in your sticker tray.' }),
   scene: (): Line => ({ text: 'Tap a sticker, then tap the picture to stick it on!' }),
   finish: (stars: number): Line => ({ text: `ROAR! You powered up Bip! You earned ${stars} stars!` }),
+  // Dino Battle
+  training: (): Line => ({ text: "Training time! Let's learn a new sound before the battle." }),
+  oppIntro: (name: string): Line => ({ text: `Beep! I'm ${name}. Can you beat me?` }),
+  battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
+  victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
+  prize: (): Line => ({ text: 'You won a sticker!' }),
 };
 
 /** Max stars in one session that get a recorded finish line. */
@@ -93,6 +100,8 @@ export function allLines(): Line[] {
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
   out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
+  out.push(L.training(), L.battleGo(), L.prize());
+  for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.
   return out.flat().filter((l) => !l.pure);
