@@ -29,7 +29,7 @@ for (const s of S) {
   b.innerHTML = `<span class="l">${s.l}</span><span class="k">${s.e} ${s.k}</span>`;
   b.onclick = () => {
     if (cur) cur.pause();
-    cur = new Audio(`./${s.c}.mp3`);
+    cur = new Audio(`./${s.c}.mp3?t=${Date.now()}`);
     b.classList.add('on'); cur.onended = () => b.classList.remove('on');
     cur.play();
   };
