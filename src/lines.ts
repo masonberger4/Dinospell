@@ -32,11 +32,11 @@ export const L = {
   sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
   meetIntro: (letter: string): Speech => {
     const s = soundOf(letter);
-    if (!s.pair) return [{ text: 'Beep boop! A new sound battery! This letter says:' }, pureTwice(letter), likeWord(letter)];
+    if (!s.pair) return [{ text: 'Here is a new sound! This letter says:' }, pureTwice(letter), likeWord(letter)];
     // Magic e: the long vowel says its letter name. Show it against the short sound.
     const v = letter[0];
     return [
-      { text: `Beep boop! Magic e! When an e sits at the end, it makes the ${v.toUpperCase()} say its name:` },
+      { text: `Magic e! When an e sits at the end, it makes the ${v.toUpperCase()} say its name:` },
       pureTwice(letter),
       likeWord(letter),
     ];
@@ -61,7 +61,7 @@ export const L = {
       pureTwice(letter),
     ];
   },
-  bonus: (): Line => ({ text: 'Wow, you are so fast! You powered up a bonus sound!' }),
+  bonus: (): Line => ({ text: 'Wow, you are so fast! You earned a bonus sound!' }),
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
   huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter), likeWord(letter)],
   huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
@@ -69,18 +69,18 @@ export const L = {
   word: (word: string): Line => ({ text: `${word}.` }),
   wordSlow: (word: string): Line => ({ text: `${word}.`, slow: true }),
   praise: (kind: 'clean' | 'tried' | 'shown'): Line => ({
-    text: { clean: 'Beep boop, yes!', tried: 'Yes! You kept trying!', shown: 'You got it!' }[kind],
+    text: { clean: 'Yes! Great job!', tried: 'Yes! You kept trying!', shown: 'You got it!' }[kind],
   }),
   showIt: (): Line => ({ text: 'This one! Tap it.' }),
-  start: (): Line => ({ text: "Beep boop! Let's power up!" }),
+  start: (): Line => ({ text: "Let's play!" }),
   shop: (): Line => ({ text: 'Welcome to the sticker shop! Tap a sticker to buy it with your stars.' }),
   needStars: (): Line => ({ text: 'Ooh, that one needs more stars. Play again to earn more!' }),
-  bought: (): Line => ({ text: 'Beep boop! Great choice! It is in your sticker tray.' }),
+  bought: (): Line => ({ text: 'Great choice! It is in your sticker tray.' }),
   scene: (): Line => ({ text: 'Tap a sticker, then tap the picture to stick it on!' }),
-  finish: (stars: number): Line => ({ text: `ROAR! You powered up Bip! You earned ${stars} stars!` }),
+  finish: (stars: number): Line => ({ text: `ROAR! Great job! You earned ${stars} stars!` }),
   // Dino Battle
   training: (): Line => ({ text: "Training time! Let's learn a new sound before the battle." }),
-  oppIntro: (name: string): Line => ({ text: `Beep! I'm ${name}. Can you beat me?` }),
+  oppIntro: (name: string): Line => ({ text: `I'm ${name}. Can you beat me?` }),
   battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
