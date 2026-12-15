@@ -177,6 +177,32 @@ export const sfx = {
     slide(90, 50, 0.35, 0.18, 'sine', 0.2);
   },
   sparkle: () => [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.07, 0.15, 'triangle', 0.06)),
+  chomp: () => {
+    slide(260, 120, 0, 0.09, 'square', 0.09);
+    tone(90, 0.07, 0.08, 'square', 0.08);
+  },
+  pew: () => slide(1800, 420, 0, 0.12, 'square', 0.04),
+  rocket: () => {
+    slide(140, 520, 0, 0.6, 'sawtooth', 0.05);
+    slide(300, 900, 0.05, 0.5, 'triangle', 0.05);
+  },
+  charge: () => slide(200, 1600, 0, 0.7, 'triangle', 0.07),
+  freeze: () => [2637, 2093, 2349, 1760, 1976].forEach((f, i) => tone(f, i * 0.06, 0.2, 'sine', 0.06)),
+  boom: () => {
+    slide(120, 40, 0, 0.35, 'sine', 0.25);
+    slide(200, 60, 0, 0.2, 'square', 0.04);
+  },
+  pop: () => slide(500, 1200, 0, 0.07, 'sine', 0.1),
+  click: () => tone(1500, 0, 0.04, 'square', 0.05),
+  spring: () => {
+    slide(300, 900, 0, 0.18, 'sine', 0.1);
+    slide(900, 300, 0.2, 0.2, 'sine', 0.08);
+  },
+  thunder: () => {
+    slide(900, 200, 0, 0.12, 'sawtooth', 0.05);
+    slide(1200, 150, 0.12, 0.15, 'sawtooth', 0.05);
+    slide(100, 50, 0.25, 0.4, 'sine', 0.15);
+  },
 };
 
 export const beep = {

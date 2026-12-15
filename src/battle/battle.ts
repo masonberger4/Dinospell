@@ -106,11 +106,3 @@ export function recordWin(rec: BattleRecord, o: Opponent): BattleRecord {
     bosses: o.boss && !rec.bosses.includes(o.id) ? [...rec.bosses, o.id] : rec.bosses,
   };
 }
-
-export type Move = 'zap' | 'spin' | 'roar';
-
-/** Bip's attack depends on the question: Sound hunt zaps, Blend it spins, magic e vowels roar. */
-export function moveFor(card: { kind: string; target: string }): Move {
-  if (card.kind === 'read') return 'spin';
-  return card.target.includes('_') ? 'roar' : 'zap';
-}

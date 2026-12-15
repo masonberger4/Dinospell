@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:attack-preview": "vite build -c preview/vite.config.ts"
   },
   "dependencies": {
     "dexie": "^4.4.7",

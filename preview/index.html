@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bip's 20 attacks: watch and pick</title>
+<meta name="claude:search" content="A choices page for a kids' phonics battle game: a live 3D arena where a small teal robot dinosaur shows each of 20 attack animations on an armored robot rex. Tap an attack to watch it, mark it keep, change or drop, answer a few design questions, add notes and save. Looks like a bright game menu above a list of move cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#10212a);--ink:light-dark(#14262e,#eef6f4);--teal:#17a89a;--deep:#0d3b45;--or:#ff7a2f;--card:light-dark(#ffffff,#183340);--line:light-dark(#e6dccb,#2b4b58);--mute:light-dark(#4f6168,#a9c0c4);--red:#e0475f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1100px;margin:0 auto}
+.hero{background:var(--deep);color:#eef6f4;padding:20px 16px 16px}
+.hero h1{font-size:clamp(30px,5vw,48px)}
+.hero p{max-width:62ch;color:#cfe5e2;margin:8px 0 14px}
+#stage{position:relative;height:min(52vh,460px);min-height:260px;border-radius:18px;overflow:hidden;background:#cfeefa}
+#stage .stage3d{width:100%;height:100%;display:block}
+#now{position:absolute;left:12px;top:10px;background:rgba(13,59,69,.85);color:#fff;font:800 20px "Baloo 2";padding:4px 14px;border-radius:99px;pointer-events:none}
+#nogl{position:absolute;inset:0;display:none;place-items:center;color:#0d3b45;padding:20px;text-align:center;font-weight:700}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.ctl span{font-weight:700;color:#cfe5e2}
+.pill{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:8px 16px;border-radius:99px;border:2px solid #4c8b95;color:#eef6f4;font-weight:700}
+.pill[aria-pressed=true]{background:var(--teal);border-color:var(--teal)}
+.pill:focus-visible,.opt:focus-visible,.mv button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;background:var(--teal);color:#fff;padding:10px 16px}
+.bar .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.bar b{font-family:"Baloo 2";font-size:20px}
+main{padding:24px 16px 60px}
+section.q{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px;margin:0 0 18px}
+.q h2{font-size:26px}.why{color:var(--mute);margin:6px 0 14px}
+.grp{font:800 15px Nunito;color:var(--teal);margin:18px 0 8px}
+.moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.mv{border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.mv.playing{border-color:var(--or)}
+.mv.drop{opacity:.6}
+.mv h3{font-size:21px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mv p{margin:0;font-size:15px;color:var(--mute)}
+.watch{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:8px 14px;border-radius:12px;background:var(--or);color:#fff;font:800 17px "Baloo 2";text-align:center}
+.watch:disabled{opacity:.5;cursor:wait}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;text-align:center;font-weight:700;font-size:15px;padding:8px 4px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true][data-v=keep]{background:var(--teal);color:#fff}
+.seg button[aria-pressed=true][data-v=change]{background:var(--or);color:#fff}
+.seg button[aria-pressed=true][data-v=drop]{background:var(--red);color:#fff}
+.mv textarea{min-height:60px;display:none}.mv.change textarea{display:block}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.opt{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid var(--line);border-radius:14px;padding:14px;min-height:44px;display:block;background:var(--bg)}
+.opt h3{font-size:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt p{margin:6px 0 0;font-size:15px;color:var(--mute)}
+.opt[aria-pressed=true]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,var(--bg))}
+.opt[aria-pressed=true] h3::before{content:"✓";color:#fff;background:var(--teal);border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:15px}
+.tag{font:700 12px Nunito;background:var(--or);color:#fff;border-radius:99px;padding:2px 9px}
+.other{display:block;margin-top:12px;font-weight:700}.other textarea{min-height:64px;margin-top:6px;font-weight:400}.other.on textarea{border-color:var(--teal)}
+.rules label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.rules input{width:24px;height:24px;accent-color:var(--teal);flex:none;margin-top:2px}
+.rules b{display:block}.rules span{color:var(--mute);font-size:15px}
+textarea{width:100%;min-height:110px;font:16px Nunito;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+button.main{font:800 18px "Baloo 2";background:var(--or);color:#fff;border:0;border-radius:12px;padding:10px 22px;min-height:44px;cursor:pointer}
+button.ghost{font:700 15px Nunito;background:transparent;color:inherit;border:2px solid currentColor;border-radius:12px;padding:8px 16px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#status,#status2{font-weight:700}
+.foot{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+</style></head><body>
+<header class="hero"><div class="wrap">
+<h1>Watch Bip's 20 attacks, then pick</h1>
+<p>Tap Watch on any attack to see it in the arena. Mark each one Keep, Change (and say what) or Drop, answer the three questions, then press Save. The orange tag marks Claude's pick.</p>
+<div id="stage"><div id="now">Loading the arena…</div><div id="nogl">3D isn't available in this browser, so the attacks can't play here. You can still read and pick them below.</div></div>
+<div class="ctl"><span>Opponent:</span><div id="opps" style="display:flex;gap:8px;flex-wrap:wrap"></div><button class="pill" id="all" type="button">▶ Play all 20</button></div>
+</div></header>
+<div class="bar"><div class="wrap"><b id="count">20 kept</b><span id="status" role="status"></span><button class="main" id="save2" type="button">Save my choices</button></div></div>
+<main><div class="wrap">
+<section class="q"><h2>The 20 attacks</h2><p class="why">Every attack is already built into the game on a test branch. Sounds play too, so turn the volume up.</p><div id="moves"></div></section>
+<div id="qs"></div>
+<section class="q rules"><h2>Design rules to confirm</h2><p class="why">These are how the attacks are built now. Untick any you disagree with.</p><div id="rules"></div></section>
+<section class="q"><h2>Anything else?</h2><p class="why">More attack ideas, favorites your kid will love, or anything to change.</p><textarea id="notes" aria-label="Notes for Claude"></textarea></section>
+<div class="foot"><button class="main" id="save" type="button">Save my choices</button><button class="ghost" id="copy" type="button">Copy as text</button><span id="status2" role="status"></span></div>
+<p class="why">After saving, tell Claude "saved" in the thread and the changes start from these picks.</p>
+</div></main>
+<script type="module" src="./main.ts"></script>
+</body></html>
