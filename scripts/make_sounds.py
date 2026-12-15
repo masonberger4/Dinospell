@@ -49,7 +49,7 @@ def model() -> Kokoro:
 K: Kokoro | None = None
 
 
-def synth(ph: str) -> np.ndarray:
+def synth(ph: str, speed: float = 0.75) -> np.ndarray:
     global K
     K = K or model()
     tokens = K.tokenizer.tokenize(ph)
@@ -57,7 +57,7 @@ def synth(ph: str) -> np.ndarray:
     audio = K.sess.run(None, {
         "tokens": np.array([[0, *tokens, 0]], np.int64),
         "style": np.asarray(style, np.float32),
-        "speed": np.array([0.75], np.float32),
+        "speed": np.array([speed], np.float32),
     })[0]
     return trim(np.asarray(audio, np.float32).ravel())
 
@@ -182,7 +182,8 @@ RECIPES = {
     "ng": ("final", "ˈæŋ", {"cut": 0.75}), "l": ("final", "ˈæl", {"cut": 0.85}),
     "z": ("initial", "ˈɑ. zˈʌ", {}), "v": ("initial", "ˈɑ. vˈʌ", {}),
     "r": ("vowel", "ˈɑ. hˈɝd", {"dur": HELD, "thr": 12}),
-    "a": ("vowel", "ˈɑ. hˈæd", {"dur": SHORT}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": SHORT}),
+    # a: said slowly so it needs little stretching (stretched 2.5x it sounded odd)
+    "a": ("vowel", "ˈɑ. hˈæd", {"dur": 0.45, "speed": 0.45}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": SHORT}),
     "o": ("vowel", "ˈæ. hˈɑd", {"dur": SHORT}), "e": ("vowel", "ˈɑ. hˈɛd", {"dur": SHORT}),
     "u": ("vowel", "ˈɑ. hˈʌd", {"dur": SHORT}),
     "ee": ("vowel", "ˈɑ. hˈid", {"dur": LONG}), "ai": ("vowel", "ˈɑ. hˈAd", {"dur": LONG, "thr": 14, "glide": 1}),
@@ -196,7 +197,7 @@ RECIPES = {
 
 def build(sound_id: str) -> np.ndarray:
     how, ph, o = RECIPES[sound_id]
-    a = synth(ph)
+    a = synth(ph, o.get("speed", 0.75))
     if how == "release":
         x = fade(release(a), 0.004, 0.03)
     elif how == "final":
