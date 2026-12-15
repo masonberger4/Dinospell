@@ -3,8 +3,8 @@ import { Bip } from './components/Bip';
 import { BlendIt, MeetSound, SoundHunt } from './components/Activities';
 import { Parent } from './components/Parent';
 import { Scene, Shop } from './components/Stickers';
-import { applyOutcome, requeue, type Outcome, type QueueItem } from './engine/scheduler';
-import { introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
+import { applyOutcome, newCard, requeue, type Outcome, type QueueItem } from './engine/scheduler';
+import { bonusSound, introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
@@ -20,7 +20,7 @@ export default function App() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [current, setCurrent] = useState<QueueItem | null>(null);
   const [qKey, setQKey] = useState(0);
-  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>() });
+  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>(), streak: 0, bonus: 0 });
 
   useEffect(() => {
     loadProgress().then((p) => {
@@ -34,7 +34,7 @@ export default function App() {
     beep.tap();
     const p = planSession(progress);
     setPlan(p);
-    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set() };
+    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set(), streak: 0, bonus: 0 };
     const rest = [...p.queue];
     const first = rest.shift() ?? null;
     setQueue(rest);
@@ -44,26 +44,45 @@ export default function App() {
     if (!p.meet.length) await say(L.start());
   };
 
-  const answer = (outcome: Outcome) => {
+  const answer = async (outcome: Outcome) => {
     if (!plan || !current || !progress) return;
     const s = stats.current;
     s.questions++;
     let cards = plan.cards;
+    let updated = plan;
     // Only the first answer of a card in a session moves it between boxes.
     if (!s.scored.has(current.cardId)) {
       s.scored.add(current.cardId);
       if (outcome === 'clean') s.clean++;
       cards = { ...cards, [current.cardId]: applyOutcome(cards[current.cardId], outcome, plan.session) };
-      const updated = { ...plan, cards };
-      setPlan(updated);
+      updated = { ...plan, cards };
       saveProgress({ ...progress, cards });
     }
-    const rest = requeue(queue, current, outcome);
+    // A run of clean answers moves on: meet the next sound now, not next session.
+    // Any slip resets the run.
+    s.streak = outcome === 'clean' ? s.streak + 1 : 0;
+    let rest = requeue(queue, current, outcome);
+    const bonus = bonusSound(cards, plan.meet, s.streak, s.bonus);
+    if (bonus) {
+      s.bonus++;
+      s.streak = 0;
+      const c = cards[`sound:${bonus}`] ?? newCard('sound', bonus);
+      cards = { ...cards, [c.id]: c };
+      updated = { ...updated, cards, meet: [...plan.meet, bonus], bonusFrom: plan.bonusFrom ?? plan.meet.length };
+      // Practise it straight after meeting it, then again a few questions later.
+      rest = [{ cardId: c.id, step: 0 }, ...rest];
+      rest.splice(Math.min(4, rest.length), 0, { cardId: c.id, step: 0 });
+    }
+    if (updated !== plan) setPlan(updated);
     const next = rest.shift() ?? null;
     setQueue(rest);
     setCurrent(next);
     setQKey((k) => k + 1);
-    if (!next) finish(cards);
+    if (!next) return finish(cards);
+    if (bonus) {
+      setMeetIdx(updated.meet.length - 1);
+      setScreen('meet');
+    }
   };
 
   const finish = async (cards: SessionPlan['cards']) => {
@@ -157,6 +176,7 @@ export default function App() {
         <MeetSound
           key={plan.meet[meetIdx]}
           letter={plan.meet[meetIdx]}
+          bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
           onNext={() => {
             beep.tap();
             if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);

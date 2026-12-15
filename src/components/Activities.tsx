@@ -15,13 +15,15 @@ function shuffle<T>(xs: T[]): T[] {
 }
 
 /** "Meet the sound": introduce a new letter-sound with its picture cue. */
-export function MeetSound({ letter, onNext }: { letter: string; onNext: () => void }) {
+export function MeetSound({ letter, bonus, onNext }: { letter: string; bonus?: boolean; onNext: () => void }) {
   const s = soundOf(letter);
   const [mood, setMood] = useState<Mood>('talk');
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
     (async () => {
+      if (bonus) await say(L.bonus());
+      if (!live) return;
       await say(L.meetIntro(letter));
       if (!live) return;
       await say(L.meetTap());
@@ -33,7 +35,7 @@ export function MeetSound({ letter, onNext }: { letter: string; onNext: () => vo
     return () => {
       live = false;
     };
-  }, [letter]);
+  }, [letter, bonus]);
   return (
     <div className="activity">
       <Bip mood={mood} size={180} />
