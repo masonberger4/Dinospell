@@ -149,7 +149,7 @@ export function BattleShell(p: Props) {
             </span>
           </div>
         )}
-        <div className="hud hud-opp" aria-label={`${p.opponent.name}: ${s.opp} hearts`}>
+        <div className="hud hud-opp" aria-label={`${p.opponent.name}: ${Math.ceil(s.opp)} hearts`}>
           <span className="hud-name">{p.opponent.name}</span>
           <Hearts n={s.opp} max={s.oppMax} />
         </div>
@@ -186,13 +186,20 @@ export function BattleShell(p: Props) {
 }
 
 function Hearts({ n, max }: { n: number; max: number }) {
+  // A heart can be part full: the red part shrinks with every hit.
   return (
     <span className="hearts">
-      {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < n ? 'heart' : 'heart empty'}>
-          {i < n ? '❤️' : '🤍'}
-        </span>
-      ))}
+      {Array.from({ length: max }, (_, i) => {
+        const fill = Math.min(1, Math.max(0, n - i));
+        return (
+          <span key={i} className={`heart ${fill <= 0 ? 'empty' : ''}`}>
+            🤍
+            <span className="heart-fill" style={{ width: `${fill * 100}%` }}>
+              ❤️
+            </span>
+          </span>
+        );
+      })}
     </span>
   );
 }
