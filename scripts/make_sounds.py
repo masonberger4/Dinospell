@@ -9,7 +9,8 @@ are held longer. Voiced sounds are kept exactly as the voice said them:
   * stops and ch/x: the release at the end of a word ("at" -> t)
   * b, d, g, j, w, y, qu: the start of a word after a pause, plus a whisker of the vowel
   * s, f, th, sh: the end of a word, held
-  * m, n, ng, l: the end of a word, as said (not stretched)
+  * m, n, ng: one long natural hum, from the voice saying "mmmmmmmm"
+  * l: the end of a word, as said (not stretched)
   * z, v: the start of a word, as said (not stretched)
   * vowels and r: the vowel of "h_d" ("had" -> a), said slowly, not stretched
   * yoo (long u): the word "you", whole
@@ -173,6 +174,14 @@ def murmur(w, lo, hi, drop=12):
     return w[s * HOP:e * HOP]
 
 
+
+def long_hum(w):
+    """The longest stretch of steady nasal hum: strong low energy, little in 900-2200 Hz."""
+    lo, mid = band_db(w, 60, 700), band_db(w, 900, 2200)
+    s, e = longest(runs((lo > lo.max() - 18) & (mid < lo - 12)))
+    return w[s * HOP:e * HOP]
+
+
 T = lambda s: int(s * SR)
 SHORT, LONG, HELD = 0.55, 0.75, 0.7
 
@@ -187,10 +196,12 @@ RECIPES = {
     "h": ("breath", "ˈɑ, hˈʌ", {"tail": 0.05}),
     "s": ("final", "ˈæs", {"noise": 1}), "f": ("final", "ˈæf", {"noise": 1}),
     "th": ("final", "ˈæθ", {"noise": 1}), "sh": ("final", "ˈæʃ", {"noise": 1}),
-    # mmm, nnn, ng, lll: the end of a word, said slowly, kept exactly as said.
-    "m": ("hum", "ˈɑ. ˈɑmmmmm", {"speed": 0.6, "band": (700, 3000)}),
-    "n": ("hum", "ˈɑ. ˈɑnnnnn", {"speed": 0.6, "band": (700, 3000)}),
-    "ng": ("hum", "ˈɑ. ˈɑŋŋŋŋŋ", {"speed": 0.6, "band": (700, 3000)}),
+    # lll: the end of a word, said slowly, kept exactly as said.
+    # mmm, nnn, ng held long (Mase: hold them like s). Asked to say a string of
+    # m's after a pause, the voice hums one long natural mmm; it is cut out as is.
+    "m": ("longhum", "ˈɑ… hmmmmmmmmmmmm", {"speed": 0.75, "skip": 0.08}),
+    "n": ("longhum", "ˈɑ… nnnnnnnn", {"speed": 0.6}),
+    "ng": ("longhum", "ˈɑ… hŋŋŋŋŋŋŋŋ", {"speed": 0.6}),
     "l": ("hum", "ˈɑ. ˈilllll", {"speed": 0.6, "band": (1800, 3500)}),
     "z": ("initial", "ˈɑ. zˈʌ", {"speed": 0.45, "dur": 0.6}), "v": ("initial", "ˈɑ. vˈʌ", {"speed": 0.45, "dur": 0.6}),
     "r": ("vowel", "ˈɑ. hˈɝd", {"dur": 0.55, "thr": 12, "speed": 0.45}),
@@ -226,6 +237,9 @@ def build(sound_id: str) -> np.ndarray:
         x = fade(hold(x, o.get("dur", HELD), False), 0.04, 0.09)
     elif how == "hum":
         x = fade(core(murmur(after_pause(a), *o["band"]), 0.05), 0.03, 0.07)
+    elif how == "longhum":
+        x = core(long_hum(after_pause(a)), 0.03)[T(o.get("skip", 0)):]  # skip: a pitch swoop at the start
+        x = fade(x, 0.04, 0.1)
     elif how == "onset":
         w = after_pause(a)
         if o.get("burst"):
