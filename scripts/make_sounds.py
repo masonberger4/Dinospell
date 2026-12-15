@@ -183,10 +183,10 @@ RECIPES = {
     "ng": ("final", "ˈæŋ", {"cut": 0.75}), "l": ("final", "ˈæl", {"cut": 0.85}),
     "z": ("initial", "ˈɑ. zˈʌ", {}), "v": ("initial", "ˈɑ. vˈʌ", {}),
     "r": ("vowel", "ˈɑ. hˈɝd", {"dur": HELD, "thr": 12}),
-    # a: said slowly so it needs little stretching (stretched 2.5x it sounded odd)
-    "a": ("vowel", "ˈɑ. hˈæd", {"dur": 0.45, "speed": 0.45}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": SHORT}),
-    "o": ("vowel", "ˈæ. hˈɑd", {"dur": SHORT}), "e": ("vowel", "ˈɑ. hˈɛd", {"dur": SHORT}),
-    "u": ("vowel", "ˈɑ. hˈʌd", {"dur": SHORT}),
+    # short vowels: said slowly so they need little stretching (stretched 2.5x they sounded odd)
+    "a": ("vowel", "ˈɑ. hˈæd", {"dur": 0.45, "speed": 0.45}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": 0.45, "speed": 0.45}),
+    "o": ("vowel", "ˈæ. hˈɑd", {"dur": 0.45, "speed": 0.45}), "e": ("vowel", "ˈɑ. hˈɛd", {"dur": 0.45, "speed": 0.45}),
+    "u": ("vowel", "ˈɑ. hˈʌd", {"dur": 0.45, "speed": 0.45}),
     "ee": ("vowel", "ˈɑ. hˈid", {"dur": LONG}), "ai": ("vowel", "ˈɑ. hˈAd", {"dur": LONG, "thr": 14, "glide": 1}),
     "oa": ("vowel", "ˈɑ. hˈOd", {"dur": LONG, "thr": 14, "glide": 1}),
     "igh": ("vowel", "ˈɑ. hˈId", {"dur": LONG, "thr": 14, "glide": 1}),
