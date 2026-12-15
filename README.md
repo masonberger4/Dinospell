@@ -36,7 +36,7 @@ Every session is a battle. Bip faces a robot dinosaur in a real-time 3D arena (t
 ## Voice and letter sounds
 
 - **Bip's voice:** the free, open-source [Kokoro](https://github.com/hexgrad/kokoro) model (Apache 2.0, voice `af_heart`). Clips are made by `scripts/make_voice.py` in GitHub Actions (`.github/workflows/voice.yml`).
-- **Pure letter sounds** (`public/sounds/`): a voice model mangles a sound said on its own (a lone "b" becomes "buh"), so `scripts/make_sounds.py` cuts each sound out of a whole word where Kokoro says it naturally ("at" → t, "as" → s, "had" → a), then holds only the hissing sounds (s, f, th, sh) longer; voiced sounds are kept as said. It runs Kokoro with onnxruntime using the [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) model files (MIT / Apache 2.0). To hear every sound, open `/sounds/` on the site.
+- **Pure letter sounds** (`public/sounds/`): a voice model mangles a sound said on its own (a lone "b" becomes "buh"), so `scripts/make_sounds.py` cuts each sound out of a whole word where Kokoro says it naturally ("at" → t, "as" → s, "had" → a), then holds only the hissing sounds (s, f, th, sh) longer; m, n and ng are one long hum the voice makes when asked to say "mmmmmmmm"; nothing voiced is stretched or processed. It runs Kokoro with onnxruntime using the [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) model files (MIT / Apache 2.0). To hear every sound, open `/sounds/` on the site.
 
 ```sh
 pip install kokoro-onnx librosa soundfile numpy   # and ffmpeg

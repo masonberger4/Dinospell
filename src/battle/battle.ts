@@ -30,6 +30,7 @@ export const BIP_HEARTS = 3;
 
 export interface BattleState {
   oppMax: number;
+  /** Opponent hearts left. Normal opponents lose part of a heart, so this can be fractional. */
   opp: number;
   bip: number;
   boss: boolean;
@@ -72,8 +73,10 @@ export function hit(s: BattleState, done: number, left: number): BattleState {
     return { ...s, opp, won: opp <= 0 };
   }
   if (left <= 0) return { ...s, opp: 0, won: true };
-  const target = Math.round((s.oppMax * left) / (done + left));
-  return { ...s, opp: Math.max(1, Math.min(s.opp, target)) };
+  // Hearts are fractional, so every hit shows: at least a fifth of what is left
+  // comes off, and more when the session is nearly over. Never 0 before the end.
+  const target = (s.oppMax * left) / (done + left);
+  return { ...s, opp: Math.min(target, s.opp * 0.8) };
 }
 
 /** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. */

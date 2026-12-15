@@ -23,26 +23,29 @@ describe('normal battle', () => {
       const { s, hearts } = play(n, Array(n).fill(2));
       expect(s.won).toBe(true);
       expect(hearts.at(-1)).toBe(0);
-      expect(hearts.slice(0, -1).every((h) => h >= 1)).toBe(true);
+      expect(hearts.slice(0, -1).every((h) => h > 0)).toBe(true);
     }
   });
 
-  it('hearts only go down', () => {
-    const { hearts } = play(14);
-    for (let i = 1; i < hearts.length; i++) expect(hearts[i]).toBeLessThanOrEqual(hearts[i - 1]);
+  it('every right answer takes hearts off, even in a long battle', () => {
+    for (const n of [3, 10, 25]) {
+      const { hearts } = play(n);
+      for (let i = 0; i < hearts.length; i++) expect(hearts[i]).toBeLessThan(i ? hearts[i - 1] : 8);
+    }
   });
 
-  it('a 10-question battle takes a heart on almost every hit', () => {
-    const { hearts } = play(10);
-    const drops = hearts.filter((h, i) => h < (i ? hearts[i - 1] : 8)).length;
-    expect(drops).toBeGreaterThanOrEqual(8);
+  it('each hit takes at least a fifth of what is left', () => {
+    const { hearts } = play(25);
+    for (let i = 1; i < hearts.length - 1; i++) expect(hearts[i]).toBeLessThanOrEqual(hearts[i - 1] * 0.8 + 1e-9);
   });
 
   it('keeps hearts above zero when questions are added mid-battle', () => {
     let s = startBattle(rusty);
     s = hit(s, 1, 1); // looked like 2 questions
+    const before = s.opp;
     s = hit(s, 2, 6); // a miss was requeued and a bonus sound arrived
-    expect(s.opp).toBeGreaterThanOrEqual(1);
+    expect(s.opp).toBeGreaterThan(0);
+    expect(s.opp).toBeLessThan(before);
     expect(s.won).toBe(false);
   });
 
