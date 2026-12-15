@@ -1,7 +1,11 @@
 name: Test
 
+# Runs on every pull request. Make Bip's voice (voice.yml) also starts it by
+# hand on the voice-clip commit it pushes, because GitHub holds runs that the
+# Actions bot's own pushes start until someone approves them.
 on:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
