@@ -8,7 +8,8 @@ word where the voice says it naturally, then held longer when it is a sound
 you can stretch (sss, mmm, aaa):
   * stops and ch/x: the release at the end of a word ("at" -> t)
   * b, d, g, j, w, y, qu: the start of a word after a pause, plus a whisker of the vowel
-  * s, f, th, sh, m, n, ng, l: the end of a word, held
+  * s, f, th, sh: the end of a word, held
+  * m, n, ng, l: the end of a word, held by repeating its pitch periods
   * z, v: the start of a word, held
   * vowels and r: the vowel of "h_d" ("had" -> a), held
   * yoo (long u): the word "you", whole
@@ -165,6 +166,64 @@ def fade(x, i, o):
     return x
 
 
+def f0_of(x):
+    f0, _, _ = librosa.pyin(x, fmin=100, fmax=400, sr=SR, frame_length=1024, hop_length=HOP)
+    return float(np.nanmedian(f0))
+
+
+def steadiest(x, win=0.06):
+    """The steadiest, loudest win-second stretch of x."""
+    F = np.log(librosa.feature.melspectrogram(y=x, sr=SR, n_fft=600, hop_length=HOP, n_mels=30) + 1e-6).T
+    rms = librosa.feature.rms(y=x, frame_length=600, hop_length=HOP)[0]
+    w = int(win * SR / HOP)
+    i = min(range(len(F) - w), key=lambda i: F[i:i + w].var(0).sum() - 2 * np.log(rms[i:i + w].mean() + 1e-6))
+    return x[i * HOP:(i + w) * HOP]
+
+
+def hum(x, dur, f0):
+    """Hold a steady voiced sound (mmm, nnn) by repeating its pitch periods (TD-PSOLA).
+    Unlike time-stretching, this stays smooth however long it is held; pitch falls gently."""
+    T = int(SR / f0)
+    marks, i = [], int(np.argmax(np.abs(x[:T])))
+    while i < len(x):
+        lo, hi = max(i - T // 4, 0), min(i + T // 4, len(x))
+        j = lo + int(np.argmax(np.abs(x[lo:hi])))
+        marks.append(j)
+        i = j + T
+    marks = np.array(sorted(set(marks)))
+    marks = marks[(marks > T) & (marks < len(x) - T)]
+    # Each period scaled to the same loudness, so walking through them adds no wobble.
+    level = np.median([np.sqrt(np.mean(x[max(c - T, 0):c + T] ** 2)) for c in marks])
+    n = int(dur * SR)
+    out = np.zeros(n + 4 * T)
+    t, k, step = 0.0, 0, 1
+    while t < n:
+        p = SR / (f0 * (1 - 0.08 * t / n))
+        c = marks[k]
+        P = int(p)
+        lo, hi = max(c - P, 0), min(c + P, len(x))
+        g = x[lo:hi] * np.hanning(hi - lo)
+        g *= level / (np.sqrt(np.mean(x[lo:hi] ** 2)) + 1e-9)
+        s = int(t) - (c - lo)
+        if s >= 0:
+            out[s:s + len(g)] += g
+        t += p
+        k += step
+        if k >= len(marks) - 1 or k <= 0:  # walk back and forth through the periods
+            step = -step
+            k = min(max(k, 0), len(marks) - 1)
+    return out[:n].astype(np.float32)
+
+
+def murmur(w, lo, hi, drop=12):
+    """The held consonant at the end of a word: after the vowel's energy in lo-hi Hz falls away."""
+    m = band_db(w, lo, hi)
+    s = np.nonzero(m > np.percentile(m, 95) - drop)[0][-1] + 2
+    t = band_db(w, 60, 700)
+    e = np.nonzero(t > t.max() - 25)[0][-1]
+    return w[s * HOP:e * HOP]
+
+
 T = lambda s: int(s * SR)
 SHORT, LONG, HELD = 0.55, 0.75, 0.7
 
@@ -179,10 +238,14 @@ RECIPES = {
     "h": ("breath", "ˈɑ, hˈʌ", {"tail": 0.05}),
     "s": ("final", "ˈæs", {"noise": 1}), "f": ("final", "ˈæf", {"noise": 1}),
     "th": ("final", "ˈæθ", {"noise": 1}), "sh": ("final", "ˈæʃ", {"noise": 1}),
-    "m": ("final", "ˈæm", {"cut": 0.8}), "n": ("final", "ˈæn", {"cut": 0.8}),
-    "ng": ("final", "ˈæŋ", {"cut": 0.75}), "l": ("final", "ˈæl", {"cut": 0.85}),
-    "z": ("initial", "ˈɑ. zˈʌ", {}), "v": ("initial", "ˈɑ. vˈʌ", {}),
-    "r": ("vowel", "ˈɑ. hˈɝd", {"dur": HELD, "thr": 12}),
+    # mmm, nnn, ng, lll: the end of a word, held by repeating pitch periods
+    # (stretching them several times over sounded bad).
+    "m": ("hum", "ˈɑ. ˈɑmmmmm", {"speed": 0.6, "band": (700, 3000)}),
+    "n": ("hum", "ˈɑ. ˈɑnnnnn", {"band": (700, 3000)}),
+    "ng": ("hum", "ˈɑ. ˈɑŋŋŋŋŋ", {"speed": 0.6, "band": (700, 3000)}),
+    "l": ("hum", "ˈɑ. ˈilllll", {"speed": 0.6, "band": (1800, 3500)}),
+    "z": ("initial", "ˈɑ. zˈʌ", {"speed": 0.45, "dur": 0.6}), "v": ("initial", "ˈɑ. vˈʌ", {"speed": 0.45, "dur": 0.6}),
+    "r": ("vowel", "ˈɑ. hˈɝd", {"dur": 0.55, "thr": 12, "speed": 0.45}),
     # short vowels: said slowly so they need little stretching (stretched 2.5x they sounded odd)
     "a": ("vowel", "ˈɑ. hˈæd", {"dur": 0.45, "speed": 0.45}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": 0.45, "speed": 0.45}),
     "o": ("vowel", "ˈæ. hˈɑd", {"dur": 0.45, "speed": 0.45}), "e": ("vowel", "ˈɑ. hˈɛd", {"dur": 0.45, "speed": 0.45}),
@@ -212,7 +275,10 @@ def build(sound_id: str) -> np.ndarray:
         w = after_pause(a)
         s, _ = vowel_run(w, 8)
         x = w[: max(s - 2, 1) * HOP]
-        x = fade(hold(x, HELD, False), 0.04, 0.09)
+        x = fade(hold(x, o.get("dur", HELD), False), 0.04, 0.09)
+    elif how == "hum":
+        m = core(murmur(after_pause(a), *o["band"]), 0.1)
+        x = fade(hum(steadiest(m), 0.6, f0_of(m)), 0.05, 0.12)
     elif how == "onset":
         w = after_pause(a)
         if o.get("burst"):
