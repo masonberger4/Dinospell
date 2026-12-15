@@ -16,22 +16,50 @@ export interface Line {
 /** Something Bip says: one clip, or several played in a row with short pauses. */
 export type Speech = Line | Line[];
 
+/** The sound once. */
+const pureOnce = (letter: string): Line => {
+  const s = soundOf(letter);
+  return { text: `${s.pure}.`, pure: true, clip: s.clip };
+};
 /** The sound said twice, slowly and clearly: "sss ... sss". */
-const pureTwice = (letter: string): Line => ({ ...L.pure(letter), twice: true });
+const pureTwice = (letter: string): Line => ({ ...pureOnce(letter), twice: true });
 const likeWord = (letter: string): Line => ({ text: `Like ${soundOf(letter).keyword}.` });
 
 export const L = {
   /** The sound once, for blending a word sound by sound. */
-  pure: (letter: string): Line => {
-    const s = soundOf(letter);
-    return { text: `${s.pure}.`, pure: true, clip: s.clip };
-  },
+  pure: pureOnce,
   sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
-  meetIntro: (letter: string): Speech => [
-    { text: 'Beep boop! A new sound battery! This letter says:' },
-    pureTwice(letter),
-    likeWord(letter),
-  ],
+  meetIntro: (letter: string): Speech => {
+    const s = soundOf(letter);
+    if (!s.pair) return [{ text: 'Beep boop! A new sound battery! This letter says:' }, pureTwice(letter), likeWord(letter)];
+    // Magic e: the long vowel says its letter name. Show it against the short sound.
+    const v = letter[0];
+    return [
+      { text: `Beep boop! Magic e! When an e sits at the end, it makes the ${v.toUpperCase()} say its name:` },
+      pureTwice(letter),
+      likeWord(letter),
+    ];
+  },
+  /** Magic e demo: the short word, then the long word. */
+  magicDemo: (letter: string): Speech => {
+    const s = soundOf(letter);
+    const [short, long] = s.pair!;
+    return [
+      { text: `Listen. ${short}.` },
+      { text: `Now add magic e. ${long}!` },
+      { text: 'Tap a word to hear it.' },
+    ];
+  },
+  /** Short vowel against long vowel, for practising the difference. */
+  shortLong: (letter: string): Speech => {
+    const s = soundOf(letter);
+    return [
+      { text: 'Short sound:' },
+      pureTwice(s.short!),
+      { text: 'Long sound:' },
+      pureTwice(letter),
+    ];
+  },
   bonus: (): Line => ({ text: 'Wow, you are so fast! You powered up a bonus sound!' }),
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
   huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter)],
@@ -58,6 +86,9 @@ export function allLines(): Line[] {
   const out: Speech[] = [];
   for (const { letter } of ALL_SOUNDS) {
     out.push(L.pure(letter), L.sound(letter), L.meetIntro(letter), L.huntPrompt(letter), L.huntHint(letter));
+  }
+  for (const { letter, pair } of ALL_SOUNDS) {
+    if (pair) out.push(L.magicDemo(letter), L.shortLong(letter), L.word(pair[0]), L.word(pair[1]));
   }
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
   out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
