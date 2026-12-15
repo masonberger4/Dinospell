@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Record the letter sounds</title>
+<style>
+  :root { --bg: #f3fbf9; --ink: #17323a; --soft: #4b6a72; --card: #fff; --go: #e5484d; --ok: #1f9d74; --tint: #c9f1e8; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--ink); margin: 0; padding: 20px 16px 120px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  p { margin: 0 0 12px; max-width: 680px; line-height: 1.45; }
+  ul { margin: 0 0 18px; padding-left: 20px; max-width: 680px; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+  .card { background: var(--card); border-radius: 18px; box-shadow: 0 2px 6px #0002; padding: 14px; display: flex; flex-direction: column; gap: 8px; border: 3px solid transparent; }
+  .card.done { border-color: var(--ok); }
+  .card.rec { border-color: var(--go); }
+  .top { display: flex; align-items: baseline; gap: 10px; }
+  .l { font-size: 38px; font-weight: 800; line-height: 1; }
+  .k { font-size: 15px; color: var(--soft); }
+  .tick { margin-left: auto; color: var(--ok); font-weight: 700; font-size: 15px; }
+  .tip { font-size: 14px; color: var(--soft); min-height: 2.6em; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 15px; border: 0; border-radius: 12px; padding: 10px 12px; min-height: 44px; cursor: pointer; background: #e8f1ef; color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.recb { background: var(--go); color: #fff; font-weight: 700; flex: 1; }
+  .card.rec button.recb { background: #222; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--ink); color: #fff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bar b { font-size: 17px; }
+  .bar button { background: #fff; font-weight: 700; }
+  .bar .msg { font-size: 14px; opacity: .85; flex-basis: 100%; }
+  .err { background: #fde8e8; color: #8a1c1c; border-radius: 12px; padding: 10px 14px; display: none; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<h1>Record the letter sounds</h1>
+<p>Record just the pure sound for each letter, not the word. The game will use your voice for these sounds, and Bip still says the picture words.</p>
+<ul>
+  <li><b>Tap Record, say the sound, tap Stop.</b> Silence at the start and end is trimmed off for you.</li>
+  <li><b>Long sounds</b> (mmm, sss, fff): hold them about 2 seconds.</li>
+  <li><b>Quick sounds</b> (b, d, t): keep them clipped, "b" not "buh".</li>
+  <li>Your recordings are kept on this device, so you can stop and come back later. When you're done, tap <b>Save all</b> and send the file to Claude.</li>
+</ul>
+<div class="err" id="err"></div>
+<div class="grid" id="g"></div>
+<div class="bar">
+  <b id="count">0 of 0 recorded</b>
+  <button id="save">Save all</button>
+  <button id="share" hidden>Share…</button>
+  <span class="msg" id="msg">A quiet room works best. Hold the phone about a hand's width from your mouth.</span>
+</div>
+<script>
+{
+const S = [
+  { c: 's', l: 's', w: '🐍 snake', t: 'Long: hold it, like a snake. sssss' },
+  { c: 'a', l: 'a', w: '🍎 apple', t: 'Short a, as in apple. Clear, not stretched.' },
+  { c: 't', l: 't', w: '🐯 tiger', t: 'Quick: a crisp t, no "tuh".' },
+  { c: 'p', l: 'p', w: '🐷 pig', t: 'Quick: a puff of air, no "puh".' },
+  { c: 'i', l: 'i', w: '🐛 insect', t: 'Short i, as in insect.' },
+  { c: 'n', l: 'n', w: '🪺 nest', t: 'Long: hum it. nnnnn' },
+  { c: 'm', l: 'm', w: '🐭 mouse', t: 'Long: hum it. mmmmm' },
+  { c: 'd', l: 'd', w: '🐶 dog', t: 'Quick: a short d, no "duh".' },
+  { c: 'g', l: 'g', w: '🐐 goat', t: 'Quick: hard g, as in goat.' },
+  { c: 'o', l: 'o', w: '🐙 octopus', t: 'Short o, as in octopus.' },
+  { c: 'k', l: 'c k ck', w: '🐱 cat', t: 'Quick: a crisp k (used for c, k and ck).' },
+  { c: 'e', l: 'e', w: '🥚 egg', t: 'Short e, as in egg.' },
+  { c: 'u', l: 'u', w: '☂️ umbrella', t: 'Short u, as in umbrella.' },
+  { c: 'r', l: 'r', w: '🐰 rabbit', t: 'Long: rrrr, without "ruh".' },
+  { c: 'h', l: 'h', w: '🎩 hat', t: 'Quick: just a breath, h.' },
+  { c: 'b', l: 'b', w: '⚽ ball', t: 'Quick: a short b, no "buh".' },
+  { c: 'f', l: 'f ff', w: '🐟 fish', t: 'Long: hold it. fffff' },
+  { c: 'l', l: 'l ll', w: '🦁 lion', t: 'Long: hold it. lllll' },
+  { c: 'j', l: 'j', w: '🫙 jar', t: 'Quick: j, as in jar.' },
+  { c: 'v', l: 'v', w: '🚐 van', t: 'Long: hold it. vvvvv' },
+  { c: 'w', l: 'w', w: '🕸️ web', t: 'Short: w, as in web.' },
+  { c: 'ks', l: 'x', w: '🦊 fox', t: 'Quick: "ks", the end of fox.' },
+  { c: 'y', l: 'y', w: '🪀 yo-yo', t: 'Short: y, as in yo-yo.' },
+  { c: 'z', l: 'z zz', w: '🦓 zebra', t: 'Long: buzz it. zzzzz' },
+  { c: 'kw', l: 'qu', w: '👑 queen', t: 'Quick: "kw", the start of queen.' },
+  { c: 'sh', l: 'sh', w: '🚢 ship', t: 'Long: hold it. shhhh' },
+  { c: 'ch', l: 'ch', w: '🐥 chick', t: 'Quick: ch, as in chick.' },
+  { c: 'th', l: 'th', w: '👍 thumb', t: 'Long: hold it, the quiet th of thumb.' },
+  { c: 'ng', l: 'ng', w: '💍 ring', t: 'Long: hum it, the end of ring. ngngng' },
+  { c: 'ee', l: 'ee', w: '🐝 bee', t: 'Long ee, as in bee.' },
+  { c: 'ai', l: 'ai a‑e', w: '🌧️ rain', t: 'Long a, as in rain and cake.' },
+  { c: 'oa', l: 'oa o‑e', w: '⛵ boat', t: 'Long o, as in boat and bone.' },
+  { c: 'igh', l: 'igh i‑e', w: '🌃 night', t: 'Long i, as in night and bike.' },
+  { c: 'oo', l: 'oo', w: '🌙 moon', t: 'Long oo, as in moon.' },
+  { c: 'ar', l: 'ar', w: '🚗 car', t: 'ar, as in car.' },
+  { c: 'or', l: 'or', w: '🍴 fork', t: 'or, as in fork.' },
+  { c: 'yoo', l: 'u‑e', w: '🧊 cube', t: 'Long u, "yoo", as in cube.' },
+];
+
+const $ = (id) => document.getElementById(id);
+const clips = {}; // id -> wav Blob
+let stream = null, rec = null, recId = null, chunks = [], cur = null;
+
+// ---- storage (IndexedDB) ----
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('dinospell-recorder', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('clips');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function put(id, blob) {
+  try { const d = await db(); d.transaction('clips', 'readwrite').objectStore('clips').put(blob, id); } catch (e) {}
+}
+async function loadAll() {
+  try {
+    const d = await db();
+    await Promise.all(S.map((s) => new Promise((res) => {
+      const r = d.transaction('clips').objectStore('clips').get(s.c);
+      r.onsuccess = () => { if (r.result) clips[s.c] = r.result; res(); };
+      r.onerror = () => res();
+    })));
+  } catch (e) {}
+}
+
+// ---- audio ----
+let ctx = null;
+function actx() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; }
+
+function trim(data, rate) {
+  let peak = 0;
+  for (const v of data) peak = Math.max(peak, Math.abs(v));
+  if (peak < 0.003) return null;
+  const thr = Math.max(peak * 0.06, 0.004), win = Math.round(rate * 0.01);
+  const loud = (i) => { let m = 0; for (let j = i; j < Math.min(i + win, data.length); j++) m = Math.max(m, Math.abs(data[j])); return m > thr; };
+  let a = 0, b = data.length;
+  while (a < data.length && !loud(a)) a += win;
+  while (b > a && !loud(Math.max(0, b - win))) b -= win;
+  a = Math.max(0, a - Math.round(rate * 0.06));
+  b = Math.min(data.length, b + Math.round(rate * 0.1));
+  return data.slice(a, b);
+}
+
+function wav(data, rate) {
+  const buf = new ArrayBuffer(44 + data.length * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 0x7fff, true);
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+function play(src, btn) {
+  if (cur) { cur.pause(); cur = null; }
+  cur = new Audio(src);
+  cur.play().catch(() => {});
+}
+
+async function startRec(id) {
+  $('err').style.display = 'none';
+  if (rec) await stopRec();
+  try {
+    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    $('err').textContent = 'The microphone is blocked. Allow microphone access for this page in your browser, then try again.';
+    $('err').style.display = 'block';
+    return;
+  }
+  actx().resume();
+  chunks = [];
+  rec = new MediaRecorder(stream);
+  recId = id;
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.start();
+  render();
+}
+
+function stopRec() {
+  return new Promise((res) => {
+    if (!rec) return res();
+    const id = recId, r = rec;
+    r.onstop = async () => {
+      rec = null; recId = null;
+      try {
+        const raw = await new Blob(chunks, { type: r.mimeType }).arrayBuffer();
+        const ab = await actx().decodeAudioData(raw);
+        const t = trim(ab.getChannelData(0), ab.sampleRate);
+        if (!t) {
+          $('msg').textContent = 'That one came out silent. Try again a little closer to the mic.';
+        } else {
+          clips[id] = wav(t, ab.sampleRate);
+          put(id, clips[id]);
+          $('msg').textContent = `Saved "${S.find((s) => s.c === id).l}" (${(t.length / ab.sampleRate).toFixed(1)}s). Tap "Mine" to hear it.`;
+          play(URL.createObjectURL(clips[id]));
+        }
+      } catch (e) {
+        $('msg').textContent = 'That recording could not be read. Please try again.';
+      }
+      render();
+      res();
+    };
+    r.stop();
+  });
+}
+
+// ---- zip (stored, no compression) ----
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (const b of u8) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+async function zip(files) {
+  const parts = [], central = []; let off = 0;
+  for (const [name, blob] of files) {
+    const data = new Uint8Array(await blob.arrayBuffer()), nm = new TextEncoder().encode(name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    central.push(c.buffer, nm);
+    off += 30 + nm.length + data.length;
+  }
+  const size = central.reduce((n, p) => n + p.byteLength, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+}
+async function bundle() {
+  const files = S.filter((s) => clips[s.c]).map((s) => [`${s.c}.wav`, clips[s.c]]);
+  if (!files.length) { $('msg').textContent = 'Nothing recorded yet.'; return null; }
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new File([await zip(files)], `dinospell-sounds-${stamp}.zip`, { type: 'application/zip' });
+}
+
+// ---- UI ----
+function render() {
+  $('g').innerHTML = S.map((s) => `
+    <div class="card ${clips[s.c] ? 'done' : ''} ${recId === s.c ? 'rec' : ''}">
+      <div class="top"><span class="l">${s.l}</span><span class="k">like ${s.w}</span>${clips[s.c] ? '<span class="tick">✓ recorded</span>' : ''}</div>
+      <div class="tip">${s.t}</div>
+      <div class="row">
+        <button class="recb" data-a="rec" data-id="${s.c}">${recId === s.c ? '■ Stop' : clips[s.c] ? '● Redo' : '● Record'}</button>
+        <button data-a="mine" data-id="${s.c}" ${clips[s.c] ? '' : 'disabled'}>▶ Mine</button>
+        <button data-a="game" data-id="${s.c}">▶ Game now</button>
+      </div>
+    </div>`).join('');
+  const n = S.filter((s) => clips[s.c]).length;
+  $('count').textContent = `${n} of ${S.length} recorded`;
+}
+
+$('g').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.a === 'rec') { if (recId === id) stopRec(); else startRec(id); }
+  if (b.dataset.a === 'mine' && clips[id]) play(URL.createObjectURL(clips[id]));
+  if (b.dataset.a === 'game') play(`../sounds/${id}.mp3?t=${Date.now()}`);
+});
+
+$('save').onclick = async () => {
+  const f = await bundle(); if (!f) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  $('msg').textContent = `Saved ${f.name}. Send that file to Claude in the thread.`;
+};
+if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.zip', { type: 'application/zip' })] })) {
+  $('share').hidden = false;
+  $('share').onclick = async () => {
+    const f = await bundle(); if (!f) return;
+    try { await navigator.share({ files: [f], title: 'Dinospell sounds' }); } catch (e) {}
+  };
+}
+if (!window.MediaRecorder || !navigator.mediaDevices) {
+  $('err').textContent = 'This browser cannot record. Try Chrome or Safari on a phone or computer.';
+  $('err').style.display = 'block';
+}
+
+render();
+loadAll().then(render);
+}
+</script>
+</body>
+</html>
