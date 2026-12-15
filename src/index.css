@@ -9,13 +9,21 @@
   color: var(--ink);
   background: linear-gradient(#c9f2ea, #f3fff9 60%, #d9f0c8);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 * {
   box-sizing: border-box;
 }
+/* Full screen has no page background of its own: keep the game's colours. */
+:fullscreen,
+::backdrop {
+  background: linear-gradient(#c9f2ea, #f3fff9 60%, #d9f0c8);
+}
 body {
   margin: 0;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 button {
@@ -27,7 +35,10 @@ button {
   max-width: 1100px;
   margin: 0 auto;
   padding: 16px 24px;
+  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -48,7 +59,8 @@ header {
   font-size: 26px;
 }
 .gear,
-.home-btn {
+.home-btn,
+.fs-btn {
   border: none;
   background: none;
   font-size: 30px;

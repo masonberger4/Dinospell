@@ -8,6 +8,7 @@ import { bonusSound, introducedLetters, planSession, type Progress, type Session
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
+import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'done' | 'parent' | 'shop' | 'scene';
@@ -31,6 +32,7 @@ export default function App() {
 
   const startSession = async () => {
     if (!progress) return;
+    enterFullscreen();
     beep.tap();
     const p = planSession(progress);
     setPlan(p);
@@ -139,6 +141,7 @@ export default function App() {
       <header>
         <span className="logo">Dinospell</span>
         <span className="stars">⭐ {progress.stars}</span>
+        {screen === 'home' && <FullscreenButton />}
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
         {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene') && (
           <button
@@ -159,13 +162,13 @@ export default function App() {
         <main className="home">
           <Bip mood="happy" size={300} />
           <div className="home-buttons">
-            <button className="round shop-round" onClick={goShop} aria-label="Sticker shop">
+            <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
               🛍️
             </button>
             <button className="play" onClick={startSession} aria-label="Play">
               ▶
             </button>
-            <button className="round scene-round" onClick={goScene} aria-label="My picture">
+            <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               🖼️
             </button>
           </div>
@@ -204,7 +207,7 @@ export default function App() {
             <button className="play" onClick={() => setScreen('home')} aria-label="Done">
               ✔
             </button>
-            <button className="round shop-round" onClick={goShop} aria-label="Sticker shop">
+            <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
               🛍️
             </button>
           </div>
@@ -227,6 +230,23 @@ function Progressbar({ done, left }: { done: number; left: number }) {
     <div className="bar" aria-hidden>
       <div style={{ width: `${pct}%` }} />
     </div>
+  );
+}
+
+/** Grown-ups' full screen switch on the home screen. Pressing play also goes full screen. */
+function FullscreenButton() {
+  const [full, setFull] = useState(isFullscreen);
+  useEffect(() => onFullscreenChange(() => setFull(isFullscreen())), []);
+  if (!fullscreenSupported()) return null;
+  return (
+    <button
+      className="fs-btn"
+      aria-label={full ? 'Leave full screen' : 'Full screen'}
+      title={full ? 'Leave full screen' : 'Full screen'}
+      onClick={() => (full ? exitFullscreen() : enterFullscreen())}
+    >
+      {full ? '🗗' : '⛶'}
+    </button>
   );
 }
 
