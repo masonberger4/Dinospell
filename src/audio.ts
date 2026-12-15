@@ -29,12 +29,18 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 // Recorded clips (made ahead of time by scripts/make_voice.py) are listed in
 // public/voice/manifest.json. Lines without a clip fall back to the browser voice.
 let manifest: Record<string, string> = {};
-const manifestReady = fetch('./voice/manifest.json')
+const manifestReady = fetch('./voice/manifest.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : {}))
   .then((m) => {
     manifest = m;
   })
   .catch(() => {});
+
+/** Clip URL with its content hash, so a re-made clip is fetched fresh after a deploy. */
+function clipUrl(dir: 'sounds' | 'voice', file: string): string {
+  const v = __AUDIO_VERSIONS__[dir][file];
+  return v ? `./${dir}/${file}?v=${v}` : `./${dir}/${file}`;
+}
 
 let current: HTMLAudioElement | null = null;
 
@@ -56,16 +62,16 @@ export async function say(speech: Speech): Promise<void> {
 async function sayLine(line: Line): Promise<void> {
   if (line.clip) {
     const id = speechId;
-    const ok = await playClip(`./sounds/${line.clip}.mp3`);
+    const ok = await playClip(clipUrl('sounds', `${line.clip}.mp3`));
     if (ok && line.twice && id === speechId) {
       await new Promise((r) => setTimeout(r, 650));
-      if (id === speechId) await playClip(`./sounds/${line.clip}.mp3`);
+      if (id === speechId) await playClip(clipUrl('sounds', `${line.clip}.mp3`));
     }
     if (ok) return;
   }
   const file = manifest[lineKey(line)];
   if (file) {
-    const ok = await playClip(`./voice/${file}`);
+    const ok = await playClip(clipUrl('voice', file));
     if (ok) return;
   }
   return speak(plainText(line.text), line.slow || line.pure);
