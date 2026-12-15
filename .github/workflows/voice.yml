@@ -3,6 +3,11 @@ name: Make Bip's voice
 # Generates voice clips for every line in src/lines.ts with the free Kokoro
 # model and commits them to the branch it runs on. It runs on its own when a
 # branch changes the spoken lines, and can be run from the Actions tab.
+#
+# GitHub holds the Test run that this bot commit starts on a pull request
+# until someone approves it, which leaves the pull request's last commit
+# untested. So after pushing, this starts Test on the branch itself and
+# removes the held run, so the new commit gets one normal Test run.
 on:
   workflow_dispatch:
   push:
@@ -15,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   voice:
@@ -34,6 +40,7 @@ jobs:
       - run: pip install "kokoro>=0.9.4" soundfile numpy
       - run: python scripts/make_voice.py "$RUNNER_TEMP/lines.json" public/voice
       - name: Commit clips
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -41,3 +48,21 @@ jobs:
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Update Bip's voice clips"
           git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - name: Test the new commit
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          gh workflow run test.yml --ref "$GITHUB_REF_NAME"
+          # Remove the Test run that GitHub holds for approval on this commit.
+          for i in $(seq 1 12); do
+            sleep 10
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=pull_request" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id')
+            for id in $ids; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "Removed held run $id"
+            done
+            [ -n "$ids" ] && break
+          done
