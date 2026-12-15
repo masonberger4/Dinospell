@@ -63,7 +63,7 @@ export const L = {
   },
   bonus: (): Line => ({ text: 'Wow, you are so fast! You powered up a bonus sound!' }),
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
-  huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter)],
+  huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter), likeWord(letter)],
   huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
   blendPrompt: (word: string): Line => ({ text: `Which word says... ${word}?` }),
   word: (word: string): Line => ({ text: `${word}.` }),

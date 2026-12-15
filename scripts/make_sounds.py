@@ -4,17 +4,18 @@ Usage: python scripts/make_sounds.py public/sounds
 
 Text-to-speech voices mangle a sound said on its own (a lone "b" comes out
 as "buh", a lone "sss" comes out voiced). So each sound is cut out of a whole
-word where the voice says it naturally, then held longer when it is a sound
-you can stretch (sss, mmm, aaa):
+word where the voice says it naturally, and only the hissing sounds (s, f, th, sh)
+are held longer. Voiced sounds are kept exactly as the voice said them:
   * stops and ch/x: the release at the end of a word ("at" -> t)
   * b, d, g, j, w, y, qu: the start of a word after a pause, plus a whisker of the vowel
-  * s, f, th, sh, m, n, ng, l: the end of a word, held
-  * z, v: the start of a word, held
-  * vowels and r: the vowel of "h_d" ("had" -> a), held
+  * s, f, th, sh: the end of a word, held
+  * m, n, ng, l: the end of a word, as said (not stretched)
+  * z, v: the start of a word, as said (not stretched)
+  * vowels and r: the vowel of "h_d" ("had" -> a), said slowly, not stretched
   * yoo (long u): the word "you", whole
 Voice: the free Kokoro model (af_heart, the same voice as Bip), run with
 onnxruntime from the kokoro-onnx release files on GitHub. No accounts or keys.
-Needs: pip install kokoro-onnx librosa audiotsm soundfile numpy; ffmpeg.
+Needs: pip install kokoro-onnx librosa soundfile numpy; ffmpeg.
 """
 
 import os
@@ -26,8 +27,6 @@ import urllib.request
 import librosa
 import numpy as np
 import soundfile as sf
-from audiotsm import wsola
-from audiotsm.io.array import ArrayReader, ArrayWriter
 from kokoro_onnx import Kokoro
 
 SR = 24000
@@ -150,11 +149,11 @@ def hold(x, dur, noise, t=0.12):
     if len(x) >= dur * SR:
         return x
     rate = len(x) / (dur * SR)
-    if noise:  # hiss: phase vocoder sounds natural on noise
+    if noise:  # hiss: stretching noise sounds natural (Mase: s sounds great)
         return librosa.effects.time_stretch(x, rate=rate)
-    r, w = ArrayReader(x[None, :].astype(np.float32)), ArrayWriter(1)
-    wsola(1, speed=rate, frame_length=480, synthesis_hop=120).run(r, w)
-    return w.data[0]
+    # Voiced sounds are never stretched or processed: Mase wants them as human
+    # as possible, and stretched or re-synthesized ones sounded electronic.
+    return x
 
 
 def fade(x, i, o):
@@ -163,6 +162,15 @@ def fade(x, i, o):
     x[:ni] *= np.linspace(0, 1, ni) ** 2
     x[-no:] *= np.linspace(1, 0, no) ** 2
     return x
+
+
+def murmur(w, lo, hi, drop=12):
+    """The held consonant at the end of a word: after the vowel's energy in lo-hi Hz falls away."""
+    m = band_db(w, lo, hi)
+    s = np.nonzero(m > np.percentile(m, 95) - drop)[0][-1] + 2
+    t = band_db(w, 60, 700)
+    e = np.nonzero(t > t.max() - 25)[0][-1]
+    return w[s * HOP:e * HOP]
 
 
 T = lambda s: int(s * SR)
@@ -179,20 +187,23 @@ RECIPES = {
     "h": ("breath", "ˈɑ, hˈʌ", {"tail": 0.05}),
     "s": ("final", "ˈæs", {"noise": 1}), "f": ("final", "ˈæf", {"noise": 1}),
     "th": ("final", "ˈæθ", {"noise": 1}), "sh": ("final", "ˈæʃ", {"noise": 1}),
-    "m": ("final", "ˈæm", {"cut": 0.8}), "n": ("final", "ˈæn", {"cut": 0.8}),
-    "ng": ("final", "ˈæŋ", {"cut": 0.75}), "l": ("final", "ˈæl", {"cut": 0.85}),
-    "z": ("initial", "ˈɑ. zˈʌ", {}), "v": ("initial", "ˈɑ. vˈʌ", {}),
-    "r": ("vowel", "ˈɑ. hˈɝd", {"dur": HELD, "thr": 12}),
+    # mmm, nnn, ng, lll: the end of a word, said slowly, kept exactly as said.
+    "m": ("hum", "ˈɑ. ˈɑmmmmm", {"speed": 0.6, "band": (700, 3000)}),
+    "n": ("hum", "ˈɑ. ˈɑnnnnn", {"speed": 0.6, "band": (700, 3000)}),
+    "ng": ("hum", "ˈɑ. ˈɑŋŋŋŋŋ", {"speed": 0.6, "band": (700, 3000)}),
+    "l": ("hum", "ˈɑ. ˈilllll", {"speed": 0.6, "band": (1800, 3500)}),
+    "z": ("initial", "ˈɑ. zˈʌ", {"speed": 0.45, "dur": 0.6}), "v": ("initial", "ˈɑ. vˈʌ", {"speed": 0.45, "dur": 0.6}),
+    "r": ("vowel", "ˈɑ. hˈɝd", {"dur": 0.55, "thr": 12, "speed": 0.45}),
     # short vowels: said slowly so they need little stretching (stretched 2.5x they sounded odd)
     "a": ("vowel", "ˈɑ. hˈæd", {"dur": 0.45, "speed": 0.45}), "i": ("vowel", "ˈɑ. hˈɪd", {"dur": 0.45, "speed": 0.45}),
     "o": ("vowel", "ˈæ. hˈɑd", {"dur": 0.45, "speed": 0.45}), "e": ("vowel", "ˈɑ. hˈɛd", {"dur": 0.45, "speed": 0.45}),
     "u": ("vowel", "ˈɑ. hˈʌd", {"dur": 0.45, "speed": 0.45}),
-    "ee": ("vowel", "ˈɑ. hˈid", {"dur": LONG}), "ai": ("vowel", "ˈɑ. hˈAd", {"dur": LONG, "thr": 14, "glide": 1}),
-    "oa": ("vowel", "ˈɑ. hˈOd", {"dur": LONG, "thr": 14, "glide": 1}),
-    "igh": ("vowel", "ˈɑ. hˈId", {"dur": LONG, "thr": 14, "glide": 1}),
-    "oo": ("vowel", "ˈɑ. hˈud", {"dur": LONG}),
-    "ar": ("vowel", "ˈæ. hˈɑɹd", {"dur": LONG, "thr": 14, "glide": 1}),
-    "or": ("vowel", "ˈɑ. hˈɔɹd", {"dur": LONG, "thr": 14, "glide": 1}),
+    "ee": ("vowel", "ˈɑ. hˈid", {"dur": LONG, "speed": 0.45}), "ai": ("vowel", "ˈɑ. hˈAd", {"dur": LONG, "speed": 0.45, "thr": 14, "glide": 1}),
+    "oa": ("vowel", "ˈɑ. hˈOd", {"dur": LONG, "speed": 0.45, "thr": 14, "glide": 1}),
+    "igh": ("vowel", "ˈɑ. hˈId", {"dur": LONG, "speed": 0.45, "thr": 14, "glide": 1}),
+    "oo": ("vowel", "ˈɑ. hˈud", {"dur": LONG, "speed": 0.45}),
+    "ar": ("vowel", "ˈæ. hˈɑɹd", {"dur": LONG, "speed": 0.45, "thr": 14, "glide": 1}),
+    "or": ("vowel", "ˈɑ. hˈɔɹd", {"dur": LONG, "speed": 0.45, "thr": 14, "glide": 1}),
     # Long u (magic e in cube) is the letter's name, "yoo": the word "you" said on its own.
     "yoo": ("whole", "jˈu", {}),
 }
@@ -212,7 +223,9 @@ def build(sound_id: str) -> np.ndarray:
         w = after_pause(a)
         s, _ = vowel_run(w, 8)
         x = w[: max(s - 2, 1) * HOP]
-        x = fade(hold(x, HELD, False), 0.04, 0.09)
+        x = fade(hold(x, o.get("dur", HELD), False), 0.04, 0.09)
+    elif how == "hum":
+        x = fade(core(murmur(after_pause(a), *o["band"]), 0.05), 0.03, 0.07)
     elif how == "onset":
         w = after_pause(a)
         if o.get("burst"):
