@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BlendIt, SoundHunt } from '../components/Activities';
+import { load3d, type Mood } from '../components/Bip';
+import { BipFlat } from '../components/BipFlat';
+import { stickerById } from '../components/Stickers';
+import type { Card, Outcome } from '../engine/scheduler';
+import type { NinjaHandle, NinjaPlace } from '../three/ninja';
+import { beep, say, sfx } from '../audio';
+import { L } from '../lines';
+import { BIP_HEARTS } from './battle';
+import { BOSS_HEARTS, BOSS_QUESTIONS, type NinjaState } from './ninja';
+import type { Reward } from './BattleShell';
+
+interface Props {
+  place: NinjaPlace;
+  state: NinjaState;
+  /** Questions still waiting after the one on screen. */
+  left: number;
+  /** The mission already started (coming back from a bonus sound). */
+  entered: boolean;
+  onEntered: () => void;
+  card: Card | null;
+  qKey: number;
+  introduced: string[];
+  onAnswer: (o: Outcome) => void;
+  onMiss: () => void;
+  reward: Reward | null;
+  onHome: () => void;
+  onScene: () => void;
+}
+
+const loadNinja = () => import('../three/ninja');
+
+/**
+ * Ninja Bip: every right answer throws a star. Gloom Bots pop one by one, then
+ * Captain Grumble flies in for the last questions. The learning engine still
+ * picks every question; this only turns answers into stars and bumps.
+ */
+export function NinjaShell(p: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const stage = useRef<NinjaHandle | null>(null);
+  const [flat, setFlat] = useState(false);
+  const [ready, setReady] = useState(p.entered);
+  // A scene is playing (Captain Grumble arriving): no question until it ends.
+  const [scene, setScene] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [showPrize, setShowPrize] = useState(false);
+  const attack = useRef<Promise<void>>(Promise.resolve());
+  const ended = useRef(false);
+  const retryLine = useRef(false);
+  const live = useRef(true);
+  const s = p.state;
+  const shieldRef = useRef(s.shield);
+  const moreRef = useRef(p.left > BOSS_QUESTIONS);
+  useEffect(() => {
+    moreRef.current = p.left > BOSS_QUESTIONS;
+  }, [p.left]);
+
+  useEffect(() => {
+    live.current = true;
+    const start = !p.entered ? 'none' : s.phase === 'boss' ? 'boss' : 'bot';
+    Promise.all([load3d(), loadNinja()])
+      .then(async ([v, n]) => {
+        if (!live.current || !el.current) return;
+        if (!v.webglOk()) throw new Error('no webgl');
+        const h = n.showNinja(el.current, p.place, start);
+        stage.current = h;
+        h.setShield(shieldRef.current);
+        if (p.entered) {
+          if (s.phase === 'bots') h.botIn(moreRef.current);
+          return;
+        }
+        await say(L.ninjaIntro());
+        if (!live.current) return;
+        sfx.whoosh();
+        await h.botIn(moreRef.current);
+        if (!live.current) return;
+        await say(L.ninjaGo());
+        if (live.current) {
+          setReady(true);
+          p.onEntered();
+        }
+      })
+      .catch(async () => {
+        if (!live.current) return;
+        setFlat(true);
+        if (!p.entered) {
+          await say(L.ninjaIntro());
+          if (!live.current) return;
+          setReady(true);
+          p.onEntered();
+        }
+      });
+    return () => {
+      live.current = false;
+      stage.current?.unmount();
+      stage.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    shieldRef.current = s.shield;
+    stage.current?.setShield(s.shield);
+  }, [s.shield]);
+
+  // A Gloom Bot popped: the next one rolls up.
+  const popped = useRef(s.popped);
+  useEffect(() => {
+    if (s.popped === popped.current) return;
+    popped.current = s.popped;
+    if (s.phase === 'bots') stage.current?.botIn(moreRef.current);
+  }, [s.popped, s.phase]);
+
+  // The last Gloom Bot popped: Captain Grumble flies in.
+  const phase = useRef(s.phase);
+  useEffect(() => {
+    if (s.phase === phase.current) return;
+    phase.current = s.phase;
+    if (s.phase !== 'boss') return;
+    setScene(true);
+    (async () => {
+      sfx.stomp();
+      await stage.current?.grumbleIn();
+      await say(L.grumbleIn());
+      if (!live.current) return;
+      await say(L.grumbleGo());
+      if (live.current) setScene(false);
+    })();
+  }, [s.phase]);
+
+  // Captain Grumble won the round: he bounces about, hearts fill up again,
+  // and the round goes on. "Let's try again!" waits for this question's
+  // answer so it never talks over the hint.
+  const retries = useRef(s.retries);
+  useEffect(() => {
+    if (s.retries === retries.current) return;
+    retries.current = s.retries;
+    retryLine.current = true;
+    stage.current?.grumbleCheer();
+  }, [s.retries]);
+
+  // Captain Grumble is beaten: away he flies, then the prize.
+  useEffect(() => {
+    if (!s.won || !p.reward || ended.current) return;
+    ended.current = true;
+    (async () => {
+      await attack.current;
+      sfx.hit();
+      const away = stage.current?.grumbleAway();
+      await say(L.grumbleBye());
+      await away;
+      beep.win();
+      stage.current?.cheer();
+      setShowPrize(true);
+      sfx.sparkle();
+      await say(L.ninjaWin());
+      await say(L.finish(p.reward!.stars));
+    })();
+  }, [s.won, p.reward]);
+
+  const onMood = useCallback((m: Mood) => stage.current?.setMood(m), []);
+  const battle = {
+    onMood,
+    onMiss: () => {
+      sfx.boing();
+      if (shieldRef.current) setTimeout(sfx.shield, 300);
+      stage.current?.bump(shieldRef.current);
+      p.onMiss();
+    },
+    onRight: (shown: boolean) => {
+      setBusy(true);
+      sfx.whoosh();
+      setTimeout(sfx.hit, 560);
+      attack.current = stage.current?.throwStar(shown) ?? new Promise((r) => setTimeout(r, 600));
+    },
+  };
+  const onDone = async (o: Outcome) => {
+    await attack.current;
+    if (retryLine.current) {
+      retryLine.current = false;
+      await say(L.tryAgain());
+    }
+    setBusy(false);
+    p.onAnswer(o);
+  };
+
+  const card = p.card;
+  const sticker = p.reward ? stickerById(p.reward.sticker) : null;
+  const boss = s.phase === 'boss';
+  return (
+    <div className="battle ninja">
+      <div className={`arena arena-${p.place}`} ref={el}>
+        {flat && (
+          <div className="arena-flat">
+            <BipFlat mood="happy" size={180} />
+            <span className="opp-flat" style={{ opacity: s.won ? 0 : 1 }}>
+              {boss ? '👾' : '🤖'}
+            </span>
+          </div>
+        )}
+        <div
+          className="hud hud-opp"
+          aria-label={boss ? `Captain Grumble: ${s.boss} hearts` : `Gloom Bots popped: ${s.popped}`}
+        >
+          <span className="hud-name">{boss ? 'Captain Grumble' : 'Gloom Bots'}</span>
+          {boss ? <Hearts n={s.boss} max={BOSS_HEARTS} /> : <span className="hearts">💥 {s.popped}</span>}
+        </div>
+        <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
+          <span className="hud-name">Ninja Bip {s.shield && <span title="Shield up">🛡️</span>}</span>
+          <Hearts n={s.bip} max={BIP_HEARTS} />
+        </div>
+      </div>
+      <div className={`battle-panel ${busy ? 'busy' : ''}`}>
+        {ready && !scene && card && !s.won && (
+          card.kind === 'sound' ? (
+            <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+          ) : (
+            <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+          )
+        )}
+      </div>
+      {showPrize && p.reward && (
+        <div className="prize" role="dialog" aria-label="You won">
+          <div className="prize-sticker">{sticker?.art ?? '🎁'}</div>
+          <div className="prize-stars">+{p.reward.stars} ⭐</div>
+          <div className="home-buttons">
+            <button className="play" onClick={p.onHome} aria-label="Done">
+              ✔
+            </button>
+            <button className="round scene-round" onClick={p.onScene} aria-label="My picture">
+              🖼️
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Hearts({ n, max }: { n: number; max: number }) {
+  return (
+    <span className="hearts">
+      {Array.from({ length: max }, (_, i) => (
+        <span key={i} className={i < n ? 'heart' : 'heart empty'}>
+          {i < n ? '❤️' : '🤍'}
+        </span>
+      ))}
+    </span>
+  );
+}

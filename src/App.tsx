@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
-import { Scene, Shop, STICKERS } from './components/Stickers';
+import { GRUMBLE_STICKER, Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
+import { NinjaShell } from './battle/NinjaShell';
+import { emptyNinja, extraCard, ninjaBump, ninjaHit, startNinja, type NinjaState } from './battle/ninja';
 import { bump, hit, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
 import { applyOutcome, newCard, requeue, type Outcome, type QueueItem } from './engine/scheduler';
@@ -15,6 +17,8 @@ import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, onF
 import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
+/** The battle game a session is played as. */
+type Game = 'dino' | 'ninja';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -27,9 +31,18 @@ export default function App() {
   // Every session is one Dino Battle.
   const [opponent, setOpponent] = useState<Opponent>(OPPONENTS[0]);
   const [battle, setBattle] = useState<BattleState>(() => startBattle(OPPONENTS[0]));
+  // Or one Ninja Bip mission. The ref is the latest state: answers and bumps
+  // can come from a question rendered before the last change.
+  const [game, setGame] = useState<Game>('dino');
+  const [ninja, setNinjaState] = useState<NinjaState>(startNinja);
+  const ninjaRef = useRef(ninja);
+  const setNinja = (n: NinjaState) => {
+    ninjaRef.current = n;
+    setNinjaState(n);
+  };
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
-  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>(), streak: 0, bonus: 0 });
+  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>(), missed: new Set<string>(), streak: 0, bonus: 0 });
 
   useEffect(() => {
     loadProgress().then((p) => {
@@ -38,13 +51,15 @@ export default function App() {
     });
   }, []);
 
-  const startSession = async () => {
+  const startSession = async (g: Game) => {
     if (!progress) return;
+    setGame(g);
+    setNinja(startNinja());
     enterFullscreen();
     beep.tap();
     const p = planSession(progress);
     setPlan(p);
-    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set(), streak: 0, bonus: 0 };
+    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set(), missed: new Set(), streak: 0, bonus: 0 };
     const rest = [...p.queue];
     const first = rest.shift() ?? null;
     setQueue(rest);
@@ -75,6 +90,7 @@ export default function App() {
     // A run of clean answers moves on: meet the next sound now, not next session.
     // Any slip resets the run.
     s.streak = outcome === 'clean' ? s.streak + 1 : 0;
+    if (outcome !== 'clean') s.missed.add(current.cardId);
     let rest = requeue(queue, current, outcome);
     const bonus = bonusSound(cards, plan.meet, s.streak, s.bonus);
     if (bonus) {
@@ -88,9 +104,26 @@ export default function App() {
       rest.splice(Math.min(4, rest.length), 0, { cardId: c.id, step: 0 });
     }
     if (updated !== plan) setPlan(updated);
-    const next = rest.shift() ?? null;
-    // The attack lands. A normal opponent falls on the session's last question.
-    setBattle((b) => hit(b, s.questions, rest.length + (next ? 1 : 0)));
+    let next = rest.shift() ?? null;
+    if (game === 'ninja') {
+      // The star lands. Captain Grumble comes for the last questions, and if
+      // he is still flying when they run out, practice goes on with this
+      // session's cards (they are not scored again).
+      const n = ninjaHit(ninjaRef.current, rest.length + (next ? 1 : 0));
+      setNinja(n);
+      if (!n.won && !next) {
+        const id = extraCard([...s.scored], [...s.missed], current.cardId);
+        if (id) next = { cardId: id, step: 0 };
+      }
+      if (n.won) {
+        setQueue(rest);
+        setQKey((k) => k + 1);
+        return finish(cards);
+      }
+    } else {
+      // The attack lands. A normal opponent falls on the session's last question.
+      setBattle((b) => hit(b, s.questions, rest.length + (next ? 1 : 0)));
+    }
     setQueue(rest);
     setCurrent(next);
     setQKey((k) => k + 1);
@@ -106,13 +139,16 @@ export default function App() {
     const s = stats.current;
     const scored = s.scored.size || 1;
     const earned = s.questions;
-    // A win: a random sticker for the tray, plus stars for the shop.
-    const sticker = STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
+    // A win: a random sticker for the tray, plus stars for the shop. Beating
+    // Captain Grumble gives his own sticker, which nothing else gives.
+    const ninjaWin = game === 'ninja';
+    const sticker = ninjaWin ? GRUMBLE_STICKER : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards,
       tray: [...(progress.tray ?? []), sticker],
-      battles: recordWin(progress.battles, opponent),
+      battles: ninjaWin ? progress.battles : recordWin(progress.battles, opponent),
+      ninja: ninjaWin ? { wins: (progress.ninja ?? emptyNinja()).wins + 1 } : progress.ninja,
       sessions: plan.session,
       lastAccuracy: s.clean / scored,
       stars: progress.stars + earned,
@@ -182,8 +218,11 @@ export default function App() {
             <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
               🛍️
             </button>
-            <button className="play" onClick={startSession} aria-label="Play">
-              ▶
+            <button className="play" onClick={() => startSession('dino')} aria-label="Play Dino Battle">
+              🦖
+            </button>
+            <button className="play play-ninja" onClick={() => startSession('ninja')} aria-label="Play Ninja Bip">
+              🥷
             </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               🖼️
@@ -206,7 +245,32 @@ export default function App() {
         />
       )}
 
-      {screen === 'play' && plan && (
+      {screen === 'play' && plan && game === 'ninja' && (
+        <NinjaShell
+          key={plan.session}
+          place={(progress.ninja?.wins ?? 0) % 2 ? 'bamboo' : 'roof'}
+          state={ninja}
+          left={queue.length}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
+          onAnswer={answer}
+          onMiss={() => setNinja(ninjaBump(ninjaRef.current).state)}
+          reward={reward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onScene={() => {
+            enterFullscreen();
+            goScene();
+          }}
+        />
+      )}
+
+      {screen === 'play' && plan && game === 'dino' && (
         <BattleShell
           key={plan.session}
           opponent={opponent}

@@ -95,6 +95,11 @@ header {
   box-shadow: 0 10px 0 #d95c3d;
   animation: bob 1.6s ease-in-out infinite;
 }
+.play-ninja {
+  background: #5b4ba8;
+  box-shadow: 0 10px 0 #3e3180;
+  animation-delay: 0.4s;
+}
 .play:active {
   transform: translateY(6px);
   box-shadow: 0 4px 0 #d95c3d;
@@ -766,4 +771,14 @@ header {
   overflow: hidden;
   white-space: nowrap;
   transition: width 0.5s ease-out;
+}
+
+/* Two game buttons plus shop and picture: tighter on narrow screens. */
+@media (max-width: 640px) {
+  .home-buttons {
+    gap: 14px;
+  }
+}
+.play-ninja:active {
+  box-shadow: 0 4px 0 #3e3180;
 }

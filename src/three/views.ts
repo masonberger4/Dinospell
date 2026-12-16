@@ -21,7 +21,7 @@ const DUR: Record<Action, number> = {
 };
 
 /** A model on stage: its idle motion plus one action at a time. */
-class Actor {
+export class Actor {
   private act: { name: Action; start: number; resolve: () => void } | null = null;
   private now = 0;
   gone = false;
@@ -140,7 +140,7 @@ class Actor {
 }
 
 /** Lights, soft floor shadow and a shared setup for every scene. */
-function baseScene(): { scene: T.Scene; key: T.DirectionalLight; floor: T.Mesh } {
+export function baseScene(): { scene: T.Scene; key: T.DirectionalLight; floor: T.Mesh } {
   const scene = new T.Scene();
   scene.environment = environment();
   scene.environmentIntensity = 0.8;
@@ -163,7 +163,7 @@ function baseScene(): { scene: T.Scene; key: T.DirectionalLight; floor: T.Mesh }
 
 /** A soft dark spot under a model, used when real shadows are off. */
 let blobTex: T.Texture | null = null;
-function blob(size: number): T.Mesh {
+export function blob(size: number): T.Mesh {
   if (!blobTex) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -181,13 +181,13 @@ function blob(size: number): T.Mesh {
   return m;
 }
 
-function shadows(key: T.DirectionalLight, floor: T.Mesh, blobs: T.Mesh[], on: boolean) {
+export function shadows(key: T.DirectionalLight, floor: T.Mesh, blobs: T.Mesh[], on: boolean) {
   key.castShadow = on;
   floor.visible = on;
   blobs.forEach((b) => (b.visible = !on));
 }
 
-function disposeScene(scene: T.Scene) {
+export function disposeScene(scene: T.Scene) {
   scene.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.geometry.dispose();
