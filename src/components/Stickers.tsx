@@ -49,7 +49,11 @@ export const STICKERS: Sticker[] = [
   s('🏆', 'trophy', 8),
 ];
 
-export const stickerById = (id: string) => STICKERS.find((x) => x.id === id);
+/** Boss stickers: never in the shop, only won by beating that boss. */
+export const BOSS_STICKERS: Sticker[] = [s('🎖️', 'Captain Grumble medal', 0)];
+export const GRUMBLE_STICKER = BOSS_STICKERS[0].id;
+
+export const stickerById = (id: string) => STICKERS.find((x) => x.id === id) ?? BOSS_STICKERS.find((x) => x.id === id);
 
 /** The shop: tap a sticker to buy it with stars. Bought stickers wait in the tray on the scene. */
 export function Shop({

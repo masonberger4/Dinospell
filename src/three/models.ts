@@ -28,6 +28,8 @@ export interface Rig {
   chest: T.Vector3;
   idle(t: number, fx: Fx): void;
   mood?(m: Mood): void;
+  /** The head, for things worn on it (Ninja Bip's headband). */
+  head?: T.Group;
 }
 
 function finish(root: T.Group, scale: number): void {
@@ -389,6 +391,7 @@ export function bip(): Rig {
     mouth: new T.Vector3(-1.4, 2.0, 0),
     chest: new T.Vector3(-0.4, 1.3, 0),
     mood: showMood,
+    head,
     idle(t, fx) {
       const bob = mood === 'cheer' ? Math.abs(Math.sin(t * 6)) * 0.12 : Math.sin(t * 2) * 0.03;
       body.position.y = 1.25 + bob;

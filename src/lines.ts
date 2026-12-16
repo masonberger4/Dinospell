@@ -84,6 +84,14 @@ export const L = {
   battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
+  // Ninja Bip
+  ninjaIntro: (): Line => ({ text: "Gloom Bots are rolling in! Ninja Bip, let's stop them!" }),
+  ninjaGo: (): Line => ({ text: 'Tap the right answer to throw a star!' }),
+  grumbleIn: (): Line => ({ text: "Grr! Who popped my Gloom Bots? I'm Captain Grumble!" }),
+  grumbleGo: (): Line => ({ text: 'Three stars will beat Captain Grumble!' }),
+  tryAgain: (): Line => ({ text: "Let's try again!" }),
+  grumbleBye: (): Line => ({ text: "Grr! I'll be back!" }),
+  ninjaWin: (): Line => ({ text: "You beat Captain Grumble! You won his special sticker!" }),
 };
 
 /** Max stars in one session that get a recorded finish line. */
@@ -101,6 +109,7 @@ export function allLines(): Line[] {
   out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize());
+  out.push(L.ninjaIntro(), L.ninjaGo(), L.grumbleIn(), L.grumbleGo(), L.tryAgain(), L.grumbleBye(), L.ninjaWin());
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.

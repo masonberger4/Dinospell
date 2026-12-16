@@ -1,5 +1,6 @@
 import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
 import { emptyRecord, type BattleRecord } from '../battle/battle';
+import type { NinjaRecord } from '../battle/ninja';
 import { buildQueue, newCard, newSoundsAllowed, type Card, type QueueItem } from './scheduler';
 
 /** A sticker placed on the scene. x and y are percentages of the scene's size. */
@@ -32,6 +33,8 @@ export interface Progress {
   history: { session: number; date: string; questions: number; clean: number; minutes: number }[];
   /** Dino Battle wins and who was beaten. Added in version 2. */
   battles: BattleRecord;
+  /** Ninja Bip missions won. Missing until the first mission. */
+  ninja?: NinjaRecord;
 }
 
 export function emptyProgress(): Progress {
