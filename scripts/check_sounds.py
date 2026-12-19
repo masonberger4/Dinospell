@@ -4,13 +4,19 @@ Usage: python scripts/check_sounds.py [public/sounds]
 Needs: pip install librosa numpy praat-parselmouth. Exits 1 when a check fails.
 
   held     held sounds last at least 0.4 s
-  tail     stops (b d g j) carry at most 50 ms of vowel after the burst
+  tail     stops (b d g j p t k) carry at most 50 ms of vowel after the burst
+  voice    b d g j carry at least 15 ms of voice
   voiced   z and v are at least 70% voiced
   r F3     r's third formant is at most 2,200 Hz (a real American r)
   h hiss   h is breath, not a t: 2.5-12 kHz never rises more than 12 dB over 0.2-1.5 kHz
-  vowels   F1 and F2 are near Hillenbrand et al. 1995 (American English, women)
+  vowels   F1 and F2 are near Hillenbrand et al. 1995 (American English): women's values for the
+           machine voice; for the recorded clips that recorded.json lists, women's or men's,
+           whichever group's pitch the speaker's own pitch range is nearer
+  file     a clip recorded.json lists is still the file that was imported
 """
 
+import hashlib
+import json
 import os
 import sys
 
@@ -20,25 +26,40 @@ import parselmouth
 
 SR = 24000
 HELD = ["s", "f", "th", "dh", "sh", "m", "n", "ng", "l", "z", "v", "r"]
-STOPS = ["b", "d", "g", "j"]
-# Hillenbrand et al. 1995, women's steady-state F1, F2 (Hz), for the carrier vowel of each clip.
-VOWELS = {
-    "a": ("æ", 669, 2349), "e": ("ɛ", 731, 2058), "i": ("ɪ", 483, 2365), "o": ("ɑ", 936, 1551),
-    "u": ("ʌ", 753, 1426), "ee": ("i", 437, 2761), "oo": ("u", 459, 1105),
+STOPS = ["b", "d", "g", "j", "p", "t", "k"]
+# With no voice at all after the burst, these four are heard as p, t, k and ch.
+VOICED_STOPS = ["b", "d", "g", "j"]
+VOWELS = {"a": "æ", "e": "ɛ", "i": "ɪ", "o": "ɑ", "u": "ʌ", "ee": "i", "oo": "u"}
+# Hillenbrand et al. 1995, Table V: steady-state F1, F2 (Hz) of each clip's vowel.
+FORMANTS = {
+    "women": {"æ": (669, 2349), "ɛ": (731, 2058), "ɪ": (483, 2365), "ɑ": (936, 1551),
+              "ʌ": (753, 1426), "i": (437, 2761), "u": (459, 1105)},
+    "men": {"æ": (588, 1952), "ɛ": (580, 1799), "ɪ": (427, 2034), "ɑ": (768, 1333),
+            "ʌ": (623, 1200), "i": (342, 2322), "u": (378, 997)},
 }
+# The same speakers' average pitch (Hz) over these seven vowels.
+PITCH = {"women": 221, "men": 132}
+# The machine voice (Kokoro's af_heart) is a woman's.
+MACHINE_VOICE = "women"
 # The machine voice cannot make these well; a failing row is the case for a human recording, not a bug.
+# A recorded clip gets no such pass.
 NEEDS_RECORDING = {"z", "u", "a"}
-HELD_MIN, TAIL_MAX, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.70, 2200
+HELD_MIN, TAIL_MAX, VOICE_MIN, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.015, 0.70, 2200
 # An h is the breath of the vowel after it, so its noise keeps that vowel's low formants (6 dB high
 # over low in Kokoro's h after a pause). A t release is high hiss (25 dB in t.mp3); an h said straight
 # after a vowel comes out as one (28 dB) and is heard as "t".
 H_HISS_MAX = 12
+HOP = 120  # 5 ms analysis frames
+
+
+def strip(x):
+    """The sound without the near-silence around it."""
+    on = np.nonzero(np.abs(x) > 0.01 * np.abs(x).max())[0]
+    return x[on[0]: on[-1] + 1]
 
 
 def load(path):
-    x, _ = librosa.load(path, sr=SR, mono=True)
-    on = np.nonzero(np.abs(x) > 0.01 * np.abs(x).max())[0]
-    return x[on[0]: on[-1] + 1]
+    return strip(librosa.load(path, sr=SR, mono=True)[0])
 
 
 def f0_track(x):
@@ -68,24 +89,26 @@ def formants(x):
     return [float(np.nanmedian([fm.get_value_at_time(k, t) for t in mid])) for k in (1, 2, 3)]
 
 
-def stop_tail(x):
-    """Seconds of vowel after the burst: from the first voiced, vowel-strong frame to where it dies away."""
-    hop = 120
-    rms = librosa.feature.rms(y=x, frame_length=240, hop_length=hop)[0]
+def vowel_frames(x):
+    """Per 5 ms frame: is it voiced and within 30 dB of the loudest frame, as a vowel is?"""
+    rms = librosa.feature.rms(y=x, frame_length=240, hop_length=HOP)[0]
     db = 20 * np.log10(rms + 1e-9)
     pt, f0 = f0_track(x)
-    t = np.arange(len(db)) * hop / SR
-    voiced = np.interp(t, pt, f0) > 0
-    live = db > db.max() - 30
-    idx = np.nonzero(voiced & live)[0]
+    t = np.arange(len(db)) * HOP / SR
+    return (np.interp(t, pt, f0) > 0) & (db > db.max() - 30)
+
+
+def stop_tail(x):
+    """Seconds of vowel after the burst: from the first voiced, vowel-strong frame to where it dies away."""
+    idx = np.nonzero(vowel_frames(x))[0]
     if len(idx) == 0:
         return 0.0
-    return float((idx[-1] - idx[0] + 1) * hop / SR)
+    return float((idx[-1] - idx[0] + 1) * HOP / SR)
 
 
 def hiss_peak(x):
     """Most the 2.5-12 kHz band rises over the 0.2-1.5 kHz band (dB) in any frame (every 5 ms) within 25 dB of the loudest."""
-    S = np.abs(librosa.stft(x, n_fft=600, hop_length=120)) ** 2
+    S = np.abs(librosa.stft(x, n_fft=600, hop_length=HOP)) ** 2
     f = librosa.fft_frequencies(sr=SR, n_fft=600)
     band = lambda lo, hi: 10 * np.log10(S[(f >= lo) & (f < hi)].sum(0) + 1e-12)
     total = 10 * np.log10(S.sum(0) + 1e-12)
@@ -93,17 +116,45 @@ def hiss_peak(x):
     return float((band(2500, 12000) - band(200, 1500))[loud].max())
 
 
-def main():
-    d = sys.argv[1] if len(sys.argv) > 1 else "public/sounds"
-    rows, bad = [], 0
+def speaker(clips):
+    """(group, low Hz, high Hz) for the speaker of these vowel clips: the group of Hillenbrand's
+    speakers whose average pitch is nearer the middle of the speaker's own pitch range, and that
+    range (10th to 90th percentile of the voiced frames)."""
+    f0 = np.concatenate([f0_track(x)[1] for x in clips])
+    f0 = f0[f0 > 0]
+    mid = np.median(f0)
+    group = min(PITCH, key=lambda g: abs(np.log(mid / PITCH[g])))
+    return group, float(np.percentile(f0, 10)), float(np.percentile(f0, 90))
+
+
+def sha1(path):
+    with open(path, "rb") as f:
+        return hashlib.sha1(f.read()).hexdigest()
+
+
+def recorded_clips(d):
+    """The clips a person recorded, id to the SHA-1 of the file, from recorded.json next to them; none if there is no such file."""
+    p = os.path.join(d, "recorded.json")
+    if not os.path.exists(p):
+        return {}
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)["clips"]
+
+
+def check(d):
+    """(rows, notes): one row per check as (clip, what, value, limit, "ok" / "FAIL" / "needs recording")."""
+    recorded = recorded_clips(d)
+    rows, notes = [], []
 
     def row(name, what, value, limit, ok):
-        nonlocal bad
-        if not ok and name in NEEDS_RECORDING:
-            rows.append((name, what, value, limit, "needs recording"))
-            return
-        bad += not ok
-        rows.append((name, what, value, limit, "ok" if ok else "FAIL"))
+        state = "ok" if ok else "needs recording" if name in NEEDS_RECORDING and name not in recorded else "FAIL"
+        rows.append((name, what, value, limit, state))
+
+    # A listed clip that scripts/make_sounds.py has since remade is the machine voice again,
+    # and the rows below would judge it as a person's.
+    for name, digest in recorded.items():
+        if sha1(os.path.join(d, f"{name}.mp3")) != digest:
+            rows.append((name, "file", "changed", "as imported", "FAIL"))
 
     for sid in HELD:
         p = os.path.join(d, f"{sid}.mp3")
@@ -120,28 +171,48 @@ def main():
             row(sid, "F3 (Hz)", f"{f3:.0f}", f"<= {R_F3_MAX}", f3 <= R_F3_MAX)
     for sid in STOPS:
         p = os.path.join(d, f"{sid}.mp3")
-        if os.path.exists(p):
-            t = stop_tail(load(p))
-            row(sid, "vowel tail (ms)", f"{t * 1000:.0f}", f"<= {TAIL_MAX * 1000:.0f}", t <= TAIL_MAX)
+        if not os.path.exists(p):
+            continue
+        t = stop_tail(load(p))
+        row(sid, "vowel tail (ms)", f"{t * 1000:.0f}", f"<= {TAIL_MAX * 1000:.0f}", t <= TAIL_MAX)
+        if sid in VOICED_STOPS:
+            row(sid, "voice (ms)", f"{t * 1000:.0f}", f">= {VOICE_MIN * 1000:.0f}", t >= VOICE_MIN)
     p = os.path.join(d, "h.mp3")
     if os.path.exists(p):
         h = hiss_peak(load(p))
         row("h", "hiss (dB)", f"{h:.1f}", f"<= {H_HISS_MAX}", h <= H_HISS_MAX)
-    for sid, (ipa, f1, f2) in VOWELS.items():
-        p = os.path.join(d, f"{sid}.mp3")
-        if not os.path.exists(p):
-            continue
-        g1, g2, _ = formants(load(p))
+
+    vowels = {sid: load(os.path.join(d, f"{sid}.mp3")) for sid in VOWELS if os.path.exists(os.path.join(d, f"{sid}.mp3"))}
+    voice = {sid: MACHINE_VOICE for sid in vowels}
+    theirs = [sid for sid in vowels if sid in recorded]
+    if theirs:
+        group, low, high = speaker([vowels[sid] for sid in theirs])
+        voice.update({sid: group for sid in theirs})
+        notes.append(f"recorded vowels ({' '.join(theirs)}): the speaker's pitch is {low:.0f}-{high:.0f} Hz, "
+                     f"so they are judged against the {group}'s values")
+    for sid, x in vowels.items():
+        ipa, table = VOWELS[sid], FORMANTS[voice[sid]]
+        g1, g2, _ = formants(x)
         if g1 is None:
             row(sid, f"F1/F2 vs /{ipa}/", "none", "a vowel", False)
             continue
         # Nearest of the seven target vowels (in log F1, F2) must be the intended one.
-        near = min(VOWELS.values(), key=lambda v: np.hypot(np.log(g1 / v[1]), np.log(g2 / v[2])))[0]
-        row(sid, f"F1/F2 {g1:.0f}/{g2:.0f}", f"nearest /{near}/", f"/{ipa}/ ({f1}/{f2})", near == ipa)
+        near = min(table, key=lambda v: np.hypot(np.log(g1 / table[v][0]), np.log(g2 / table[v][1])))
+        f1, f2 = table[ipa]
+        row(sid, f"F1/F2 {g1:.0f}/{g2:.0f}", f"nearest /{near}/", f"/{ipa}/ ({f1}/{f2}, {voice[sid]})", near == ipa)
+    return rows, notes
 
+
+def main():
+    # The rows hold phonetic letters, which a Windows console code page cannot write to a pipe.
+    sys.stdout.reconfigure(encoding="utf-8")
+    rows, notes = check(sys.argv[1] if len(sys.argv) > 1 else "public/sounds")
+    bad = sum(r[4] == "FAIL" for r in rows)
     w = [max(len(str(r[i])) for r in rows) for i in range(5)]
     for r in rows:
         print("  ".join(str(c).ljust(w[i]) for i, c in enumerate(r)))
+    for n in notes:
+        print(n)
     print(f"\n{len(rows) - bad} ok, {bad} failing")
     sys.exit(1 if bad else 0)
 
