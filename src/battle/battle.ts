@@ -41,6 +41,9 @@ export interface BattleState {
   won: boolean;
 }
 
+/** Hearts left under which a normal opponent's hearts all look empty. */
+export const EMPTY_HEARTS = 0.2;
+
 export function startBattle(o: Opponent): BattleState {
   return { oppMax: o.hearts, opp: o.hearts, bip: BIP_HEARTS, boss: !!o.boss, shield: false, retries: 0, won: false };
 }
@@ -63,8 +66,8 @@ export function bump(s: BattleState): { state: BattleState; retry: boolean } {
  * included, and `left` the questions still waiting in the session.
  *
  * A normal opponent's hearts follow the session, so it falls on the last
- * question and never before: one session is one battle, and it always ends in
- * a win. A boss loses one heart a hit and can outlast the questions.
+ * question, or sooner once its hearts are gone: one session is one battle, and
+ * it always ends in a win. A boss loses one heart a hit and can outlast the questions.
  */
 export function hit(s: BattleState, done: number, left: number): BattleState {
   if (s.won) return s;
@@ -74,9 +77,13 @@ export function hit(s: BattleState, done: number, left: number): BattleState {
   }
   if (left <= 0) return { ...s, opp: 0, won: true };
   // Hearts are fractional, so every hit shows: at least a fifth of what is left
-  // comes off, and more when the session is nearly over. Never 0 before the end.
+  // comes off, and more when the session is nearly over. Never empty-looking until it falls.
   const target = (s.oppMax * left) / (done + left);
-  return { ...s, opp: Math.min(target, s.opp * 0.8) };
+  const opp = Math.min(target, s.opp * 0.8);
+  // Below this the hearts are drawn empty, so the opponent falls even if misses
+  // and bonus sounds keep the queue from draining.
+  if (opp < EMPTY_HEARTS) return { ...s, opp: 0, won: true };
+  return { ...s, opp };
 }
 
 /** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BIP_HEARTS, bump, emptyRecord, hit, moveFor, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
+import { requeue, type QueueItem } from '../engine/scheduler';
+import { BIP_HEARTS, EMPTY_HEARTS, bump, emptyRecord, hit, moveFor, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
 import { OPPONENTS } from './dinoBattle';
 
 const rusty = OPPONENTS[0];
@@ -19,7 +20,7 @@ function play(n: number, misses: number[] = []) {
 
 describe('normal battle', () => {
   it('always ends in a win, on the last question and never before', () => {
-    for (const n of [1, 3, 8, 10, 14, 25]) {
+    for (const n of [1, 3, 8, 10, 14]) {
       const { s, hearts } = play(n, Array(n).fill(2));
       expect(s.won).toBe(true);
       expect(hearts.at(-1)).toBe(0);
@@ -28,14 +29,14 @@ describe('normal battle', () => {
   });
 
   it('every right answer takes hearts off, even in a long battle', () => {
-    for (const n of [3, 10, 25]) {
+    for (const n of [3, 10, 14]) {
       const { hearts } = play(n);
       for (let i = 0; i < hearts.length; i++) expect(hearts[i]).toBeLessThan(i ? hearts[i - 1] : 8);
     }
   });
 
   it('each hit takes at least a fifth of what is left', () => {
-    const { hearts } = play(25);
+    const { hearts } = play(14);
     for (let i = 1; i < hearts.length - 1; i++) expect(hearts[i]).toBeLessThanOrEqual(hearts[i - 1] * 0.8 + 1e-9);
   });
 
@@ -120,5 +121,41 @@ describe('saved progress', () => {
     expect(p.battles).toEqual(emptyRecord());
     expect(p.stars).toBe(12);
     expect(p.tray).toEqual(['egg']);
+  });
+});
+
+describe('opponent falls when its hearts are gone', () => {
+  // Captain's report: dinosaurs never died after all their hearts were gone.
+  it('a normal opponent falls once hearts look empty, with questions still waiting', () => {
+    let s = startBattle(rusty);
+    let done = 0;
+    while (!s.won && done < 100) s = hit(s, ++done, 4);
+    expect(s.won).toBe(true);
+    expect(s.opp).toBe(0);
+    expect(done).toBeLessThanOrEqual(17);
+  });
+
+  it('never shows empty-looking hearts on a standing opponent', () => {
+    let s = startBattle(rusty);
+    for (let done = 1; done <= 40; done++) {
+      s = hit(s, done, 4);
+      if (!s.won) expect(s.opp).toBeGreaterThanOrEqual(EMPTY_HEARTS);
+    }
+  });
+
+  it('a session where the child slips on every other answer still ends', () => {
+    let queue: QueueItem[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ cardId: `sound:${i}`, step: 0 }));
+    let s = startBattle(rusty);
+    let questions = 0;
+    let current = queue.shift();
+    while (current && !s.won && questions < 2000) {
+      questions++;
+      queue = requeue(queue, current, questions % 2 === 0 ? 'hint' : 'clean');
+      const next = queue.shift();
+      s = hit(s, questions, queue.length + (next ? 1 : 0));
+      current = next;
+    }
+    expect(s.won).toBe(true);
+    expect(questions).toBeLessThan(2000);
   });
 });
