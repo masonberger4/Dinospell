@@ -46,3 +46,5 @@ python scripts/make_sounds.py public/sounds                # or: ... public/soun
 pip install praat-parselmouth
 python scripts/check_sounds.py                             # held length, stop tails, voicing, r, h hiss, vowel formants
 ```
+
+A question never shows two choices that make the same sound (s and ss, f and ff, c k and ck): tiles that share a clip in `src/content.ts` are kept apart by the pickers in `src/choices.ts`, and a question shows fewer tiles rather than a twin.
