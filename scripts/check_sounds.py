@@ -13,8 +13,11 @@ Needs: pip install librosa numpy praat-parselmouth. Exits 1 when a check fails.
            machine voice; for the recorded clips that recorded.json lists, women's or men's,
            whichever group's pitch the speaker's own pitch range is nearer
   file     a clip recorded.json lists is still the file that was imported
+
+The row BY_EAR names for a recording reads "chosen by ear" when it fails and does not count as failing.
 """
 
+import collections
 import hashlib
 import json
 import os
@@ -44,6 +47,11 @@ MACHINE_VOICE = "women"
 # The machine voice cannot make these well; a failing row is the case for a human recording, not a bug.
 # A recorded clip gets no such pass.
 NEEDS_RECORDING = {"z", "u", "a"}
+# Recordings the project's owner listened to beside the machine voice's clips and chose, each with the
+# row it fails: s, sh and f are short, a, i and u measure as other vowels, j has no voice and p opens
+# with a thump of breath on the microphone. Any other row still fails for them.
+BY_EAR = {"s": "held", "sh": "held", "f": "held", "a": "F1/F2", "i": "F1/F2", "u": "F1/F2",
+          "j": "voice (ms)", "p": "vowel tail"}
 HELD_MIN, TAIL_MAX, VOICE_MIN, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.015, 0.70, 2200
 # An h is the breath of the vowel after it, so its noise keeps that vowel's low formants (6 dB high
 # over low in Kokoro's h after a pause). A t release is high hiss (25 dB in t.mp3); an h said straight
@@ -142,12 +150,15 @@ def recorded_clips(d):
 
 
 def check(d):
-    """(rows, notes): one row per check as (clip, what, value, limit, "ok" / "FAIL" / "needs recording")."""
+    """(rows, notes): one row per check as (clip, what, value, limit, state). The state is "ok" or "FAIL",
+    or one of two that do not count as failing: "needs recording" and "chosen by ear"."""
     recorded = recorded_clips(d)
     rows, notes = [], []
 
     def row(name, what, value, limit, ok):
-        state = "ok" if ok else "needs recording" if name in NEEDS_RECORDING and name not in recorded else "FAIL"
+        by_ear = name in recorded and name in BY_EAR and what.startswith(BY_EAR[name])
+        state = ("ok" if ok else "needs recording" if name in NEEDS_RECORDING and name not in recorded
+                 else "chosen by ear" if by_ear else "FAIL")
         rows.append((name, what, value, limit, state))
 
     # A listed clip that scripts/make_sounds.py has since remade is the machine voice again,
@@ -207,14 +218,15 @@ def main():
     # The rows hold phonetic letters, which a Windows console code page cannot write to a pipe.
     sys.stdout.reconfigure(encoding="utf-8")
     rows, notes = check(sys.argv[1] if len(sys.argv) > 1 else "public/sounds")
-    bad = sum(r[4] == "FAIL" for r in rows)
+    count = collections.Counter(r[4] for r in rows)
     w = [max(len(str(r[i])) for r in rows) for i in range(5)]
     for r in rows:
         print("  ".join(str(c).ljust(w[i]) for i, c in enumerate(r)))
     for n in notes:
         print(n)
-    print(f"\n{len(rows) - bad} ok, {bad} failing")
-    sys.exit(1 if bad else 0)
+    passed = [f"{count[state]} {state}" for state in ("ok", "needs recording", "chosen by ear") if count[state]]
+    print("\n" + ", ".join(passed + [f"{count['FAIL']} failing"]))
+    sys.exit(1 if count["FAIL"] else 0)
 
 
 if __name__ == "__main__":
