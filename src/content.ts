@@ -230,3 +230,12 @@ const BLEND_CLIPS: Record<string, Record<string, string>> = {
   nose: { s: 'z' },
 };
 export const blendClip = (word: string, grapheme: string): string | undefined => BLEND_CLIPS[word]?.[grapheme];
+
+/** Two sounds are the same when they play the same clip: s and ss, f and ff, a_e and ai. */
+export const sameSound = (a: string, b: string): boolean => soundOf(a).clip === soundOf(b).clip;
+
+/** What a word sounds like: its letter clips, with the word's own swaps (nose: s=z). Words with equal keys are said alike. */
+export const wordSoundKey = (word: string): string =>
+  graphemes(word)
+    .map((g) => blendClip(word, g) ?? soundOf(g).clip)
+    .join(' ');
