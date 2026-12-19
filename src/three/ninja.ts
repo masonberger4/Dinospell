@@ -220,10 +220,11 @@ function roofScene(scene: T.Scene) {
   ridge.position.set(0, 0.2, -6);
   tiles.push(ridge);
   scene.add(merged(tiles, prop('#a797ee')));
-  // Paper lanterns along the ridge, glowing warm.
+  // Paper lanterns along the ridge, glowing warm. The left pair stands wide of
+  // Bip so no lantern sits behind his antenna bulb.
   const lamps: T.Mesh[] = [];
   const posts: T.Mesh[] = [];
-  for (const x of [-11, -5.5, 5.5, 11]) {
+  for (const x of [-12, -7.6, 5.5, 11]) {
     const l = new T.Mesh(new T.SphereGeometry(0.42, 16, 10));
     l.scale.y = 1.25;
     l.position.set(x, 2.6, -6);
