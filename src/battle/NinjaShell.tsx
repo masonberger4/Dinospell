@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HeartIcon, ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
@@ -207,7 +208,7 @@ export function NinjaShell(p: Props) {
           {boss ? <Hearts n={s.boss} max={BOSS_HEARTS} /> : <span className="hearts">💥 {s.popped}</span>}
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
-          <span className="hud-name">Ninja Bip {s.shield && <span title="Shield up">🛡️</span>}</span>
+          <span className="hud-name">Ninja Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
           <Hearts n={s.bip} max={BIP_HEARTS} />
         </div>
       </div>
@@ -243,7 +244,7 @@ function Hearts({ n, max }: { n: number; max: number }) {
     <span className="hearts">
       {Array.from({ length: max }, (_, i) => (
         <span key={i} className={i < n ? 'heart' : 'heart empty'}>
-          {i < n ? '❤️' : '🤍'}
+          <HeartIcon full={i < n} />
         </span>
       ))}
     </span>

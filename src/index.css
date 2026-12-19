@@ -678,7 +678,7 @@ header {
   transition: transform 0.3s;
 }
 .heart.empty {
-  opacity: 0.55;
+  opacity: 0.9;
   transform: scale(0.8);
 }
 .battle-panel {
@@ -781,4 +781,34 @@ header {
 }
 .play-ninja:active {
   box-shadow: 0 4px 0 #3e3180;
+}
+
+.play svg {
+  width: 84px;
+  height: 84px;
+}
+.round svg {
+  width: 56px;
+  height: 56px;
+  margin: auto;
+}
+.home-btn svg {
+  width: 34px;
+  height: 34px;
+}
+.heart svg {
+  width: 1em;
+  height: 1em;
+}
+.heart-fill svg {
+  width: 22px;
+  height: 22px;
+}
+.shield-mark {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.shield-mark svg {
+  width: 22px;
+  height: 22px;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DinoIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
@@ -212,7 +213,7 @@ export default function App() {
               setScreen('home');
             }}
           >
-            🏠
+            <HomeIcon />
           </button>
         )}
       </header>
@@ -222,16 +223,16 @@ export default function App() {
           <Bip mood="happy" size={300} />
           <div className="home-buttons">
             <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
-              🛍️
+              <ShopIcon />
             </button>
             <button className="play" onClick={() => startSession('dino')} aria-label="Play Dino Battle">
-              🦖
+              <DinoIcon />
             </button>
             <button className="play play-ninja" onClick={() => startSession('ninja')} aria-label="Play Ninja Bip">
-              🥷
+              <NinjaIcon />
             </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
-              🖼️
+              <PictureIcon />
             </button>
           </div>
         </main>
