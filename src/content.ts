@@ -223,3 +223,10 @@ const REAL_WORDS = new Set([
 export function wordReady(word: string, introduced: Set<string>): boolean {
   return graphemes(word).every((g) => introduced.has(g));
 }
+
+/** In these words a letter makes a different sound from the one it was taught with: "this" has the voiced th, "nose" a z. */
+const BLEND_CLIPS: Record<string, Record<string, string>> = {
+  this: { th: 'dh' },
+  nose: { s: 'z' },
+};
+export const blendClip = (word: string, grapheme: string): string | undefined => BLEND_CLIPS[word]?.[grapheme];

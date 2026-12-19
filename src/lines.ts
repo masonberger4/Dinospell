@@ -18,16 +18,16 @@ export interface Line {
 export type Speech = Line | Line[];
 
 /** The sound once. */
-const pureOnce = (letter: string): Line => {
+const pureOnce = (letter: string, clip?: string): Line => {
   const s = soundOf(letter);
-  return { text: `${s.pure}.`, pure: true, clip: s.clip };
+  return { text: `${s.pure}.`, pure: true, clip: clip ?? s.clip };
 };
 /** The sound said twice, slowly and clearly: "sss ... sss". */
 const pureTwice = (letter: string): Line => ({ ...pureOnce(letter), twice: true });
 const likeWord = (letter: string): Line => ({ text: `Like ${soundOf(letter).keyword}.` });
 
 export const L = {
-  /** The sound once, for blending a word sound by sound. */
+  /** The sound once, for blending a word sound by sound; `clip` swaps in another clip for this word. */
   pure: pureOnce,
   sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
   meetIntro: (letter: string): Speech => {

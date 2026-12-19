@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { graphemes, letterParts, spell, vowelPartner, wordReady, ALL_WORDS, ALL_SOUNDS } from './content';
+import { graphemes, letterParts, spell, vowelPartner, wordReady, ALL_WORDS, ALL_SOUNDS, blendClip, soundOf } from './content';
 
 const all = new Set(ALL_SOUNDS.map((s) => s.letter));
 
@@ -25,5 +25,14 @@ describe('magic e words', () => {
     expect(vowelPartner('kit', all)).toBe('kite');
     expect(vowelPartner('tin', all)).toBe(null);
     expect(vowelPartner('cap', new Set(['c', 'a', 'p']))).toBe(null);
+  });
+
+  // Mase's rule: "this" is sounded out with the voiced th and "nose" with a z, while Sound hunt keeps th as in thumb.
+  it('swaps the sound clip for letters that sound different in a word', () => {
+    expect(blendClip('this', 'th')).toBe('dh');
+    expect(blendClip('nose', 's')).toBe('z');
+    expect(blendClip('thin', 'th')).toBeUndefined();
+    expect(blendClip('this', 's')).toBeUndefined();
+    expect(soundOf('th').clip).toBe('th');
   });
 });
