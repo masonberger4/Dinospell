@@ -3,7 +3,7 @@
 A phonics game that teaches a 4-year-old to read and spell, guided by Bip, a friendly robot dinosaur.
 
 - **Method:** systematic synthetic phonics, following the Letters and Sounds order with American pronunciation.
-- **Adaptive:** every skill is a card in a Leitner box (0–5). Cards that needed help come back sooner, both later in the same session (after 1, 2, then 3 other questions) and in the next session; strong cards drift out to every 15 sessions. See `src/engine/`.
+- **Adaptive:** every skill is a card in a Leitner box (0–5). A round (one press of play) asks at most 10 questions. A card answered right is not asked again that round; a card answered with a wrong tap comes back after 2 other questions, and again until it is answered right or the round runs out, and a card never put right is due in the next round. Cards that needed help come back sooner in later rounds; strong cards drift out to every 15 sessions. See `src/engine/`.
 - **Private:** progress is saved only in this browser (IndexedDB). The grown-ups page (press and hold the gear for 3 seconds) has backup and restore.
 
 ## Play
@@ -29,7 +29,7 @@ Milestone 1 (playable first slice): stages 1–2 sounds (s a t p i n m d), Meet 
 
 ## Dino Battle
 
-Every session is a battle. Bip faces a robot dinosaur in a real-time 3D arena (three.js, `src/three/`); each question is an attack: a right answer fires Bip's move (Zap Beam for Sound hunt, Tail Spin for Blend it, Roar Blast for magic e), a wrong tap lets the opponent bump Bip. Normal opponents always fall on the session's last question; the battle rules are in `src/battle/battle.ts` with tests. Winning gives a random sticker and stars. Opponents so far: Rusty (rex), Clank (triceratops, after 2 wins) and Zippy (raptor, after 4 wins).
+Every session is a battle. Bip faces a robot dinosaur in a real-time 3D arena (three.js, `src/three/`); each question is an attack: a right answer fires Bip's move (Zap Beam for Sound hunt, Tail Spin for Blend it, Roar Blast for magic e), a wrong tap lets the opponent bump Bip. Normal opponents always fall on the round's last question; the battle rules are in `src/battle/battle.ts` with tests. Winning gives a random sticker and stars. Opponents so far: Rusty (rex), Clank (triceratops, after 2 wins) and Zippy (raptor, after 4 wins).
 
 The robots are cartoons: a few big rounded parts, bright flat colors shaded in three steps (no metal, no reflections) and big faces that change with the action (Bip's screen face; the opponents' eyes and brows). Every hit winds up, strikes, holds the whole scene for a moment with a white flash, then knocks back and springs back; a wrong tap gets a lunge, Bip's oops face, dizzy stars and a heart pop, or a bounce off the shield at 1 heart. A beaten opponent goes dizzy, sits, waves and hops away. The look settings (outlines, shading, bounce, pace, hit pause, screen shake, hit flash, star bursts) are in `src/three/look.ts`; `src/three/show.ts` holds what the battle scenes share.
 

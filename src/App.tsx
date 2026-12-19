@@ -6,11 +6,12 @@ import { Parent } from './components/Parent';
 import { GRUMBLE_STICKER, Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
-import { emptyNinja, extraCard, ninjaBump, ninjaHit, startNinja, type NinjaState } from './battle/ninja';
-import { bump, hit, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
+import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
+import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
-import { applyOutcome, newCard, requeue, type Outcome, type QueueItem } from './engine/scheduler';
-import { bonusSound, introducedLetters, planSession, type Progress, type SessionPlan } from './engine/session';
+import { dinoTurn, ninjaTurn } from './battle/turns';
+import type { Outcome } from './engine/scheduler';
+import { introducedLetters, planSession, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
@@ -24,10 +25,15 @@ type Game = 'dino' | 'ninja';
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [screen, setScreen] = useState<Screen>('loading');
-  const [plan, setPlan] = useState<SessionPlan | null>(null);
+  // The round being played. The ref is the latest state, as for Ninja Bip below.
+  const [round, setRoundState] = useState<Round | null>(null);
+  const roundRef = useRef(round);
+  const setRound = (r: Round) => {
+    roundRef.current = r;
+    setRoundState(r);
+  };
+  const plan = round?.plan ?? null;
   const [meetIdx, setMeetIdx] = useState(0);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [current, setCurrent] = useState<QueueItem | null>(null);
   const [qKey, setQKey] = useState(0);
   // Every session is one Dino Battle.
   const [opponent, setOpponent] = useState<Opponent>(OPPONENTS[0]);
@@ -43,7 +49,7 @@ export default function App() {
   };
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
-  const stats = useRef({ start: 0, questions: 0, clean: 0, scored: new Set<string>(), missed: new Set<string>(), streak: 0, bonus: 0 });
+  const startedAt = useRef(0);
 
   useEffect(() => {
     loadProgress().then((p) => {
@@ -59,12 +65,8 @@ export default function App() {
     enterFullscreen();
     beep.tap();
     const p = planSession(progress);
-    setPlan(p);
-    stats.current = { start: Date.now(), questions: 0, clean: 0, scored: new Set(), missed: new Set(), streak: 0, bonus: 0 };
-    const rest = [...p.queue];
-    const first = rest.shift() ?? null;
-    setQueue(rest);
-    setCurrent(first);
+    setRound(startRound(p));
+    startedAt.current = Date.now();
     setMeetIdx(0);
     const o = pickOpponent(OPPONENTS, progress.battles);
     setOpponent(o);
@@ -74,99 +76,60 @@ export default function App() {
     setScreen(p.meet.length ? 'meet' : 'play');
   };
 
-  const answer = async (outcome: Outcome) => {
-    if (!plan || !current || !progress) return;
-    const s = stats.current;
-    s.questions++;
-    let cards = plan.cards;
-    let updated = plan;
-    // Only the first answer of a card in a session moves it between boxes.
-    if (!s.scored.has(current.cardId)) {
-      s.scored.add(current.cardId);
-      if (outcome === 'clean') s.clean++;
-      cards = { ...cards, [current.cardId]: applyOutcome(cards[current.cardId], outcome, plan.session) };
-      updated = { ...plan, cards };
-      saveProgress({ ...progress, cards });
-    }
-    // A run of clean answers moves on: meet the next sound now, not next session.
-    // Any slip resets the run.
-    s.streak = outcome === 'clean' ? s.streak + 1 : 0;
-    if (outcome !== 'clean') s.missed.add(current.cardId);
-    let rest = requeue(queue, current, outcome);
-    const bonus = bonusSound(cards, plan.meet, s.streak, s.bonus);
-    if (bonus) {
-      s.bonus++;
-      s.streak = 0;
-      const c = cards[`sound:${bonus}`] ?? newCard('sound', bonus);
-      cards = { ...cards, [c.id]: c };
-      updated = { ...updated, cards, meet: [...plan.meet, bonus], bonusFrom: plan.bonusFrom ?? plan.meet.length };
-      // Practise it straight after meeting it, then again a few questions later.
-      rest = [{ cardId: c.id, step: 0 }, ...rest];
-      rest.splice(Math.min(4, rest.length), 0, { cardId: c.id, step: 0 });
-    }
-    if (updated !== plan) setPlan(updated);
-    let next = rest.shift() ?? null;
+  const answer = async (outcome: Outcome, wrongTaps: number) => {
+    const before = roundRef.current;
+    if (!before?.current || !progress) return;
+    let r: Round;
+    let bonus: string | null;
+    let won: boolean;
     if (game === 'ninja') {
-      // The star lands. Captain Grumble comes for the last questions, and if
-      // he is still flying when they run out, practice goes on with this
-      // session's cards (they are not scored again).
-      const n = ninjaHit(ninjaRef.current, rest.length + (next ? 1 : 0));
-      setNinja(n);
-      if (!n.won && !next) {
-        const id = extraCard([...s.scored], [...s.missed], current.cardId);
-        if (id) next = { cardId: id, step: 0 };
-      }
-      if (n.won) {
-        setQueue(rest);
-        setQKey((k) => k + 1);
-        return finish(cards);
-      }
+      const t = ninjaTurn(before, ninjaRef.current, outcome, wrongTaps);
+      setNinja(t.state);
+      ({ round: r, bonus } = t);
+      won = t.state.won;
     } else {
-      // The attack lands. A normal opponent falls on the session's last question.
-      const nb = hit(battle, s.questions, rest.length + (next ? 1 : 0));
-      setBattle(nb);
-      if (nb.won && next) {
-        setQueue(rest);
-        setQKey((k) => k + 1);
-        return finish(cards);
-      }
+      const t = dinoTurn(before, battle, outcome, wrongTaps);
+      setBattle(t.state);
+      ({ round: r, bonus } = t);
+      won = t.state.won;
     }
-    setQueue(rest);
-    setCurrent(next);
+    if (r.plan.cards !== before.plan.cards) saveProgress({ ...progress, cards: r.plan.cards });
+    setRound(r);
     setQKey((k) => k + 1);
-    if (!next) return finish(cards);
+    // The opponent falls, or Captain Grumble flies off, on the round's last question.
+    if (won || !r.current) return finish(r);
     if (bonus) {
-      setMeetIdx(updated.meet.length - 1);
+      setMeetIdx(r.plan.meet.length - 1);
       setScreen('meet');
     }
   };
 
-  const finish = async (cards: SessionPlan['cards']) => {
-    if (!progress || !plan) return;
-    const s = stats.current;
-    const scored = s.scored.size || 1;
-    const earned = s.questions;
+  const finish = async (r: Round) => {
+    if (!progress) return;
+    const { plan, clean } = r;
+    const scored = r.scored.length || 1;
+    const earned = r.asked;
     // A win: a random sticker for the tray, plus stars for the shop. Beating
     // Captain Grumble gives his own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
     const sticker = ninjaWin ? GRUMBLE_STICKER : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
-      cards,
+      cards: plan.cards,
       tray: [...(progress.tray ?? []), sticker],
       battles: ninjaWin ? progress.battles : recordWin(progress.battles, opponent),
       ninja: ninjaWin ? { wins: (progress.ninja ?? emptyNinja()).wins + 1 } : progress.ninja,
       sessions: plan.session,
-      lastAccuracy: s.clean / scored,
+      lastAccuracy: clean / scored,
       stars: progress.stars + earned,
       history: [
         ...progress.history,
         {
           session: plan.session,
           date: new Date().toISOString(),
-          questions: s.questions,
-          clean: s.clean,
-          minutes: Math.round((Date.now() - s.start) / 60000),
+          questions: r.asked,
+          clean,
+          minutes: Math.round((Date.now() - startedAt.current) / 60000),
         },
       ],
     };
@@ -194,7 +157,7 @@ export default function App() {
 
   // A sound met this session is in both lists: count it once.
   const introduced = plan ? [...new Set([...introducedLetters(plan.cards), ...plan.meet])] : [];
-  const card = plan && current ? plan.cards[current.cardId] : null;
+  const card = plan && round?.current ? plan.cards[round.current.cardId] : null;
 
   return (
     <div className="app">
@@ -257,7 +220,7 @@ export default function App() {
           key={plan.session}
           place={(progress.ninja?.wins ?? 0) % 2 ? 'bamboo' : 'roof'}
           state={ninja}
-          left={queue.length}
+          left={round?.queue.length ?? 0}
           entered={entered}
           onEntered={() => setEntered(true)}
           card={card}

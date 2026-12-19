@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requeue, type QueueItem } from '../engine/scheduler';
-import { ATTACK_IDS, drawAttack, type AttackId } from './attacks';
+import { ATTACK_IDS, drawAttack, nextAttack, type AttackId } from './attacks';
 import { BIP_HEARTS, EMPTY_HEARTS, bump, emptyRecord, hit, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
 import { OPPONENTS } from './dinoBattle';
 
@@ -125,6 +124,15 @@ describe('attacks', () => {
     expect(seen.size).toBe(20);
   });
 
+  // Asked for: a battle asks at most 10 questions. Bip's 20 attacks then
+  // need two battles to all show, so the bag carries on into the next battle.
+  it('nextAttack keeps its bag between battles: 20 draws, as two 10-question battles make them, are all different', () => {
+    let s = 99;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const battle = () => Array.from({ length: 10 }, () => nextAttack(rand));
+    expect(new Set([...battle(), ...battle()]).size).toBe(20);
+  });
+
   it('never plays the same attack twice in a row', () => {
     let s = 12345;
     const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -168,21 +176,5 @@ describe('opponent falls when its hearts are gone', () => {
       s = hit(s, done, 4);
       if (!s.won) expect(s.opp).toBeGreaterThanOrEqual(EMPTY_HEARTS);
     }
-  });
-
-  it('a session where the child slips on every other answer still ends', () => {
-    let queue: QueueItem[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ cardId: `sound:${i}`, step: 0 }));
-    let s = startBattle(rusty);
-    let questions = 0;
-    let current = queue.shift();
-    while (current && !s.won && questions < 2000) {
-      questions++;
-      queue = requeue(queue, current, questions % 2 === 0 ? 'hint' : 'clean');
-      const next = queue.shift();
-      s = hit(s, questions, queue.length + (next ? 1 : 0));
-      current = next;
-    }
-    expect(s.won).toBe(true);
-    expect(questions).toBeLessThan(2000);
   });
 });

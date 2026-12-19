@@ -40,3 +40,14 @@ export function drawAttack(bag: readonly AttackId[], last: AttackId | null, rand
   pool.splice(i, 1);
   return { id, bag: pool };
 }
+
+// The bag lives as long as the game stays open, not one battle: a battle asks
+// at most 10 questions, so the next battle plays the attacks not seen yet.
+let kept: { bag: AttackId[]; last: AttackId | null } = { bag: [], last: null };
+
+/** Bip's next attack, carrying on from the last battle's bag. */
+export function nextAttack(rand = Math.random): AttackId {
+  const d = drawAttack(kept.bag, kept.last, rand);
+  kept = { bag: d.bag, last: d.id };
+  return d.id;
+}
