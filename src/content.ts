@@ -1,13 +1,14 @@
 // Learning content: Letters and Sounds order, American pronunciation.
-// All eight stages from the build plan. Pure sounds are clean clips cut from
-// whole words (see scripts/make_sounds.py); letters with the same sound share a clip.
+// All eight stages from the build plan. Pure sounds are clean clips, a person's
+// recordings or cut from a voice model's whole words (see "Voice and letter sounds"
+// in the README); letters with the same sound share a clip.
 
 export interface Sound {
   letter: string;
   /** Picture cue shown with the sound. */
   emoji: string;
   keyword: string;
-  /** The recorded pure sound: public/sounds/<clip>.mp3, made by scripts/make_sounds.py. */
+  /** The pure sound: public/sounds/<clip>.mp3. */
   clip: string;
   /**
    * The pure sound in Kokoro's pronunciation markup: [shown text](/IPA phonemes/).
