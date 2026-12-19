@@ -14,10 +14,11 @@ Kitkit School's l, v, w and y are held and end without a vowel, so they need no 
 Nothing is stretched, pitch-shifted or filtered.
 
 A clip replaces the machine-made public/sounds/<clip>.mp3 only when every check in
-scripts/check_sounds.py passes for it; public/sounds/recorded.json lists the clips that did,
-each with the SHA-1 of its file.
+scripts/check_sounds.py passes for it, or when it is one the project's owner chose by ear
+(check_sounds.BY_EAR). public/sounds/recorded.json lists the clips used, each with the SHA-1
+of its file.
 Every other sound keeps the clip it has: the five Kitkit School has no clip for (th as in
-thumb, ng, igh, or, yoo) and each one that fails a check. --left-out saves the failing clips
+thumb, ng, igh, or, yoo) and any clip that fails a check. --left-out saves the failing clips
 in DIR, to listen to them.
 
 Needs: pip install librosa numpy praat-parselmouth; ffmpeg.
@@ -283,10 +284,12 @@ def main():
             with open(os.path.join(stage, "recorded.json"), "w", encoding="utf-8") as f:
                 json.dump({**CREDIT, "clips": {c: C.sha1(os.path.join(stage, f"{c}.mp3")) for c in sorted(chosen)}}, f, indent=2)
                 f.write("\n")
-            failed = {}
+            failed, by_ear = {}, {}
             for name, what, value, limit, state in C.check(stage)[0]:
                 if state == "FAIL" and name in chosen:
                     failed.setdefault(name, f"{what} {value}, needs {limit}")
+                if state == "chosen by ear":
+                    by_ear[name] = f"{what} {value}, needs {limit}"
             if not failed:
                 break
             stale = sorted(set(failed) & was_recorded)
@@ -308,7 +311,7 @@ def main():
 
     for clip in game:
         if clip in chosen:
-            print(f"{clip:4} recorded  {facts[clip]}")
+            print(f"{clip:4} recorded  {facts[clip]}" + (f"; chosen by ear: {by_ear[clip]}" if clip in by_ear else ""))
         elif clip in why:
             print(f"{clip:4} machine   Kitkit School's clip fails: {why[clip]}")
         else:
