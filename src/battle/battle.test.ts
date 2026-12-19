@@ -126,10 +126,12 @@ describe('attacks', () => {
   });
 
   it('never plays the same attack twice in a row', () => {
+    let s = 12345;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
     let left: AttackId[] = [];
     let last: AttackId | null = null;
-    for (let i = 0; i < 300; i++) {
-      const d = drawAttack(left, last);
+    for (let i = 0; i < 2000; i++) {
+      const d = drawAttack(left, last, rand);
       expect(d.id).not.toBe(last);
       left = d.bag;
       last = d.id;
