@@ -27,10 +27,15 @@ interface Roller extends Rig {
   roll: { v: number };
 }
 
-/** A Gloom Bot: a round periwinkle robot on one wheel, one big grumpy eye and a little rain cloud. */
+// Deep blue with a gray rain cloud, on purpose: the rooftop is lavender and the
+// bamboo is light green, and with outlines off only color and lightness set a
+// bot apart from them. A light periwinkle bot vanishes into the lavender roof.
+const GLOOM = { plate: '#4a57c9', shade: '#3a46a8', dark: '#252c6e', cloud: '#8b95b5', tire: '#2e3440' };
+
+/** A Gloom Bot: a round blue robot on one wheel, one big grumpy eye and a little rain cloud. */
 function gloomBot(): Roller {
-  const M = robotMats('#8f9bf0', '#7482d6', '#5361b3', '#dfe6f5');
-  const tire = mat('#4a5a66');
+  const M = robotMats(GLOOM.plate, GLOOM.shade, GLOOM.dark, GLOOM.cloud);
+  const tire = mat(GLOOM.tire);
   const root = new T.Group();
   const wheel = grp(root, 0, 0.32, 0);
   cyl(wheel, 0.32, 0.28, tire, 0, 0, 0, 18);
@@ -41,9 +46,9 @@ function gloomBot(): Roller {
   ball(body, 0.56, M.plate, 0, 0, 0, 1, 0.95, 1);
   const band = put(body, new T.TorusGeometry(0.54, 0.06, 6, 24), M.dark, 0, -0.16, 0);
   band.rotation.x = Math.PI / 2;
-  // One big eye on the front with a grumpy V brow.
+  // One big eye on the front with a grumpy V brow, light so it shows on the deep blue.
   const look = eyes([goggle(body, -0.58, 0.08, 0, 0.24, M.dark)], 0.24, '#ffd23f', '#fff2b0');
-  for (const s of [1, -1]) rbox(body, 0.1, 0.08, 0.3, 0.035, M.dark, -0.57, 0.4, s * 0.13).rotation.x = s * 0.45;
+  for (const s of [1, -1]) rbox(body, 0.1, 0.08, 0.3, 0.035, M.steel, -0.57, 0.4, s * 0.13).rotation.x = s * 0.45;
   const arms: T.Group[] = [];
   for (const z of [0.58, -0.58]) {
     const a = grp(body, 0, -0.05, z);
@@ -461,8 +466,8 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     dropBot(b);
     const g = new T.Group();
     const steel = mat('#d8dce0');
-    const plate = mat('#8f9bf0');
-    const gloom = flat('#dfe6f5', { transparent: true });
+    const plate = mat(GLOOM.plate);
+    const gloom = flat(GLOOM.cloud, { transparent: true });
     const coil = Array.from({ length: 33 }, (_, i) => {
       const a = (i / 32) * Math.PI * 2 * 4;
       return new T.Vector3(Math.cos(a) * 0.12, (i / 32) * 0.44 - 0.22, Math.sin(a) * 0.12);
