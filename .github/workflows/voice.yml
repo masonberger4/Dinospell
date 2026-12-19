@@ -37,7 +37,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
-      - run: pip install "kokoro>=0.9.4" soundfile numpy
+      # torch 2.16 has no torch.jit.script, which curated-transformers 0.1.1
+      # calls on import; spaCy loads it when Kokoro starts its English
+      # pronouncer, so Kokoro fails to start on torch 2.16.
+      - run: pip install "kokoro>=0.9.4" "torch<2.16" soundfile numpy
       - run: python scripts/make_voice.py "$RUNNER_TEMP/lines.json" public/voice
       - name: Commit clips
         id: commit
