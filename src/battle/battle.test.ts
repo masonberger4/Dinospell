@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { requeue, type QueueItem } from '../engine/scheduler';
-import { BIP_HEARTS, EMPTY_HEARTS, bump, emptyRecord, hit, moveFor, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
+import { ATTACK_IDS, drawAttack, type AttackId } from './attacks';
+import { BIP_HEARTS, EMPTY_HEARTS, bump, emptyRecord, hit, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
 import { OPPONENTS } from './dinoBattle';
 
 const rusty = OPPONENTS[0];
@@ -104,11 +105,37 @@ describe('opponents', () => {
     const rec = { ...emptyRecord(), wins: 50, beaten: { rusty: 1, clank: 1, zippy: 1 } };
     for (let i = 0; i < 20; i++) expect(pickOpponent([...OPPONENTS, boss], rec).boss).toBeFalsy();
   });
+});
 
-  it('picks a move by question type', () => {
-    expect(moveFor({ kind: 'sound', target: 's' })).toBe('zap');
-    expect(moveFor({ kind: 'read', target: 'sat' })).toBe('spin');
-    expect(moveFor({ kind: 'sound', target: 'a_e' })).toBe('roar');
+describe('attacks', () => {
+  it('has 20 attacks with different ids', () => {
+    expect(new Set(ATTACK_IDS).size).toBe(20);
+  });
+
+  it('plays every attack once before any repeats', () => {
+    let left: AttackId[] = [];
+    let last: AttackId | null = null;
+    const seen = new Set<AttackId>();
+    for (let i = 0; i < ATTACK_IDS.length; i++) {
+      const d = drawAttack(left, last);
+      seen.add(d.id);
+      left = d.bag;
+      last = d.id;
+    }
+    expect(seen.size).toBe(20);
+  });
+
+  it('never plays the same attack twice in a row', () => {
+    let s = 12345;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    let left: AttackId[] = [];
+    let last: AttackId | null = null;
+    for (let i = 0; i < 2000; i++) {
+      const d = drawAttack(left, last, rand);
+      expect(d.id).not.toBe(last);
+      left = d.bag;
+      last = d.id;
+    }
   });
 });
 

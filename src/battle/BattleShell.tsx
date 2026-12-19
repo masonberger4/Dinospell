@@ -7,7 +7,8 @@ import type { Card, Outcome } from '../engine/scheduler';
 import type { ArenaHandle, Move } from '../three/views';
 import { beep, say, sfx } from '../audio';
 import { L } from '../lines';
-import { BIP_HEARTS, moveFor, type BattleState, type Opponent } from './battle';
+import { BIP_HEARTS, type BattleState, type Opponent } from './battle';
+import { drawAttack, type AttackId } from './attacks';
 
 export interface Reward {
   stars: number;
@@ -31,8 +32,6 @@ interface Props {
   onScene: () => void;
 }
 
-const MOVE_SOUND: Record<Move, () => void> = { zap: sfx.zap, team: sfx.zap, spin: sfx.whoosh, roar: sfx.roar };
-
 /**
  * Dino Battle: Bip and a robot dinosaur in a 3D arena, the question below.
  * The question is the attack: a right answer fires Bip's move, a wrong tap
@@ -48,6 +47,8 @@ export function BattleShell(p: Props) {
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
   const shieldRef = useRef(p.state.shield);
+  // Every attack plays once before any repeats (see drawAttack).
+  const bag = useRef<{ left: AttackId[]; last: AttackId | null }>({ left: [], last: null });
 
   // Build the arena; the opponent stomps in on a fresh battle.
   useEffect(() => {
@@ -123,10 +124,13 @@ export function BattleShell(p: Props) {
     },
     onRight: (shown: boolean) => {
       if (!card) return;
-      const move: Move = shown ? 'team' : moveFor(card);
+      let move: Move = 'team';
+      if (!shown) {
+        const d = drawAttack(bag.current.left, bag.current.last);
+        bag.current = { left: d.bag, last: d.id };
+        move = d.id;
+      }
       setBusy(true);
-      MOVE_SOUND[move]();
-      setTimeout(sfx.hit, move === 'roar' ? 750 : 520);
       attack.current = arena.current?.attack(move) ?? new Promise((r) => setTimeout(r, 600));
     },
   };

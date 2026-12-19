@@ -2,6 +2,8 @@ import * as T from 'three';
 import { clamp01, ease, span } from './kit';
 import { bip, MODELS, type Fx, type Mood, type Rig } from './models';
 import { environment, mount, type View } from './stage';
+import { MOVES, type Kit } from './moves';
+import type { AttackId } from '../battle/attacks';
 export { webglOk } from './stage';
 
 // The 3D scenes: Bip on his own (home, lessons, shop) and the battle arena.
@@ -20,9 +22,12 @@ const DUR: Record<Action, number> = {
   defeat: 3.2,
 };
 
+/** A custom move for one attack: sets the root and the frame's Fx at progress p. */
+export type PoseFn = (p: number, root: T.Group, fx: Fx) => void;
+
 /** A model on stage: its idle motion plus one action at a time. */
 export class Actor {
-  private act: { name: Action; start: number; resolve: () => void } | null = null;
+  private act: { name: Action | 'pose'; start: number; resolve: () => void; dur?: number; fn?: PoseFn } | null = null;
   private now = 0;
   gone = false;
   private scale: number;
@@ -45,19 +50,41 @@ export class Actor {
     return new Promise((resolve) => (this.act = { name, start: this.now, resolve }));
   }
 
+  /** Play a one-off move that lasts `dur` seconds. */
+  pose(dur: number, fn: PoseFn): Promise<void> {
+    this.act?.resolve();
+    this.gone = false;
+    return new Promise((resolve) => (this.act = { name: 'pose', start: this.now, resolve, dur, fn }));
+  }
+
+  /** Where the model stands and how it is turned. */
+  get at(): T.Vector3 {
+    return this.base;
+  }
+  get facing(): number {
+    return this.ry;
+  }
+  get size(): number {
+    return this.scale;
+  }
+
   update(t: number) {
     this.now = t;
     const r = this.rig.root;
-    const fx: Fx = { jaw: 0, walk: 0, arms: 0, head: 0 };
+    const fx: Fx = { jaw: 0, walk: 0, arms: 0, head: 0, glow: 0 };
     r.position.copy(this.base);
     r.rotation.set(0, this.ry, 0);
     r.scale.setScalar(this.scale);
     for (const m of this.rig.flash) m.emissiveIntensity = 0;
     const d = this.dir;
     if (this.act) {
-      const p = clamp01((t - this.act.start) / DUR[this.act.name]);
+      const a = this.act;
+      const p = clamp01((t - a.start) / (a.name === 'pose' ? a.dur! : DUR[a.name]));
       const s = Math.sin(Math.PI * p);
-      switch (this.act.name) {
+      switch (a.name) {
+        case 'pose':
+          a.fn!(p, r, fx);
+          break;
         case 'enter':
           r.position.x -= d * 8 * (1 - ease(p));
           r.position.y += Math.abs(Math.sin(p * Math.PI * 6)) * 0.1 * (1 - p);
@@ -126,7 +153,7 @@ export class Actor {
     this.rig.idle(t, fx);
   }
 
-  private glow(k: number) {
+  glow(k: number) {
     for (const m of this.rig.flash) {
       m.emissive.set('#fff1c4');
       m.emissiveIntensity = 0.28 * k;
@@ -231,7 +258,8 @@ export function showBip(el: HTMLElement, mood: Mood): BipHandle {
 
 // ---------------------------------------------------------------- the arena
 export type Kind = keyof typeof MODELS;
-export type Move = 'zap' | 'spin' | 'roar' | 'team';
+/** An attack from the list, or the small yellow team attack after a shown answer. */
+export type Move = AttackId | 'team';
 
 export interface ArenaHandle {
   setMood(m: Mood): void;
@@ -250,9 +278,12 @@ interface Effect {
   dur: number;
   obj: T.Object3D;
   step(p: number): void;
+  done(): void;
+  /** Leave the object alone at the end (a part of Bip that flew off). */
+  keep?: boolean;
 }
 
-const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+const wait = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000));
 
 function skyTexture(): T.Texture {
   const c = document.createElement('canvas');
@@ -336,10 +367,11 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
 
   let now = 0;
   const effects: Effect[] = [];
-  const fx = (dur: number, obj: T.Object3D, step: (p: number) => void) => {
-    scene.add(obj);
-    effects.push({ start: now, dur, obj, step });
-  };
+  const fx = (dur: number, obj: T.Object3D, step: (p: number) => void, keep = false) =>
+    new Promise<void>((done) => {
+      if (!keep) scene.add(obj);
+      effects.push({ start: now, dur, obj, step, done, keep });
+    });
 
   const glowMat = (color: string, opacity = 0.9) =>
     new T.MeshBasicMaterial({ color, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false });
@@ -357,6 +389,7 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
       m.scale.set(k + 0.05, 1, k + 0.05);
       (m.material as T.MeshBasicMaterial).opacity = 0.9 * (1 - p * 0.6);
     });
+    return m;
   };
 
   /** A ring of energy that grows and fades, flying from a to b. */
@@ -417,14 +450,17 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
         const p = clamp01((t - e.start) / e.dur);
         e.step(p);
         if (p >= 1) {
-          scene.remove(e.obj);
-          e.obj.traverse((o) => {
-            if (o instanceof T.Mesh) {
-              o.geometry.dispose();
-              (o.material as T.Material).dispose();
-            }
-          });
           effects.splice(i, 1);
+          if (!e.keep) {
+            scene.remove(e.obj);
+            e.obj.traverse((o) => {
+              if (o instanceof T.Mesh) {
+                o.geometry.dispose();
+                (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+              }
+            });
+          }
+          e.done();
         }
       }
     },
@@ -448,6 +484,28 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
 
   const oppChest = () => O.point(oppRig.chest);
   const bipMouth = () => B.point(bipRig.mouth);
+  const toFoe = OPP_AT.clone().sub(BIP_AT).setY(0).normalize();
+  const kit: Kit = {
+    scene,
+    B,
+    O,
+    bip: bipRig.parts!,
+    toFoe,
+    gap: OPP_AT.distanceTo(BIP_AT),
+    fx,
+    glowMat,
+    beam,
+    ring,
+    sparks,
+    swirl,
+    mouth: bipMouth,
+    chest: oppChest,
+    wait,
+    hit(color, n = 20, at) {
+      sparks(at ?? oppChest(), color, n);
+      O.play('hurt');
+    },
+  };
 
   return {
     setMood: (m) => bipRig.mood!(m),
@@ -455,37 +513,7 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
       await O.play('enter');
     },
     async attack(move) {
-      if (move === 'zap' || move === 'team') {
-        const team = move === 'team';
-        const p = B.play('zap');
-        await wait(0.2);
-        beam(bipMouth(), oppChest(), team ? '#ffd84d' : '#38e8ff', team ? 0.12 : 0.22, 0.55);
-        await wait(0.3);
-        sparks(oppChest(), team ? '#ffd84d' : '#9ff5ff', team ? 10 : 20);
-        O.play('hurt');
-        await p;
-      } else if (move === 'spin') {
-        const p = B.play('spin');
-        swirl(BIP_AT, '#7cffcb');
-        await wait(0.45);
-        const tgt = oppChest();
-        ring(bipMouth(), tgt, '#7cffcb', 0.4);
-        await wait(0.35);
-        sparks(tgt, '#b6ffe6', 20);
-        O.play('hurt');
-        await p;
-      } else {
-        const p = B.play('roar');
-        const tgt = oppChest();
-        for (let i = 0; i < 3; i++) {
-          ring(bipMouth(), tgt, '#ffb000', 0.6);
-          await wait(0.15);
-        }
-        await wait(0.3);
-        sparks(tgt, '#ffd07a', 22);
-        O.play('hurt');
-        await p;
-      }
+      await MOVES[move](kit);
       await wait(0.35);
     },
     async bump(shieldUp) {

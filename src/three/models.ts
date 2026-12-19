@@ -15,6 +15,8 @@ export interface Fx {
   arms: number;
   /** Extra head tilt, radians. */
   head: number;
+  /** Antenna bulb glow, 0 to 1. */
+  glow: number;
 }
 
 export type Mood = 'happy' | 'think' | 'cheer' | 'talk';
@@ -30,6 +32,23 @@ export interface Rig {
   mood?(m: Mood): void;
   /** The head, for things worn on it (Ninja Bip's headband). */
   head?: T.Group;
+  /** Bip's moving parts, for attacks that pull them off or stretch them. */
+  parts?: BipParts;
+}
+
+export interface BipParts {
+  body: T.Group;
+  head: T.Group;
+  jaw: T.Group;
+  antenna: T.Group;
+  /** The glowing antenna bulb's material. */
+  bulb: Mat;
+  arms: T.Group[];
+  tail: T.Group[];
+  /** Eyes in head space, one per side. */
+  eyes: T.Vector3[];
+  /** The three back plates, in body space. */
+  plates: T.Vector3[];
 }
 
 function finish(root: T.Group, scale: number): void {
@@ -392,6 +411,17 @@ export function bip(): Rig {
     chest: new T.Vector3(-0.4, 1.3, 0),
     mood: showMood,
     head,
+    parts: {
+      body,
+      head,
+      jaw,
+      antenna: ant,
+      bulb,
+      arms,
+      tail,
+      eyes: [new T.Vector3(-0.55, 0.12, 0.66), new T.Vector3(-0.55, 0.12, -0.66)],
+      plates: [new T.Vector3(0.32, 1.1, 0), new T.Vector3(-0.04, 1.17, 0), new T.Vector3(-0.4, 1.08, 0)],
+    },
     idle(t, fx) {
       const bob = mood === 'cheer' ? Math.abs(Math.sin(t * 6)) * 0.12 : Math.sin(t * 2) * 0.03;
       body.position.y = 1.25 + bob;
@@ -400,6 +430,7 @@ export function bip(): Rig {
       const talk = mood === 'talk' ? Math.max(0, Math.sin(t * 14)) * 0.35 : 0;
       jaw.rotation.z = talk + fx.jaw * 0.45 + (mood === 'cheer' ? 0.2 : 0);
       ant.rotation.z = Math.sin(t * 3) * 0.15;
+      bulb.emissiveIntensity = 1.2 + fx.glow * 4;
       const up = Math.max(fx.arms, mood === 'cheer' ? 1 : 0);
       arms.forEach((a, i) => (a.rotation.z = -up * 2.2 + Math.sin(t * 8 + i) * 0.2 * up));
       tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 2.4 - i * 0.5) * 0.12));
