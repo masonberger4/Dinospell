@@ -168,12 +168,18 @@ function magicVowel(word: string): number {
   return m ? m.index : -1;
 }
 
+// Each split is kept: Blend it splits every taught word each time it picks a question's wrong words.
+// Callers share the kept arrays, which is why graphemes returns them readonly.
+const SPLIT = new Map<string, readonly string[]>();
+
 /**
  * Split a word into the sounds it is spelled with, in the order they are said:
  * "night" -> ["n", "igh", "t"], "cake" -> ["c", "a_e", "k"].
  */
-export function graphemes(word: string): string[] {
-  return letterParts(word).sounds;
+export function graphemes(word: string): readonly string[] {
+  let sounds = SPLIT.get(word);
+  if (!sounds) SPLIT.set(word, (sounds = letterParts(word).sounds));
+  return sounds;
 }
 
 /**
@@ -198,7 +204,7 @@ export function letterParts(word: string): { sounds: string[]; letterSound: numb
 }
 
 /** Write a word back from its sounds: ["c", "a_e", "k"] -> "cake". */
-export function spell(sounds: string[]): string {
+export function spell(sounds: readonly string[]): string {
   const magic = sounds.find((g) => g.includes('_'));
   return sounds.map((g) => (g.includes('_') ? g[0] : g)).join('') + (magic ? 'e' : '');
 }
