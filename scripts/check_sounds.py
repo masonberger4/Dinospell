@@ -9,6 +9,7 @@ Needs: pip install librosa numpy praat-parselmouth. Exits 1 when a check fails.
   voiced   z and v are at least 70% voiced
   r F3     r's third formant is at most 2,200 Hz (a real American r)
   h hiss   h is breath, not a t: 2.5-12 kHz never rises more than 12 dB over 0.2-1.5 kHz
+  w start  w opens from nearly closed lips: F2 over its first 20 ms of voice is at most 800 Hz
   vowels   F1 and F2 are near Hillenbrand et al. 1995 (American English): women's values for the
            machine voice; for the recorded clips that recorded.json lists, women's or men's,
            whichever group's pitch the speaker's own pitch range is nearer
@@ -57,6 +58,10 @@ HELD_MIN, TAIL_MAX, VOICE_MIN, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.015, 0.70, 22
 # over low in Kokoro's h after a pause). A t release is high hiss (25 dB in t.mp3); an h said straight
 # after a vowel comes out as one (28 dB) and is heard as "t".
 H_HISS_MAX = 12
+# A w starts with the lips nearly closed, F2 near 500-700 Hz, and slides into the vowel after it. Held
+# still it is the vowel of "moon" (F2 997 Hz for Hillenbrand's men, 1,105 for the women) and is heard
+# as "oo": Kitkit School's letter-sound w started at 1,070 Hz.
+W_F2_MAX = 800
 HOP = 120  # 5 ms analysis frames
 
 
@@ -104,6 +109,15 @@ def vowel_frames(x):
     pt, f0 = f0_track(x)
     t = np.arange(len(db)) * HOP / SR
     return (np.interp(t, pt, f0) > 0) & (db > db.max() - 30)
+
+
+def start_f2(x):
+    """Median F2 (Hz) over the first 20 ms of the vowel_frames whose formants Praat can read; None if none."""
+    snd = parselmouth.Sound(x.astype(np.float64), sampling_frequency=SR)
+    fm = snd.to_formant_burg(time_step=0.005, max_number_of_formants=5, maximum_formant=5500)
+    f2 = np.array([fm.get_value_at_time(2, i * HOP / SR) for i in np.nonzero(vowel_frames(x))[0]])
+    f2 = f2[~np.isnan(f2)]
+    return float(np.median(f2[:4])) if len(f2) else None
 
 
 def stop_tail(x):
@@ -192,6 +206,10 @@ def check(d):
     if os.path.exists(p):
         h = hiss_peak(load(p))
         row("h", "hiss (dB)", f"{h:.1f}", f"<= {H_HISS_MAX}", h <= H_HISS_MAX)
+    p = os.path.join(d, "w.mp3")
+    if os.path.exists(p):
+        f2 = start_f2(load(p))
+        row("w", "start F2 (Hz)", "none" if f2 is None else f"{f2:.0f}", f"<= {W_F2_MAX}", f2 is not None and f2 <= W_F2_MAX)
 
     vowels = {sid: load(os.path.join(d, f"{sid}.mp3")) for sid in VOWELS if os.path.exists(os.path.join(d, f"{sid}.mp3"))}
     voice = {sid: MACHINE_VOICE for sid in vowels}

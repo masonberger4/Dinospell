@@ -10,7 +10,9 @@ HTTP range requests, and never saves the app file.
 
 Each clip is cut to the sound, leveled like scripts/import_recordings.py and given short
 fades. A vowel said after a stop ("buh") is cut to the 50 ms scripts/check_sounds.py allows.
-Kitkit School's l, v, w and y are held and end without a vowel, so they need no such cut.
+w is the take from Kitkit School's egg quiz game, said "wuh", cut 40 ms into its vowel: its
+letter-sound w is held with no vowel after it, which is the vowel oo, and is heard as "oo".
+Kitkit School's l, v and y are held and end without a vowel, so they need no such cut.
 Nothing is stretched, pitch-shifted or filtered.
 
 A clip replaces the machine-made public/sounds/<clip>.mp3 only when every check in
@@ -38,6 +40,7 @@ import zlib
 
 import librosa
 import numpy as np
+import parselmouth
 
 import check_sounds as C
 from import_recordings import MAX_PEAK, OUT, TARGET_MEAN
@@ -59,8 +62,10 @@ CREDIT = {
 }
 LETTER = "assets/localized/en-us/phonicvoice/{}_sound.m4a"
 WORD = "assets/localized/en-us/games/soundtrain/sounds/{}.m4a"
+EGG = "assets/localized/en-us/games/eggquiz/sounds/{}_sound.m4a"
 # game clip: (file inside the app, its CRC-32 there, how it is cut).
 #   stop   said with a vowel after it (b, d, g and q): the vowel is cut to the tail check_sounds allows
+#   glide  w said with a vowel after it: cut a little way into the vowel
 #   whole  only the silence around it is cut. Its j, k, p and t end without a vowel.
 # Kitkit School's th is the voiced th of "this", the game's dh. Its c and k are both k.
 CLIPS = {
@@ -74,7 +79,7 @@ CLIPS = {
     "p": (LETTER.format("p"), 0x1733B0D6, "whole"), "kw": (LETTER.format("q"), 0xF9D139EF, "stop"),
     "r": (LETTER.format("r"), 0x6621C00E, "whole"), "s": (LETTER.format("s"), 0x33A1048D, "whole"),
     "t": (LETTER.format("t"), 0x2791E28E, "whole"), "u": (LETTER.format("u"), 0xD8A88B8D, "whole"),
-    "v": (LETTER.format("v"), 0xB8D8F4B0, "whole"), "w": (LETTER.format("w"), 0x24FAC027, "whole"),
+    "v": (LETTER.format("v"), 0xB8D8F4B0, "whole"), "w": (EGG.format("w"), 0x98D6108F, "glide"),
     "ks": (LETTER.format("x"), 0xC91B356D, "whole"), "y": (LETTER.format("y"), 0x0D8A4A9E, "whole"),
     "z": (LETTER.format("z"), 0xD662F16F, "whole"), "ch": (LETTER.format("ch"), 0x2A2BB916, "whole"),
     "sh": (LETTER.format("sh"), 0x96A4CF64, "whole"), "dh": (LETTER.format("th"), 0xD40F1B61, "whole"),
@@ -84,6 +89,8 @@ CLIPS = {
 }
 MAX_BYTES = 200_000  # the largest of these clips is 24 kB
 LEAD = 0.012         # kept before the sound, room for the fade in
+GLIDE_F1 = 500       # Hz; F1 under it is the glide, over it the vowel
+GLIDE_VOWEL = 0.04   # s of vowel kept after a glide: a w with none is cut mid-slide; stops keep up to 50 ms
 FADE_IN, FADE_OUT = 0.01, 0.04  # as scripts/import_recordings.py
 # As scripts/make_sounds.py: browsers can swallow the first moments of a clip as it starts.
 SILENCE_BEFORE, SILENCE_AFTER = 0.15, 0.05
@@ -231,7 +238,27 @@ def cut_stop(x):
     return y
 
 
-CUTS = {"whole": lambda x: x, "stop": cut_stop}
+def cut_glide(x):
+    """A glide said with a vowel after it ("wuh"): keep the glide and GLIDE_VOWEL of the vowel.
+
+    The vowel starts where F1 first rises past GLIDE_F1 after being below it, as in
+    scripts/make_sounds.py, which cuts its w there."""
+    a = analysis(x)
+    fm = parselmouth.Sound(a.astype(np.float64), sampling_frequency=C.SR).to_formant_burg(
+        time_step=FRAME, max_number_of_formants=5, maximum_formant=5500)
+    db = level_db(a)
+    low = False
+    for i in range(len(db)):
+        f1 = fm.get_value_at_time(1, i * FRAME)
+        if db[i] < db.max() - 25 or f1 != f1:
+            continue
+        low = low or f1 < GLIDE_F1
+        if low and f1 > GLIDE_F1:
+            return x[: int((i * FRAME + GLIDE_VOWEL) * SR)]
+    sys.exit("the glide never reaches a vowel; nothing was imported")
+
+
+CUTS = {"whole": lambda x: x, "stop": cut_stop, "glide": cut_glide}
 
 
 def finish(x):
