@@ -7,6 +7,7 @@ Needs: pip install librosa numpy praat-parselmouth. Exits 1 when a check fails.
   tail     stops (b d g j) carry at most 50 ms of vowel after the burst
   voiced   z and v are at least 70% voiced
   r F3     r's third formant is at most 2,200 Hz (a real American r)
+  h hiss   h is breath, not a t: 2.5-12 kHz never rises more than 12 dB over 0.2-1.5 kHz
   vowels   F1 and F2 are near Hillenbrand et al. 1995 (American English, women)
 """
 
@@ -28,6 +29,10 @@ VOWELS = {
 # The machine voice cannot make these well; a failing row is the case for a human recording, not a bug.
 NEEDS_RECORDING = {"z", "u", "a"}
 HELD_MIN, TAIL_MAX, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.70, 2200
+# An h is the breath of the vowel after it, so its noise keeps that vowel's low formants (6 dB high
+# over low in Kokoro's h after a pause). A t release is high hiss (25 dB in t.mp3); an h said straight
+# after a vowel comes out as one (28 dB) and is heard as "t".
+H_HISS_MAX = 12
 
 
 def load(path):
@@ -78,6 +83,16 @@ def stop_tail(x):
     return float((idx[-1] - idx[0] + 1) * hop / SR)
 
 
+def hiss_peak(x):
+    """Most the 2.5-12 kHz band rises over the 0.2-1.5 kHz band (dB) in any frame (every 5 ms) within 25 dB of the loudest."""
+    S = np.abs(librosa.stft(x, n_fft=600, hop_length=120)) ** 2
+    f = librosa.fft_frequencies(sr=SR, n_fft=600)
+    band = lambda lo, hi: 10 * np.log10(S[(f >= lo) & (f < hi)].sum(0) + 1e-12)
+    total = 10 * np.log10(S.sum(0) + 1e-12)
+    loud = total > total.max() - 25
+    return float((band(2500, 12000) - band(200, 1500))[loud].max())
+
+
 def main():
     d = sys.argv[1] if len(sys.argv) > 1 else "public/sounds"
     rows, bad = [], 0
@@ -108,6 +123,10 @@ def main():
         if os.path.exists(p):
             t = stop_tail(load(p))
             row(sid, "vowel tail (ms)", f"{t * 1000:.0f}", f"<= {TAIL_MAX * 1000:.0f}", t <= TAIL_MAX)
+    p = os.path.join(d, "h.mp3")
+    if os.path.exists(p):
+        h = hiss_peak(load(p))
+        row("h", "hiss (dB)", f"{h:.1f}", f"<= {H_HISS_MAX}", h <= H_HISS_MAX)
     for sid, (ipa, f1, f2) in VOWELS.items():
         p = os.path.join(d, f"{sid}.mp3")
         if not os.path.exists(p):

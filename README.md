@@ -42,5 +42,5 @@ Every session is a battle. Bip faces a robot dinosaur in a real-time 3D arena (t
 pip install kokoro-onnx librosa soundfile numpy   # and ffmpeg
 python scripts/make_sounds.py public/sounds                # or: ... public/sounds b d g
 pip install praat-parselmouth
-python scripts/check_sounds.py                             # held length, stop tails, voicing, r, vowel formants
+python scripts/check_sounds.py                             # held length, stop tails, voicing, r, h hiss, vowel formants
 ```
