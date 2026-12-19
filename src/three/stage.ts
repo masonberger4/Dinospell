@@ -1,10 +1,13 @@
 import * as T from 'three';
+import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
+import { LOOK } from './look';
 
 // One WebGL renderer for the whole game, moved to whichever screen shows 3D.
 // Tablets allow only a few WebGL contexts, so screens never make their own.
 //
 // Quality steps down by itself when frames come too slowly (a Fire tablet),
 // and the level is remembered on the device so the next visit starts there.
+// The lowest step also drops the ink outlines, when the look has them.
 
 export interface View {
   scene: T.Scene;
@@ -30,7 +33,7 @@ const LEVELS: Level[] = [
 
 let renderer: T.WebGLRenderer | null = null;
 let failed = false;
-let envTex: T.Texture | null = null;
+let ink: OutlineEffect | null = null;
 let level = Math.min(LEVELS.length - 1, Number(localStorage.getItem(KEY)) || 0);
 let active: { el: HTMLElement; view: View; ro: ResizeObserver } | null = null;
 let raf = 0;
@@ -47,23 +50,14 @@ function getRenderer(): T.WebGLRenderer | null {
   if (renderer || failed) return renderer;
   try {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    // The palette is drawn as picked: no film curve bending the colors.
+    renderer.toneMapping = T.NoToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.setPixelRatio(LEVELS[level].pixelRatio);
     renderer.domElement.className = 'stage3d';
-    // Metal needs something to reflect: a plain studio with a bright top light.
-    const pm = new T.PMREMGenerator(renderer);
-    const studio = new T.Scene();
-    studio.background = new T.Color('#3a3a3a');
-    const top = new T.Mesh(new T.BoxGeometry(5, 0.4, 3), new T.MeshBasicMaterial({ color: '#ffffff' }));
-    top.position.set(0, 6, 0);
-    const low = new T.Mesh(new T.BoxGeometry(5, 0.4, 3), new T.MeshBasicMaterial({ color: '#555555' }));
-    low.position.set(0, -6, 0);
-    studio.add(top, low);
-    envTex = pm.fromScene(studio, 0.04).texture;
-    pm.dispose();
+    // Two passes share a frame when outlines are on, so the counts reset by hand.
+    renderer.info.autoReset = false;
   } catch {
     failed = true;
     renderer = null;
@@ -71,8 +65,12 @@ function getRenderer(): T.WebGLRenderer | null {
   return renderer;
 }
 
-export function environment(): T.Texture | null {
-  return envTex;
+/** The outline pass, when the look asks for ink and the device keeps up. */
+function inkPass(R: T.WebGLRenderer): OutlineEffect | null {
+  if (LOOK.outline !== 'ink' || LOOK.outlinePxPer750 <= 0 || level === LEVELS.length - 1) return null;
+  // The effect measures thickness against half the view's width.
+  ink ??= new OutlineEffect(R, { defaultThickness: LOOK.outlinePxPer750 / 375, defaultColor: [0.1, 0.16, 0.2] });
+  return ink;
 }
 
 function setLevel(n: number) {
@@ -131,7 +129,8 @@ function loop() {
     last = now;
     const t = (now - start) / 1000;
     active.view.update(t, dt);
-    renderer.render(active.view.scene, active.view.camera);
+    renderer.info.reset();
+    (inkPass(renderer) ?? renderer).render(active.view.scene, active.view.camera);
     stats.frames++;
     stats.calls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
