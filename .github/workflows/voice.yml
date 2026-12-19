@@ -60,6 +60,9 @@ jobs:
           sha=$(git rev-parse HEAD)
           gh workflow run test.yml --ref "$GITHUB_REF_NAME"
           # Remove the Test run that GitHub holds for approval on this commit.
+          # A branch with no open pull request has no held run, so finding
+          # none is not an error: `[ -n "$ids" ] && break` as the loop's last
+          # command would end the step with exit code 1 then.
           for i in $(seq 1 12); do
             sleep 10
             ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=pull_request" \
@@ -67,5 +70,5 @@ jobs:
             for id in $ids; do
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" && echo "Removed held run $id"
             done
-            [ -n "$ids" ] && break
+            if [ -n "$ids" ]; then break; fi
           done
