@@ -114,7 +114,7 @@ function grumble(): Rig {
     '#fff2b0',
   );
   for (const s of [1, -1]) rbox(head, 0.09, 0.07, 0.26, 0.03, tache, -0.5, 0.3, s * 0.19).rotation.x = -s * 0.4;
-  // A big metal mustache that wiggles when he talks.
+  // A big silver mustache that wiggles when he talks.
   const mouth = grp(head, -0.5, -0.16, 0);
   for (const s of [1, -1]) rbox(mouth, 0.13, 0.13, 0.38, 0.055, tache, 0, -0.04, s * 0.18).rotation.x = s * 0.45;
   // Captain's hat with a gold band, a brim and a star.

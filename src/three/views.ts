@@ -19,7 +19,8 @@ export interface BipHandle {
 }
 
 export function showBip(el: HTMLElement, mood: Mood): BipHandle {
-  const { scene } = baseScene();
+  const { scene, floor } = baseScene();
+  floor.visible = false;
   const rig = bip();
   scene.add(rig.root);
   // A drawn shadow, kept small enough to sit whole inside the view; a cast

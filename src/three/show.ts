@@ -656,8 +656,8 @@ export function baseScene(): { scene: T.Scene; key: T.DirectionalLight; floor: T
   return { scene, key, floor };
 }
 
-/** A soft dark spot under a model, used when real shadows are off. */
 let blobTex: T.Texture | null = null;
+/** A soft dark spot under a model: Bip's shadow on his own, and a fighter's when real shadows are off. */
 export function blob(size: number): T.Mesh {
   if (!blobTex) {
     const c = document.createElement('canvas');
