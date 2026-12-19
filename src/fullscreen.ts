@@ -1,12 +1,11 @@
 // Full screen for laptops and tablets (Chrome, Edge, Fire tablet Silk).
 // Browsers only allow entering full screen from a tap or click, so the game
-// asks for it when the child presses a home-screen button.
+// asks for it when a button is pressed (play, shop, picture or full screen).
 // When the game is opened from a home-screen icon, the manifest already
 // starts it full screen and these calls do nothing.
 
 type FsDoc = Document & {
   webkitFullscreenElement?: Element | null;
-  webkitExitFullscreen?: () => Promise<void> | void;
   webkitFullscreenEnabled?: boolean;
 };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
@@ -35,20 +34,16 @@ export function enterFullscreen(): void {
   }
 }
 
-export function exitFullscreen(): void {
-  try {
-    const r = doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.();
-    if (r && 'catch' in r) r.catch(() => {});
-  } catch {
-    /* ignore */
-  }
-}
-
 export function onFullscreenChange(cb: () => void): () => void {
   document.addEventListener('fullscreenchange', cb);
   document.addEventListener('webkitfullscreenchange', cb);
+  // The browser's own full screen (F11) fires no fullscreenchange; it shows
+  // only as a change of display-mode.
+  const mode = window.matchMedia?.('(display-mode: fullscreen)');
+  mode?.addEventListener?.('change', cb);
   return () => {
     document.removeEventListener('fullscreenchange', cb);
     document.removeEventListener('webkitfullscreenchange', cb);
+    mode?.removeEventListener?.('change', cb);
   };
 }

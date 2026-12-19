@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DinoIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon } from './components/Icons';
+import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
@@ -14,7 +14,7 @@ import { bonusSound, introducedLetters, planSession, type Progress, type Session
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
-import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
+import { enterFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
@@ -201,7 +201,7 @@ export default function App() {
       <header>
         <span className="logo">Dinospell</span>
         <span className="stars">⭐ {progress.stars}</span>
-        {screen === 'home' && <FullscreenButton />}
+        <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
         {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene') && (
           <button
@@ -311,19 +311,16 @@ export default function App() {
   );
 }
 
-/** Grown-ups' full screen switch on the home screen. Pressing play also goes full screen. */
+/** Goes back to full screen after Esc (or a swipe on a tablet) left it. Shown
+ *  on every screen, and hidden while the game is full screen. Pressing play,
+ *  the shop or the picture also goes full screen. */
 function FullscreenButton() {
   const [full, setFull] = useState(isFullscreen);
   useEffect(() => onFullscreenChange(() => setFull(isFullscreen())), []);
-  if (!fullscreenSupported()) return null;
+  if (full || !fullscreenSupported()) return null;
   return (
-    <button
-      className="fs-btn"
-      aria-label={full ? 'Leave full screen' : 'Full screen'}
-      title={full ? 'Leave full screen' : 'Full screen'}
-      onClick={() => (full ? exitFullscreen() : enterFullscreen())}
-    >
-      {full ? '🗗' : '⛶'}
+    <button className="fs-btn" aria-label="Full screen" title="Full screen" onClick={enterFullscreen}>
+      <FullscreenIcon />
     </button>
   );
 }
