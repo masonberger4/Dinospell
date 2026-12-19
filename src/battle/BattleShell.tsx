@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HeartIcon, ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
@@ -158,7 +159,7 @@ export function BattleShell(p: Props) {
           <Hearts n={s.opp} max={s.oppMax} />
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
-          <span className="hud-name">Bip {s.shield && <span title="Shield up">🛡️</span>}</span>
+          <span className="hud-name">Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
           <Hearts n={s.bip} max={BIP_HEARTS} />
         </div>
       </div>
@@ -197,9 +198,9 @@ function Hearts({ n, max }: { n: number; max: number }) {
         const fill = Math.min(1, Math.max(0, n - i));
         return (
           <span key={i} className={`heart ${fill <= 0 ? 'empty' : ''}`}>
-            🤍
+            <HeartIcon full={false} />
             <span className="heart-fill" style={{ width: `${fill * 100}%` }}>
-              ❤️
+              <HeartIcon />
             </span>
           </span>
         );

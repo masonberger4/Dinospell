@@ -1,0 +1,105 @@
+import type { SVGProps } from 'react';
+
+const INK = '#2b2d42';
+
+function Svg({ children, ...p }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      width="1em"
+      height="1em"
+      aria-hidden="true"
+      focusable="false"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      style={{ display: 'block' }}
+      {...p}
+    >
+      {children}
+    </svg>
+  );
+}
+
+const HEART = 'M32 56C10 41 6 28 6 20 6 12 12 7 19 7c6 0 10 3 13 8 3-5 7-8 13-8 7 0 13 5 13 13 0 8-4 21-26 36z';
+
+export function HeartIcon({ full = true, ...p }: { full?: boolean } & SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d={HEART} fill={full ? '#ff4d6d' : '#f1e9ee'} stroke={INK} strokeWidth="4.5" />
+      {full ? (
+        <path d="M15 22c0-4 3-7 7-7" fill="none" stroke="#fff" strokeWidth="4.5" opacity="0.85" />
+      ) : (
+        <path d="M15 22c0-4 3-7 7-7" fill="none" stroke="#fff" strokeWidth="4.5" />
+      )}
+    </Svg>
+  );
+}
+
+export function ShieldIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M32 6 54 13v17c0 14-9 22-22 28C19 52 10 44 10 30V13z" fill="#4dabf7" stroke={INK} strokeWidth="4.5" />
+      <path d="M32 6v52C19 52 10 44 10 30V13z" fill="#339af0" />
+      <path d="M32 6 54 13v17c0 14-9 22-22 28C19 52 10 44 10 30V13z" fill="none" stroke={INK} strokeWidth="4.5" />
+      <path d="M32 19l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#ffd43b" stroke={INK} strokeWidth="2.5" />
+    </Svg>
+  );
+}
+
+export function HomeIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M14 30v24h36V30" fill="#ffe8a3" stroke={INK} strokeWidth="4.5" />
+      <path d="M6 32 32 9l26 23z" fill="#ff6b6b" stroke={INK} strokeWidth="4.5" />
+      <rect x="27" y="38" width="10" height="16" rx="2" fill="#a47148" stroke={INK} strokeWidth="3.5" />
+    </Svg>
+  );
+}
+
+export function ShopIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M22 24v-5a10 10 0 0 1 20 0v5" fill="none" stroke={INK} strokeWidth="4.5" />
+      <path d="M11 24h42l3 32H8z" fill="#ff8fab" stroke={INK} strokeWidth="4.5" />
+      <path d="M32 33l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#ffd43b" stroke={INK} strokeWidth="2.5" />
+    </Svg>
+  );
+}
+
+export function DinoIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M8 40c-2-5 0-10 5-12l6 5-3 8z" fill="#51cf66" stroke={INK} strokeWidth="4" />
+      <path d="M12 52V34c0-9 7-15 16-15h6c4-8 14-8 19-2 3 4 2 9-1 12l-3 3v6c0 6-4 10-9 10l-2 4H34l-2-6h-8l-2 6z" fill="#69db7c" stroke={INK} strokeWidth="4.5" />
+      <path d="M26 19l3-7 4 7M38 18l4-6 3 8" fill="#2f9e44" stroke={INK} strokeWidth="3.5" />
+      <circle cx="46" cy="21" r="4" fill="#fff" stroke={INK} strokeWidth="3" />
+      <circle cx="47" cy="21.5" r="1.8" fill={INK} />
+      <path d="M44 33c3 1 6 0 8-2" fill="none" stroke={INK} strokeWidth="3" />
+    </Svg>
+  );
+}
+
+export function NinjaIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <circle cx="32" cy="34" r="22" fill="#343a63" stroke={INK} strokeWidth="4.5" />
+      <path d="M11 29h42v14H11z" fill="#ffe0bd" stroke={INK} strokeWidth="4" />
+      <circle cx="23" cy="36" r="4" fill="#fff" stroke={INK} strokeWidth="2.5" />
+      <circle cx="41" cy="36" r="4" fill="#fff" stroke={INK} strokeWidth="2.5" />
+      <circle cx="24" cy="36.5" r="2" fill={INK} />
+      <circle cx="42" cy="36.5" r="2" fill={INK} />
+      <path d="M12 21 4 12M52 21l8-9" stroke="#ff6b6b" strokeWidth="6" fill="none" />
+      <path d="M12 21 4 12M52 21l8-9" stroke={INK} strokeWidth="1.5" fill="none" />
+    </Svg>
+  );
+}
+
+export function PictureIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <rect x="7" y="10" width="50" height="44" rx="6" fill="#a5d8ff" stroke={INK} strokeWidth="4.5" />
+      <circle cx="21" cy="25" r="6" fill="#ffd43b" stroke={INK} strokeWidth="3" />
+      <path d="M9 50 26 32l10 11 7-7 12 14z" fill="#69db7c" stroke={INK} strokeWidth="4" />
+    </Svg>
+  );
+}
