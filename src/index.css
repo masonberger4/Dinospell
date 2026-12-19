@@ -66,6 +66,10 @@ header {
   font-size: 30px;
   opacity: 0.55;
 }
+/* Not faded: it is the only way back to full screen after Esc. */
+.fs-btn {
+  opacity: 1;
+}
 .gear.holding {
   animation: spin 3s linear;
   opacity: 1;
@@ -792,7 +796,8 @@ header {
   height: 56px;
   margin: auto;
 }
-.home-btn svg {
+.home-btn svg,
+.fs-btn svg {
   width: 34px;
   height: 34px;
 }

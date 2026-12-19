@@ -56,6 +56,17 @@ export function HomeIcon(p: SVGProps<SVGSVGElement>) {
   );
 }
 
+const CORNERS = 'M8 24V8h16M40 8h16v16M56 40v16H40M24 56H8V40';
+
+export function FullscreenIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d={CORNERS} fill="none" stroke={INK} strokeWidth="13" />
+      <path d={CORNERS} fill="none" stroke="#2bb5b5" strokeWidth="5.5" />
+    </Svg>
+  );
+}
+
 export function ShopIcon(p: SVGProps<SVGSVGElement>) {
   return (
     <Svg {...p}>
