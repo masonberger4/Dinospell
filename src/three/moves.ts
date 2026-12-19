@@ -1,14 +1,16 @@
 import * as T from 'three';
 import { sfx } from '../audio';
 import type { AttackId } from '../battle/attacks';
-import { clamp01, ease, span } from './kit';
+import { flat, mat } from './kit';
+import { clamp01, ease, span } from './look';
 import type { BipParts } from './models';
-import type { Actor } from './views';
+import { starGeo, type Actor } from './show';
 
 // Bip's attacks in the arena: one function each. They run on the arena's
 // effect helpers (beams, rings, sparks), move Bip with a pose, and some pull a
 // part of Bip off for a moment (Rocket Head, Spring Jaw, Rocket Fist).
-// Gentle on purpose: the opponent only wobbles and flashes when hit.
+// Each one winds up, strikes and lands with the scene's hit pause.
+// Gentle on purpose: the opponent is only knocked back and springs home.
 
 export interface Kit {
   scene: T.Scene;
@@ -29,8 +31,10 @@ export interface Kit {
   mouth(): T.Vector3;
   chest(): T.Vector3;
   wait(s: number): Promise<void>;
-  /** Sparks on the opponent and its hurt wobble. */
+  /** The hit lands: POW, sparks, a white flash, the hit pause, and the opponent knocked back. `n` is its size, 20 the usual. */
   hit(color: string, n?: number, at?: T.Vector3): void;
+  /** One light knock in a flurry: a few sparks and a flinch, no pause. */
+  tap(color: string, at?: T.Vector3): void;
 }
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -187,37 +191,17 @@ function zigzag(k: Kit, pts: T.Vector3[], color: string, width: number, opacity:
   return g;
 }
 
-/** A five-point star, flat, for Star Storm. */
-function starGeo(r: number): T.BufferGeometry {
-  const s = new T.Shape();
-  for (let i = 0; i < 10; i++) {
-    const rr = i % 2 ? r * 0.45 : r;
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    if (i) s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    else s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-  }
-  return new T.ExtrudeGeometry(s, { depth: r * 0.3, bevelEnabled: false });
-}
-
 /** A little rocket for Plate Rockets: white body, colored nose, flame. */
 function miniRocket(k: Kit, color: string): T.Group {
   const g = new T.Group();
-  const bodyMat = new T.MeshStandardMaterial({ color: '#f4f6f8', metalness: 0.3, roughness: 0.4 });
-  const noseMat = new T.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4, emissive: color, emissiveIntensity: 0.4 });
-  const body = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.38, 10), bodyMat);
-  const nose = new T.Mesh(new T.ConeGeometry(0.09, 0.18, 10), noseMat);
-  nose.position.y = 0.28;
-  const fire = new T.Mesh(new T.ConeGeometry(0.08, 0.35, 8, 1, true), k.glowMat('#ffb340', 0.9));
+  const body = new T.Mesh(new T.CapsuleGeometry(0.13, 0.3, 3, 10), mat('#f4f6f8'));
+  const nose = new T.Mesh(new T.ConeGeometry(0.14, 0.26, 10), mat(color));
+  nose.position.y = 0.36;
+  const fire = new T.Mesh(new T.ConeGeometry(0.11, 0.42, 8, 1, true), k.glowMat('#ffb340', 0.9));
   fire.rotation.x = Math.PI;
-  fire.position.y = -0.35;
+  fire.position.y = -0.42;
   g.add(body, nose, fire);
   return g;
-}
-
-/** Glow effects add light, which washes out on the bright sky; this makes a beam's outer layer a solid color. */
-function solid(m: T.Mesh): T.Mesh {
-  (m.material as T.MeshBasicMaterial).blending = T.NormalBlending;
-  return m;
 }
 
 const RAINBOW = ['#ff4d6d', '#ffa53b', '#ffe14d', '#5ee07a', '#4dc3ff', '#9a7bff'];
@@ -227,9 +211,9 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async zap(k) {
     const p = k.B.play('zap');
     sfx.zap();
-    await k.wait(0.2);
-    k.beam(k.mouth(), k.chest(), '#38e8ff', 0.22, 0.55);
-    await k.wait(0.3);
+    await k.wait(0.18);
+    k.beam(k.mouth(), k.chest(), '#38e8ff', 0.24, 0.4);
+    await k.wait(0.12);
     sfx.hit();
     k.hit('#9ff5ff', 20);
     await p;
@@ -238,23 +222,28 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async team(k) {
     const p = k.B.play('zap');
     sfx.zap();
-    await k.wait(0.2);
-    k.beam(k.mouth(), k.chest(), '#ffd84d', 0.12, 0.55);
-    await k.wait(0.3);
+    await k.wait(0.18);
+    k.beam(k.mouth(), k.chest(), '#ffd84d', 0.13, 0.4);
+    await k.wait(0.12);
     sfx.hit();
     k.hit('#ffd84d', 10);
     await p;
   },
 
   async eyes(k) {
-    const p = k.B.pose(1.0, (q, _r, fx) => {
-      fx.head = 0.12 * Math.sin(Math.PI * q);
+    const p = k.B.pose(1.0, (q, r, fx) => {
+      // Chin down to aim, then a kick back as the eyes fire.
+      const aim = Math.sin((Math.PI / 2) * span(q, 0, 0.25));
+      const kick = Math.sin(Math.PI * span(q, 0.25, 0.6));
+      fx.head = 0.14 * aim * (1 - span(q, 0.7, 1));
+      k.B.squash(r, 0.3 * aim * (1 - span(q, 0.25, 0.32)) - 0.15 * kick);
+      k.B.move(r, -0.2 * kick);
     });
     await k.wait(0.25);
     sfx.zap();
     const tgt = k.chest();
-    for (const e of k.bip.eyes) solid(k.beam(world(k.bip.head, e), tgt, '#ff2a4a', 0.07, 0.6));
-    await k.wait(0.3);
+    for (const e of k.bip.eyes) k.beam(world(k.bip.head, e), tgt, '#ff2a4a', 0.08, 0.5);
+    await k.wait(0.15);
     sfx.hit();
     k.hit('#ff8a9e', 22);
     await p;
@@ -263,41 +252,45 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async rainbow(k) {
     const p = k.B.play('zap');
     sfx.zap();
-    setTimeout(sfx.sparkle, 200);
-    await k.wait(0.2);
+    k.wait(0.2).then(sfx.sparkle);
+    await k.wait(0.18);
     const tgt = k.chest();
-    const m = solid(k.beam(k.mouth(), tgt, RAINBOW[0], 0.3, 0.8));
-    const mat = m.material as T.MeshBasicMaterial;
-    k.fx(0.8, m, (q) => mat.color.setHSL((q * 2.5) % 1, 1, 0.55), true);
-    RAINBOW.forEach((c, i) => setTimeout(() => k.ring(k.mouth(), tgt, c, 0.45), i * 70));
-    await k.wait(0.35);
+    const m = k.beam(k.mouth(), tgt, RAINBOW[0], 0.3, 0.8);
+    const band = m.material as T.MeshBasicMaterial;
+    k.fx(0.8, m, (q) => band.color.setHSL((q * 2.5) % 1, 1, 0.55), true);
+    RAINBOW.forEach((c, i) => k.wait(i * 0.07).then(() => k.ring(k.mouth(), tgt, c, 0.45)));
+    await k.wait(0.3);
     sfx.hit();
     RAINBOW.forEach((c) => k.sparks(tgt, c, 5));
-    k.O.play('hurt');
+    k.hit('#ffffff', 22);
     await p;
   },
 
   async bounce(k) {
     const p = k.B.play('zap');
     sfx.zap();
-    await k.wait(0.2);
+    await k.wait(0.18);
     const a = k.mouth();
     const tgt = k.chest();
-    const g = a.clone().lerp(tgt, 0.45).setY(0.15);
-    k.beam(a, g, '#5dff7a', 0.14, 0.45);
-    await k.wait(0.15);
+    const g = a.clone().lerp(tgt, 0.45).setY(0.2);
+    k.beam(a, g, '#3ddc5f', 0.15, 0.4);
+    await k.wait(0.14);
     sfx.pop();
     k.sparks(g, '#b4ffbf', 10, 2.5);
-    k.beam(g, tgt, '#5dff7a', 0.14, 0.45);
-    await k.wait(0.2);
+    k.beam(g, tgt, '#3ddc5f', 0.15, 0.4);
+    await k.wait(0.14);
     sfx.hit();
     k.hit('#b4ffbf', 20);
     await p;
   },
 
   async pew(k) {
-    const p = k.B.pose(1.25, (q, _r, fx) => {
-      fx.jaw = Math.abs(Math.sin(q * Math.PI * 6)) * 1.4;
+    const p = k.B.pose(1.25, (q, r, fx) => {
+      // A little kick back on each of the six shots.
+      const shot = Math.abs(Math.sin(q * Math.PI * 6)) * (q < 0.72 ? 1 : 0);
+      fx.jaw = shot * 1.4;
+      k.B.squash(r, 0.18 * shot);
+      k.B.move(r, -0.08 * shot);
     });
     const shots: Promise<void>[] = [];
     for (let i = 0; i < 6; i++) {
@@ -306,11 +299,9 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       const tgt = k.chest().add(off);
       shots.push(
         bolt(k, k.mouth(), tgt, '#ff4fd8', 0.22, () => {
-          k.sparks(tgt, '#ffb3f0', 6, 2.5);
-          if (i === 0 || i === 5) {
-            sfx.hit();
-            k.O.play('hurt');
-          }
+          if (i < 5) return k.tap('#ffb3f0', tgt);
+          sfx.hit();
+          k.hit('#ffb3f0', 18, tgt);
         }),
       );
       await k.wait(0.14);
@@ -325,12 +316,14 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       const kick = Math.sin(Math.PI * span(q, 0.45, 0.75));
       fx.jaw = charge > 0 && q < 0.8 ? 1.6 : 0;
       fx.head = -0.12 * Math.sin(Math.PI * span(q, 0, 0.8));
+      // Squashes down while it charges, then stretches as the beam kicks.
+      k.B.squash(r, 0.45 * charge * (1 - span(q, 0.45, 0.5)) - 0.3 * kick);
       toward(k, r, -0.5 * kick);
       r.position.x += Math.sin(q * 90) * 0.02 * (q < 0.45 ? charge : 0);
     });
     sfx.charge();
-    const ball = new T.Mesh(new T.SphereGeometry(1, 20, 14), k.glowMat('#7cf6ff', 0.9));
-    const core = new T.Mesh(new T.SphereGeometry(0.6, 16, 10), k.glowMat('#ffffff', 0.9));
+    const ball = new T.Mesh(new T.SphereGeometry(1, 20, 14), k.glowMat('#7cf6ff', 0.6));
+    const core = new T.Mesh(new T.SphereGeometry(0.6, 16, 10), flat('#ffffff'));
     ball.add(core);
     const pull = new T.Mesh(new T.TorusGeometry(1, 0.04, 6, 32), k.glowMat('#bff9ff', 0.8));
     k.fx(0.9, ball, (q) => {
@@ -358,16 +351,17 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async freeze(k) {
     const p = k.B.play('zap');
     sfx.zap();
-    await k.wait(0.2);
-    k.beam(k.mouth(), k.chest(), '#bfefff', 0.16, 0.5);
-    await k.wait(0.3);
+    await k.wait(0.18);
+    k.beam(k.mouth(), k.chest(), '#8fdcff', 0.17, 0.45);
+    await k.wait(0.14);
     sfx.freeze();
+    k.tap('#ffffff');
     const { center, size } = foeBox(k);
     const ice = new T.Mesh(
       new T.BoxGeometry(size.x * 0.9, size.y * 1.02, size.z * 1.05),
-      new T.MeshStandardMaterial({ color: '#d6f6ff', emissive: '#7fd8ff', emissiveIntensity: 0.35, transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1, depthWrite: false }),
+      k.glowMat('#bfeeff', 0.5),
     );
-    const edges = new T.LineSegments(new T.EdgesGeometry(ice.geometry), new T.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
+    const edges = new T.LineSegments(new T.EdgesGeometry(ice.geometry), new T.LineBasicMaterial({ color: '#ffffff' }));
     ice.add(edges);
     ice.position.copy(center);
     await k.fx(1.0, ice, (q) => {
@@ -389,8 +383,11 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     await k.B.pose(1.15, (q, r, fx) => {
       const go = ease(span(q, 0, 0.4));
       const back = ease(span(q, 0.62, 1));
-      toward(k, r, d * (go - back));
-      r.position.y += Math.sin(Math.PI * span(q, 0, 0.4)) * 0.35;
+      // Rocks back first, then stretches into the dash.
+      const wind = Math.sin(Math.PI * span(q, 0, 0.16));
+      toward(k, r, d * (go - back) - 0.35 * wind);
+      k.B.squash(r, 0.35 * wind - 0.25 * Math.sin(Math.PI * span(q, 0.16, 0.44)));
+      r.position.y += Math.sin(Math.PI * span(q, 0.1, 0.4)) * 0.35;
       fx.jaw = q < 0.42 ? 2.2 * go : 0;
       fx.walk = q * 4;
       if (!snapped && q >= 0.44) {
@@ -410,7 +407,9 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     await k.B.pose(1.7, (q, r, fx) => {
       const go = ease(span(q, 0, 0.25));
       const back = ease(span(q, 0.72, 1));
-      toward(k, r, d * (go - back));
+      const wind = Math.sin(Math.PI * span(q, 0, 0.12));
+      toward(k, r, d * (go - back) - 0.3 * wind);
+      k.B.squash(r, 0.3 * wind);
       // Open between bites, shut on each bite.
       fx.jaw = q < 0.7 ? 2 * Math.abs(Math.sin(((q - 0.17) / 0.15) * Math.PI)) * go : 0;
       fx.head = q > 0.25 && q < 0.7 ? Math.sin(q * 40) * 0.08 : 0;
@@ -418,8 +417,9 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       if (next < bites.length && q >= bites[next]) {
         next++;
         sfx.chomp();
-        if (next === 3) sfx.hit();
-        k.hit(next === 3 ? '#ffffff' : '#e9f2ff', next === 3 ? 22 : 10);
+        if (next < 3) return k.tap('#e9f2ff');
+        sfx.hit();
+        k.hit('#ffffff', 22);
       }
     });
   },
@@ -427,8 +427,8 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async spring(k) {
     const jaw = k.bip.jaw;
     const coils = new T.Group();
-    const coilMat = new T.MeshStandardMaterial({ color: '#d8dce0', metalness: 1, roughness: 0.2 });
-    const coilGeo = new T.TorusGeometry(0.18, 0.04, 6, 16);
+    const coilMat = mat('#d8dce0');
+    const coilGeo = new T.TorusGeometry(0.2, 0.06, 6, 16);
     for (let i = 0; i < 9; i++) coils.add(new T.Mesh(coilGeo, coilMat));
     k.scene.add(coils);
     const lay = (pos: T.Vector3, home: T.Vector3) => {
@@ -438,8 +438,12 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
         c.lookAt(pos);
       });
     };
-    const p = k.B.pose(1.6, (q, _r, fx) => {
+    const p = k.B.pose(1.6, (q, r, fx) => {
       fx.head = -0.1 * Math.sin(Math.PI * q);
+      // The launch kicks him back a little.
+      const kick = Math.sin(Math.PI * span(q, 0, 0.3));
+      k.B.squash(r, 0.3 * Math.sin(Math.PI * span(q, 0, 0.1)) - 0.12 * kick);
+      k.B.move(r, -0.18 * kick);
     });
     sfx.spring();
     await flyPart(k, jaw, {
@@ -471,10 +475,11 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     const head = k.bip.head;
     const p = k.B.pose(2.5, (q, r, fx) => {
       // A little hop at launch, arms flap while the head is away.
-      r.position.y += Math.sin(Math.PI * span(q, 0, 0.12)) * 0.25;
+      r.position.y += Math.sin(Math.PI * span(q, 0.03, 0.14)) * 0.25;
+      k.B.squash(r, 0.35 * Math.sin(Math.PI * span(q, 0, 0.06)));
       fx.arms = q > 0.1 && q < 0.85 ? 0.6 + Math.sin(q * 50) * 0.3 : 0;
     });
-    const neck = world(k.bip.body, V(-0.55, 0.85, 0));
+    const neck = world(k.bip.body, V(-0.3, 0.75, 0));
     sfx.pop();
     k.sparks(neck, '#ffffff', 10, 2);
     await k.wait(0.12);
@@ -487,7 +492,7 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       roll: 1,
       grow: 1.15,
       hold: 0.1,
-      flame: { at: V(0.45, 0.05, 0), len: 0.9, r: 0.32 },
+      flame: { at: V(0.5, 0, 0), len: 0.9, r: 0.36 },
       onHit() {
         sfx.hit();
         sfx.sparkle();
@@ -495,14 +500,17 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       },
     });
     sfx.click();
-    k.sparks(world(k.bip.body, V(-0.55, 0.85, 0)), '#7cffcb', 10, 2);
+    k.sparks(world(k.bip.body, V(-0.3, 0.75, 0)), '#7cffcb', 10, 2);
     await p;
   },
 
   async fist(k) {
     const arm = k.bip.arms[1];
     const p = k.B.pose(1.5, (q, r, fx) => {
-      r.rotation.z = -0.12 * Math.sin(Math.PI * span(q, 0, 0.3));
+      // Leans back to wind up the punch, then follows it through.
+      const wind = Math.sin(Math.PI * span(q, 0, 0.14));
+      r.rotation.z = -0.16 * wind + 0.1 * Math.sin(Math.PI * span(q, 0.1, 0.4));
+      k.B.squash(r, 0.3 * wind);
       fx.head = 0.1 * Math.sin(Math.PI * q);
     });
     await k.wait(0.15);
@@ -527,7 +535,10 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
 
   async plates(k) {
     const p = k.B.pose(1.8, (q, r) => {
-      r.position.y += Math.sin(Math.PI * span(q, 0, 0.5)) * 0.15;
+      // Hunkers down as each rocket leaves his back.
+      const launch = Math.max(0, Math.sin(Math.PI * span(q, 0, 0.3) * 3));
+      k.B.squash(r, 0.25 * launch);
+      r.rotation.z = 0.08 * Math.sin(Math.PI * span(q, 0, 0.35));
     });
     const colors = ['#ff5d8f', '#ffd84d', '#4de1ff'];
     const shots = k.bip.plates.map(async (pl, i) => {
@@ -548,9 +559,9 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
         r.quaternion.setFromUnitVectors(UP, vel.normalize());
       });
       sfx.pop();
-      if (i === 2) sfx.hit();
-      k.sparks(end, colors[i], 16, 4);
-      k.O.play('hurt');
+      if (i < 2) return k.tap(colors[i], end);
+      sfx.hit();
+      k.hit(colors[i], 22, end);
     });
     await Promise.all(shots);
     await p;
@@ -561,10 +572,10 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     const p = k.B.play('spin');
     sfx.whoosh();
     k.swirl(k.B.at, '#7cffcb');
-    await k.wait(0.45);
+    await k.wait(0.36);
     const tgt = k.chest();
-    k.ring(k.mouth(), tgt, '#7cffcb', 0.4);
-    await k.wait(0.35);
+    k.ring(k.mouth(), tgt, '#2fd4a0', 0.3);
+    await k.wait(0.26);
     sfx.hit();
     k.hit('#b6ffe6', 20);
     await p;
@@ -585,7 +596,7 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       if (!hitDone && q >= 0.47) {
         hitDone = true;
         sfx.whoosh();
-        setTimeout(sfx.hit, 80);
+        sfx.hit();
         k.hit('#7cffcb', 22);
       }
     });
@@ -619,17 +630,14 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   },
 
   async stomp(k) {
-    let landed = false;
     const p = k.B.pose(1.3, (q, r, fx) => {
-      const jump = span(q, 0, 0.42);
+      const jump = span(q, 0.06, 0.42);
       r.position.y += Math.sin(Math.PI * jump) * 1.5;
       const squash = Math.sin(Math.PI * span(q, 0.42, 0.62));
-      r.scale.y *= 1 - 0.22 * squash;
-      r.scale.x *= 1 + 0.12 * squash;
-      r.scale.z *= 1 + 0.12 * squash;
+      // Crouches to jump, stretches in the air, lands flat.
+      k.B.squash(r, 0.4 * Math.sin(Math.PI * span(q, 0, 0.1)) - 0.25 * Math.sin(Math.PI * span(q, 0.08, 0.42)) + 0.6 * squash);
       fx.arms = jump > 0 && jump < 1 ? 1 : 0;
       fx.jaw = squash;
-      if (!landed && q >= 0.42) landed = true;
     });
     await k.wait(1.3 * 0.42);
     sfx.boom();
@@ -657,21 +665,25 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
   async roar(k) {
     const p = k.B.play('roar');
     sfx.roar();
+    await k.wait(0.32);
     const tgt = k.chest();
     for (let i = 0; i < 3; i++) {
-      k.ring(k.mouth(), tgt, '#ffb000', 0.6);
-      await k.wait(0.15);
+      k.ring(k.mouth(), tgt, '#ffb000', 0.42);
+      await k.wait(0.12);
     }
-    await k.wait(0.3);
+    await k.wait(0.14);
     sfx.hit();
-    k.hit('#ffd07a', 22);
+    k.hit('#ffd07a', 26);
     await p;
   },
 
   async lightning(k) {
-    const p = k.B.pose(1.5, (q, _r, fx) => {
+    const p = k.B.pose(1.5, (q, r, fx) => {
       fx.glow = Math.sin(Math.PI * span(q, 0, 0.75));
       fx.head = -0.1 * Math.sin(Math.PI * span(q, 0, 0.75));
+      // Crouches while the antenna charges, then springs up as it strikes.
+      const charge = Math.sin((Math.PI / 2) * span(q, 0, 0.3)) * (1 - span(q, 0.3, 0.36));
+      k.B.squash(r, 0.4 * charge - 0.25 * Math.sin(Math.PI * span(q, 0.3, 0.6)));
     });
     sfx.charge();
     await k.wait(0.45);
@@ -713,12 +725,11 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     });
     sfx.sparkle();
     await k.wait(0.3);
-    const geo = starGeo(0.45);
+    const geo = starGeo(5, 0.5, 0.45);
     const { center, size } = foeBox(k);
     const falls: Promise<void>[] = [];
     for (let i = 0; i < 9; i++) {
-      const mat = k.glowMat(i % 3 ? '#ffd84d' : '#fff4b8', 1);
-      const s = new T.Mesh(geo.clone(), mat);
+      const s = new T.Mesh(geo.clone(), flat(i % 3 ? '#ffd84d' : '#fff4b8', { side: T.DoubleSide }));
       const land = center.clone().add(V((Math.random() - 0.5) * size.x * 0.7, (Math.random() - 0.2) * size.y * 0.4, (Math.random() - 0.5) * size.z * 0.6));
       const from = land.clone().add(V(-1.5, 8, 0));
       const spin = 4 + Math.random() * 4;
@@ -727,12 +738,10 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
           s.position.lerpVectors(from, land, q * q);
           s.rotation.set(0.3, 0.5, q * spin);
         }).then(() => {
-          k.sparks(land, '#ffe680', 6, 2.5);
           if (i % 3 === 0) sfx.pop();
-          if (i === 0 || i === 8) {
-            if (i === 8) sfx.hit();
-            k.O.play('hurt');
-          }
+          if (i < 8) return k.tap('#ffe680', land);
+          sfx.hit();
+          k.hit('#ffe680', 22, land);
         }),
       );
       await k.wait(0.09);

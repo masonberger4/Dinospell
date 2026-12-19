@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HeartIcon, ShieldIcon } from '../components/Icons';
+import { ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
@@ -10,6 +10,8 @@ import { beep, say, sfx } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS, type BattleState, type Opponent } from './battle';
 import { drawAttack, type AttackId } from './attacks';
+import { Hearts } from './Hearts';
+import { bumpLagMs } from '../three/look';
 
 export interface Reward {
   stars: number;
@@ -45,6 +47,7 @@ export function BattleShell(p: Props) {
   const [ready, setReady] = useState(p.entered);
   const [busy, setBusy] = useState(false);
   const [showPrize, setShowPrize] = useState(false);
+  const [badge, setBadge] = useState(false);
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
   const shieldRef = useRef(p.state.shield);
@@ -95,7 +98,7 @@ export function BattleShell(p: Props) {
     arena.current?.setShield(p.state.shield);
   }, [p.state.shield]);
 
-  // The last question beat the opponent: sparks, a wave goodbye, then the prize.
+  // The last question beat the opponent: it gets dizzy, waves and hops off; then confetti, the stars won and the prize.
   useEffect(() => {
     if (!p.state.won || !p.reward || ended.current) return;
     ended.current = true;
@@ -105,6 +108,7 @@ export function BattleShell(p: Props) {
       await arena.current?.defeat();
       beep.win();
       arena.current?.cheer();
+      setBadge(true);
       await say(L.victory(p.opponent.name));
       setShowPrize(true);
       sfx.sparkle();
@@ -160,8 +164,9 @@ export function BattleShell(p: Props) {
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
           <span className="hud-name">Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
-          <Hearts n={s.bip} max={BIP_HEARTS} />
+          <Hearts n={s.bip} max={BIP_HEARTS} lagMs={bumpLagMs()} />
         </div>
+        {badge && p.reward && <div className="star-badge">+{p.reward.stars} ⭐</div>}
       </div>
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
         {ready && card && !s.won && (
@@ -187,24 +192,5 @@ export function BattleShell(p: Props) {
         </div>
       )}
     </div>
-  );
-}
-
-function Hearts({ n, max }: { n: number; max: number }) {
-  // A heart can be part full: the red part shrinks with every hit.
-  return (
-    <span className="hearts">
-      {Array.from({ length: max }, (_, i) => {
-        const fill = Math.min(1, Math.max(0, n - i));
-        return (
-          <span key={i} className={`heart ${fill <= 0 ? 'empty' : ''}`}>
-            <HeartIcon full={false} />
-            <span className="heart-fill" style={{ width: `${fill * 100}%` }}>
-              <HeartIcon />
-            </span>
-          </span>
-        );
-      })}
-    </span>
   );
 }

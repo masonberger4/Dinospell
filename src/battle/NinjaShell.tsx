@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HeartIcon, ShieldIcon } from '../components/Icons';
+import { ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
@@ -11,6 +11,8 @@ import { L } from '../lines';
 import { BIP_HEARTS } from './battle';
 import { BOSS_HEARTS, BOSS_QUESTIONS, type NinjaState } from './ninja';
 import type { Reward } from './BattleShell';
+import { Hearts } from './Hearts';
+import { bumpLagMs } from '../three/look';
 
 interface Props {
   place: NinjaPlace;
@@ -209,7 +211,7 @@ export function NinjaShell(p: Props) {
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
           <span className="hud-name">Ninja Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
-          <Hearts n={s.bip} max={BIP_HEARTS} />
+          <Hearts n={s.bip} max={BIP_HEARTS} lagMs={bumpLagMs()} />
         </div>
       </div>
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
@@ -236,17 +238,5 @@ export function NinjaShell(p: Props) {
         </div>
       )}
     </div>
-  );
-}
-
-function Hearts({ n, max }: { n: number; max: number }) {
-  return (
-    <span className="hearts">
-      {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={i < n ? 'heart' : 'heart empty'}>
-          <HeartIcon full={i < n} />
-        </span>
-      ))}
-    </span>
   );
 }

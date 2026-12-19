@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { bake, ball, box, cone, cyl, grp, mat, robotMats, seg, type Mat } from './kit';
+import { arc, bake, ball, box, cone, cyl, disc, flat, grp, limb, mat, put, rbox, robotMats, type Mat } from './kit';
 
-// The 3D cast: Bip and the Dino Battle opponents, built from simple shapes in
-// the armored-robot style Mase approved (Rusty look test, 2026-12-15).
-// Every model faces -x; the scene turns it to face its foe.
+// The 3D cast: Bip and the Dino Battle opponents, built from a few big rounded
+// shapes as cartoon robots with large faces.
+// Every model faces -x; the scene turns it to face its foe. Opponents show
+// the player their +z side, Bip (turned the other way) his -z side.
 
 /** What an action asks of a model this frame, on top of its idle motion. */
 export interface Fx {
@@ -11,24 +12,39 @@ export interface Fx {
   jaw: number;
   /** Walking or rolling, in cycles: legs swing, wheels turn. */
   walk: number;
-  /** Bip's arms up, 0 to 1. */
+  /** Arms up, 0 to 1. */
   arms: number;
   /** Extra head tilt, radians. */
   head: number;
   /** Antenna bulb glow, 0 to 1. */
   glow: number;
+  /** Sitting down on the ground, 0 to 1. */
+  sit: number;
+  /** Waving goodbye, 0 to 1. */
+  wave: number;
+  /** Looking straight ahead at the foe (1) instead of out at the player (0). */
+  aim: number;
 }
 
 export type Mood = 'happy' | 'think' | 'cheer' | 'talk';
 
+/** A look on a face. Bip's screen shows the first four, opponents' eyes the last three and normal. */
+export type Face = 'normal' | 'happy' | 'surprised' | 'oops' | 'hit' | 'dizzy' | 'bye';
+
 export interface Rig {
   root: T.Group;
-  /** Materials that flash when hit. */
+  /** Materials that flash white when hit. */
   flash: Mat[];
   /** Where effects come from and land, in root space. */
   mouth: T.Vector3;
   chest: T.Vector3;
+  /** A point just above the head, in root space: dizzy stars circle it. */
+  crown: T.Vector3;
+  /** How far the nose reaches ahead of the root, in root space. */
+  front: number;
   idle(t: number, fx: Fx): void;
+  /** Show a look for now; null goes back to the usual one. */
+  face(f: Face | null): void;
   mood?(m: Mood): void;
   /** The head, for things worn on it (Ninja Bip's headband). */
   head?: T.Group;
@@ -45,7 +61,7 @@ export interface BipParts {
   bulb: Mat;
   arms: T.Group[];
   tail: T.Group[];
-  /** Eyes in head space, one per side. */
+  /** Eyes in head space. */
   eyes: T.Vector3[];
   /** The three back plates, in body space. */
   plates: T.Vector3[];
@@ -56,360 +72,426 @@ function finish(root: T.Group, scale: number): void {
   root.scale.setScalar(scale);
 }
 
-// ---------------------------------------------------------------- Rusty (rex)
-export function rusty(): Rig {
-  const M = robotMats('#3f8f4a', '#1c1d20', '#ff2a1a');
-  const root = new T.Group();
-  const body = grp(root, 0, 2.45, 0);
-  box(body, 2.5, 0.9, 0.95, M.dark, -0.1, -0.05, 0);
-  const torso: [number, number, number][] = [
-    [0.95, 1.0, 1.0],
-    [0.55, 1.15, 1.15],
-    [0.15, 1.25, 1.2],
-    [-0.25, 1.2, 1.15],
-    [-0.65, 1.1, 1.05],
-    [-1.05, 0.95, 0.95],
-  ];
-  torso.forEach(([x, h, w], i) => {
-    box(body, 0.36, h, w, M.plate, x, -i * 0.03, 0);
-    box(body, 0.3, 0.12, w * 0.7, M.dark, x, h / 2 - i * 0.03 + 0.02, 0);
-    cone(body, 0.13, 0.38, M.dark, x, h / 2 - i * 0.03 + 0.25, 0);
+type Look = 'normal' | 'hit' | 'dizzy' | 'bye';
+const LOOKS: Record<Face, Look> = { normal: 'normal', happy: 'bye', surprised: 'hit', oops: 'hit', hit: 'hit', dizzy: 'dizzy', bye: 'bye' };
+
+export interface Eyes {
+  set(f: Face): void;
+  /** Turn the dizzy swirls. */
+  spin(t: number): void;
+  look: Look;
+}
+
+/**
+ * Big cartoon eyes: a dark socket at each spot (flat, facing +z of the spot)
+ * with the four looks an opponent has. Brows tilt with the look.
+ */
+export function eyes(spots: T.Group[], r: number, iris: string, inner: string, brows: T.Object3D[] = []): Eyes {
+  const ink = flat('#263238');
+  const white = flat('#ffffff');
+  const irisM = flat(iris);
+  const innerM = flat(inner);
+  const sets: Record<Look, T.Group>[] = spots.map((at) => {
+    disc(at, r, ink);
+    const g = { normal: grp(at, 0, 0, 0.012), hit: grp(at, 0, 0, 0.012), dizzy: grp(at, 0, 0, 0.012), bye: grp(at, 0, 0, 0.012) };
+    disc(g.normal, r * 0.68, irisM);
+    disc(g.normal, r * 0.38, innerM, 0, 0, 0.006);
+    disc(g.normal, r * 0.18, white, -r * 0.28, r * 0.3, 0.012);
+    // Squeezed shut: two bars that meet in a point.
+    for (const s of [1, -1]) put(g.hit, new T.PlaneGeometry(r * 1.2, r * 0.28), white, 0, s * r * 0.26, 0).rotation.z = -s * 0.5;
+    arc(g.dizzy, r * 0.62, r * 0.2, 0, Math.PI * 1.5, white);
+    arc(g.dizzy, r * 0.24, r * 0.2, Math.PI, Math.PI * 2.5, white);
+    arc(g.bye, r * 0.5, r * 0.26, Math.PI * 0.1, Math.PI * 0.9, white, 0, -r * 0.2, 0);
+    return g;
   });
-  box(body, 1.2, 0.25, 1.0, M.dark, -0.3, -0.62, 0);
-  [-0.6, -0.2, 0.2].forEach((x) => box(body, 0.06, 0.18, 1.02, M.chrome, x, -0.62, 0));
-  const neck = grp(body, -1.2, 0.15, 0);
-  neck.rotation.z = -0.55;
-  for (const [x, h, w] of [
-    [-0.25, 0.8, 0.8],
-    [-0.6, 0.72, 0.72],
-    [-0.95, 0.66, 0.66],
-  ]) {
-    box(neck, 0.32, h, w, M.plate, x, 0, 0);
-    box(neck, 0.4, h * 0.8, w * 0.85, M.dark, x + 0.05, 0, 0);
-  }
-  const head = grp(neck, -1.25, 0.05, 0);
-  box(head, 1.25, 0.72, 0.82, M.dark, -0.45, 0.12, 0);
-  [-0.1, -0.45, -0.8].forEach((x) => box(head, 0.32, 0.14, 0.74, M.plate, x, 0.53, 0));
-  box(head, 0.7, 0.46, 0.62, M.dark, -1.3, 0.02, 0);
-  box(head, 0.5, 0.1, 0.56, M.plate, -1.25, 0.3, 0);
-  [0.415, -0.415].forEach((z) => box(head, 0.22, 0.14, 0.04, M.eye, -0.78, 0.3, z));
-  [0.42, -0.42].forEach((z) => box(head, 0.36, 0.22, 0.03, M.plate, -0.3, 0.05, z));
-  for (let i = 0; i < 6; i++) for (const z of [0.27, -0.27]) cone(head, 0.055, 0.2, M.tooth, -1.6 + i * 0.17, -0.3, z, Math.PI, 0, 6);
-  const jaw = grp(head, -0.1, -0.2, 0);
-  box(jaw, 1.45, 0.24, 0.6, M.dark, -0.75, -0.12, 0);
-  box(jaw, 1.2, 0.06, 0.62, M.plate, -0.7, -0.26, 0);
-  for (let i = 0; i < 6; i++) for (const z of [0.24, -0.24]) cone(jaw, 0.05, 0.18, M.tooth, -1.45 + i * 0.17, -0.3 + 0.2, z, 0, 0, 6);
-  for (const z of [0.5, -0.5]) {
-    const a = grp(body, -1.05, -0.35, z);
-    seg(a, [0, 0], [-0.25, -0.35], 0.2, 0.2, M.plate);
-    cyl(a, 0.1, 0.24, M.chrome, -0.25, -0.35, 0);
-    seg(a, [-0.25, -0.35], [-0.6, -0.42], 0.16, 0.16, M.dark);
-    for (const dz of [-0.06, 0.06]) cone(a, 0.04, 0.22, M.dark, -0.75, -0.47, dz, Math.PI / 2 + 0.5);
-  }
-  const legs: T.Group[] = [];
-  for (const z of [0.68, -0.68]) {
-    const L = grp(body, 0.4, -0.25, z);
-    legs.push(L);
-    const th = ball(L, 0.5, M.plate, -0.12, -0.45, 0, 1.05, 1.25, 0.62);
-    th.rotation.z = 0.3;
-    box(L, 0.5, 0.5, 0.06, M.dark, -0.12, -0.4, z > 0 ? 0.33 : -0.33);
-    cyl(L, 0.22, 0.45, M.dark, -0.32, -0.98, 0);
-    cyl(L, 0.13, 0.5, M.chrome, -0.32, -0.98, 0);
-    seg(L, [-0.32, -0.98], [0.22, -1.72], 0.36, 0.34, M.plate);
-    seg(L, [-0.32, -0.98], [0.22, -1.72], 0.2, 0.4, M.dark);
-    seg(L, [-0.1, -0.5], [0.05, -1.45], 0.06, 0.06, M.chrome, z > 0 ? 0.24 : -0.24);
-    cyl(L, 0.16, 0.42, M.chrome, 0.22, -1.72, 0);
-    seg(L, [0.22, -1.72], [0.02, -2.25], 0.2, 0.26, M.dark);
-    box(L, 0.5, 0.16, 0.42, M.dark, -0.15, -2.3, 0);
-    for (const dz of [-0.15, 0, 0.15]) cone(L, 0.07, 0.42, M.dark, -0.55, -2.33, dz, Math.PI / 2 + 0.25, 0, 6);
-    cone(L, 0.06, 0.25, M.dark, 0.12, -2.33, 0, -Math.PI / 2 - 0.4, 0, 6);
-  }
-  const tail = tailChain(body, 1.2, 0.05, 12, 0.36, 0.95, M, 0.035);
-  finish(root, 0.85);
-  return {
-    root,
-    flash: [M.plate],
-    mouth: new T.Vector3(-3.1, 3.4, 0),
-    chest: new T.Vector3(-0.6, 2.6, 0),
-    idle(t, fx) {
-      body.position.y = 2.45 + Math.sin(t * 1.6) * 0.03;
-      head.rotation.z = 0.6 + Math.sin(t * 1.1) * 0.06 + fx.head;
-      jaw.rotation.z = 0.1 + Math.max(0, Math.sin(t * 0.9)) * 0.12 + fx.jaw * 0.5;
-      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.3 - i * 0.35) * 0.05));
-      walkLegs(legs, fx.walk);
+  // Brow tilt (front end down is cross) and lift for each look.
+  const BROW: Record<Look, [number, number]> = { normal: [0.32, 0], hit: [-0.1, 0.08], dizzy: [-0.3, 0.04], bye: [0, 0.05] };
+  const browY = brows.map((b) => b.position.y);
+  const out: Eyes = {
+    look: 'normal',
+    set(f) {
+      out.look = LOOKS[f];
+      for (const g of sets) for (const k of Object.keys(g) as Look[]) g[k].visible = k === out.look;
+      brows.forEach((b, i) => {
+        b.rotation.z = BROW[out.look][0];
+        b.position.y = browY[i] + BROW[out.look][1];
+      });
+    },
+    spin(t) {
+      if (out.look === 'dizzy') for (const g of sets) g.dizzy.rotation.z = -t * 9;
     },
   };
+  out.set('normal');
+  return out;
 }
 
-function walkLegs(legs: T.Group[], walk: number): void {
-  legs.forEach((L, i) => (L.rotation.z = Math.sin(walk * Math.PI * 2 + i * Math.PI) * 0.35 * Math.min(1, walk * 4)));
+/** Eye spots on both sides of a head, each on the end of a short tube and facing outward. */
+function sideSpots(head: T.Group, x: number, y: number, z: number, r: number, rim: Mat): T.Group[] {
+  return [1, -1].map((s) => {
+    cyl(head, r * 1.14, 0.3, rim, x, y, s * (z - 0.155), 18);
+    const g = grp(head, x, y, s * z);
+    if (s < 0) g.rotation.y = Math.PI;
+    return g;
+  });
 }
 
-/** A plated tail of `n` shrinking segments; each joint bends `bend` radians. */
-function tailChain(
-  parent: T.Object3D,
-  x: number,
-  y: number,
-  n: number,
-  len: number,
-  size: number,
-  M: ReturnType<typeof robotMats>,
-  bend: number,
-  spikes = true,
-): T.Group[] {
+/** A brow bar over each side eye. Kept apart so it can tilt with the look. */
+function sideBrows(head: T.Group, x: number, y: number, z: number, w: number, m: Mat): T.Mesh[] {
+  return [1, -1].map((s) => {
+    const b = rbox(head, w, w * 0.3, w * 0.5, w * 0.12, m, x, y, s * z);
+    b.name = 'keep';
+    return b;
+  });
+}
+
+/** A tail of `n` rounded, shrinking segments; each joint bends `bend` radians. */
+function tailChain(parent: T.Object3D, x: number, y: number, n: number, len: number, size: number, m: Mat, bend: number, spike?: Mat): T.Group[] {
   let tp: T.Object3D = grp(parent, x, y, 0);
   const out: T.Group[] = [];
   for (let i = 0; i < n; i++) {
-    const s = 1 - i * (0.85 / n);
-    const g = grp(tp, i ? len * 1.1 * s + 0.02 : 0, 0, 0);
+    const s = 1 - i * (0.7 / n);
+    const g = grp(tp, i ? len * s : 0, 0, 0);
     g.rotation.z = bend;
     out.push(g);
-    box(g, len * s + 0.02, size * s, size * s, M.plate, (len / 2) * s, 0, 0);
-    box(g, len * 1.15 * s, size * 0.8 * s, size * 0.85 * s, M.dark, (len / 2) * s, 0, 0);
-    if (spikes) cone(g, 0.11 * s, 0.34 * s, M.dark, (len / 2) * s, size * 0.5 * s + 0.15 * s, 0);
+    rbox(g, len * s * 1.5, size * s, size * s, size * s * 0.42, m, (len / 2) * s, 0, 0);
+    if (spike && i < 3) cone(g, 0.19 * s, 0.46 * s, spike, (len / 2) * s, size * 0.5 * s + 0.12 * s, 0);
     tp = g;
   }
   return out;
 }
 
-// --------------------------------------------------------- Clank (triceratops)
-export function clank(): Rig {
-  const M = robotMats('#8d959c', '#2a2d31', '#ffb21a');
-  const bolt = mat('#e7c35a', 0.9, 0.3);
+function walkLegs(legs: T.Group[], walk: number, swing = 0.35): void {
+  legs.forEach((L, i) => (L.rotation.z = Math.sin(walk * Math.PI * 2 + i * Math.PI) * swing * Math.min(1, walk * 4)));
+}
+
+// ---------------------------------------------------------------- Rusty (rex)
+export function rusty(): Rig {
+  const M = robotMats('#5cbf60', '#3e9e4a', '#2e6b3a', '#d7ecb0');
+  const foot = mat('#24572f');
+  const stripe = mat('#a9cf7a');
   const root = new T.Group();
-  const body = grp(root, 0, 1.75, 0);
-  box(body, 2.7, 1.0, 1.3, M.dark, 0, 0, 0);
-  const plates: [number, number, number][] = [
-    [-1.05, 1.15, 1.45],
-    [-0.6, 1.35, 1.6],
-    [-0.15, 1.45, 1.65],
-    [0.3, 1.4, 1.6],
-    [0.75, 1.25, 1.5],
-    [1.15, 1.05, 1.35],
-  ];
-  plates.forEach(([x, h, w]) => {
-    box(body, 0.4, h, w, M.plate, x, 0.1, 0);
-    box(body, 0.32, 0.1, w * 0.6, M.dark, x, 0.1 + h / 2 + 0.03, 0);
-    cyl(body, 0.06, w + 0.04, bolt, x, -0.2, 0, 6);
-  });
-  box(body, 1.8, 0.2, 1.2, M.dark, 0, -0.6, 0);
+  const body = grp(root, 0, 2.05, 0);
+  rbox(body, 2.2, 1.75, 1.65, 0.78, M.plate).rotation.z = -0.18;
+  rbox(body, 1.35, 1.1, 1.4, 0.5, M.belly, -0.5, -0.38, 0);
+  for (const x of [-0.8, -0.45, -0.1]) box(body, 0.1, 0.06, 0.85, stripe, x, -0.94, 0);
+  [
+    [0.62, 0.98, -0.35],
+    [0.08, 1.12, -0.1],
+    [-0.46, 1.1, 0.12],
+  ].forEach(([x, y, rz]) => cone(body, 0.28, 0.62, M.dark, x, y, 0, rz));
+  const head = grp(body, -1.05, 0.95, 0);
+  rbox(head, 1.5, 1.2, 1.4, 0.5, M.plate, -0.45, 0.15, 0);
+  rbox(head, 1.1, 0.75, 1.15, 0.34, M.plate, -1.3, -0.05, 0);
+  for (const z of [0.24, -0.24]) ball(head, 0.08, M.dark, -1.82, 0.14, z);
+  for (const z of [0.42, -0.42]) for (const x of [-1.72, -1.45, -1.18, -0.91]) cone(head, 0.11, 0.3, M.white, x, -0.52, z, Math.PI);
+  const look = eyes(sideSpots(head, -0.5, 0.38, 0.75, 0.27, M.dark), 0.27, '#ff7043', '#ffb74d', sideBrows(head, -0.55, 0.8, 0.5, 0.62, M.dark));
+  const jaw = grp(head, -0.2, -0.4, 0);
+  rbox(jaw, 1.6, 0.36, 1.05, 0.16, M.shade, -0.75, -0.14, 0);
+  for (const z of [0.38, -0.38]) for (const x of [-1.3, -1.03, -0.76]) cone(jaw, 0.1, 0.26, M.white, x, 0.1, z);
+  const arms: T.Group[] = [];
+  for (const z of [0.8, -0.8]) {
+    const a = grp(body, -0.95, -0.25, z);
+    arms.push(a);
+    limb(a, [0, 0], [-0.3, -0.3], 0.14, z > 0 ? M.plate : M.shade);
+    for (const dz of [-0.08, 0.08]) cone(a, 0.06, 0.22, M.white, -0.42, -0.44, dz, 2.3);
+  }
   const legs: T.Group[] = [];
-  for (const [x, z] of [
-    [-0.85, 0.62],
-    [0.85, -0.62],
-    [-0.85, -0.62],
-    [0.85, 0.62],
-  ]) {
-    const L = grp(body, x, -0.3, z);
+  for (const z of [0.8, -0.8]) {
+    const L = grp(body, 0.3, -0.3, z);
     legs.push(L);
-    box(L, 0.6, 0.75, 0.5, M.plate, 0, -0.35, 0);
-    cyl(L, 0.2, 0.56, M.chrome, 0, -0.78, 0);
-    box(L, 0.42, 0.62, 0.42, M.dark, 0, -1.08, 0);
-    box(L, 0.62, 0.18, 0.56, M.dark, -0.06, -1.39, 0);
-    for (const dz of [-0.17, 0, 0.17]) cone(L, 0.07, 0.24, M.chrome, -0.4, -1.39, dz, Math.PI / 2, 0, 6);
+    const m = z > 0 ? M.plate : M.shade;
+    ball(L, 0.62, m, -0.05, -0.3, 0, 1, 1.15, 0.62);
+    cyl(L, 0.11, 0.06, M.bolt, 0.08, -0.12, z > 0 ? 0.38 : -0.38, 10);
+    limb(L, [-0.25, -0.8], [0.05, -1.3], 0.24, m);
+    cyl(L, 0.25, 0.54, M.steel, -0.25, -0.8, 0, 14);
+    rbox(L, 1.1, 0.4, 0.75, 0.18, foot, -0.22, -1.55, 0);
+    for (const dz of [-0.24, 0, 0.24]) cone(L, 0.1, 0.28, M.white, -0.84, -1.6, dz, Math.PI / 2);
   }
-  const head = grp(body, -1.45, 0.15, 0);
-  box(head, 1.0, 0.75, 0.85, M.dark, -0.35, 0, 0);
-  box(head, 0.8, 0.12, 0.8, M.plate, -0.35, 0.42, 0);
-  [0.43, -0.43].forEach((z) => box(head, 0.5, 0.4, 0.04, M.plate, -0.3, -0.05, z));
-  [0.45, -0.45].forEach((z) => box(head, 0.2, 0.12, 0.04, M.eye, -0.55, 0.18, z));
-  cone(head, 0.3, 0.6, M.plate, -1.1, -0.08, 0, Math.PI / 2, 0, 4);
-  // Frill: a fan of armor plates with a bolt on each tip.
-  const frill = grp(head, 0.15, 0.25, 0);
-  frill.rotation.z = -0.45;
-  for (let i = 0; i < 7; i++) {
-    const a = -1.25 + (i * 2.5) / 6;
-    const p = box(frill, 0.12, 1.05, 0.42, i % 2 ? M.dark : M.plate, 0, Math.cos(a) * 0.65, Math.sin(a) * 0.65);
-    p.rotation.x = -a;
-    const b = cyl(frill, 0.07, 0.16, bolt, 0, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 6);
-    b.rotation.set(0, 0, Math.PI / 2);
-  }
-  // Horns with bolts at the base and the middle.
-  for (const z of [0.25, -0.25]) {
-    cone(head, 0.1, 1.0, M.chrome, -0.85, 0.72, z, 1.0, 0, 8);
-    cyl(head, 0.13, 0.08, bolt, -0.55, 0.52, z, 6).rotation.set(0, 0, 1.0);
-    cyl(head, 0.09, 0.06, bolt, -0.8, 0.68, z, 6).rotation.set(0, 0, 1.0);
-  }
-  cone(head, 0.08, 0.45, M.chrome, -1.08, 0.3, 0, 0.6, 0, 8);
-  const jaw = grp(head, -0.15, -0.32, 0);
-  box(jaw, 1.0, 0.18, 0.6, M.dark, -0.45, -0.06, 0);
-  const tail = tailChain(body, 1.35, 0.1, 6, 0.32, 0.7, M, -0.12, false);
-  finish(root, 0.98);
+  const tail = tailChain(body, 0.85, -0.1, 4, 0.6, 1.15, M.plate, 0.08, M.dark);
+  finish(root, 0.95);
+  let face: Face = 'normal';
   return {
     root,
-    flash: [M.plate],
+    flash: [M.plate, M.shade, M.dark, M.belly, foot],
+    mouth: new T.Vector3(-2.9, 2.85, 0),
+    chest: new T.Vector3(-0.6, 2.2, 0),
+    crown: new T.Vector3(-1.5, 4.1, 0),
+    front: 3.0,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
+    idle(t, fx) {
+      const breath = Math.sin(t * 1.6);
+      body.position.y = 2.05 + breath * 0.03 - fx.sit * 0.8;
+      body.rotation.z = -fx.sit * 0.25;
+      body.scale.set(1 - breath * 0.012, 1 + breath * 0.015, 1 - breath * 0.012);
+      head.rotation.z = 0.05 + Math.sin(t * 1.1) * 0.05 + fx.head + Math.sin(t * 11) * 0.12 * fx.wave + fx.sit * 0.2;
+      jaw.rotation.z = 0.06 + Math.max(0, Math.sin(t * 0.9)) * 0.08 + fx.jaw * 0.55 + (face === 'bye' ? 0.18 : 0);
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.3 - i * 0.35) * 0.07 + Math.sin(t * 10 - i) * 0.1 * fx.wave));
+      walkLegs(legs, fx.walk);
+      legs.forEach((L) => (L.rotation.z -= fx.sit * 1.25));
+      arms.forEach((a, i) => (a.rotation.z = -fx.arms * 1.6 - (i ? 0 : fx.wave * (1.7 + Math.sin(t * 13) * 0.5))));
+      look.spin(t);
+    },
+  };
+}
+
+// --------------------------------------------------------- Clank (triceratops)
+export function clank(): Rig {
+  const M = robotMats('#8fa8d8', '#6f88bd', '#4a5f96', '#e6eefb');
+  const horn = mat('#fff3d1');
+  const root = new T.Group();
+  const body = grp(root, 0, 1.75, 0);
+  rbox(body, 2.6, 1.5, 1.7, 0.7, M.plate);
+  rbox(body, 1.9, 0.6, 1.4, 0.3, M.belly, 0, -0.55, 0);
+  for (const x of [-0.7, 0, 0.7]) {
+    rbox(body, 0.56, 0.24, 1.2, 0.1, M.shade, x, 0.72 - Math.abs(x) * 0.08, 0);
+    for (const z of [0.84, -0.84]) ball(body, 0.1, M.bolt, x, 0.2, z);
+  }
+  const legs: T.Group[] = [];
+  for (const [x, z] of [
+    [-0.8, 0.62],
+    [0.8, -0.62],
+    [-0.8, -0.62],
+    [0.8, 0.62],
+  ]) {
+    const L = grp(body, x, -0.45, z);
+    legs.push(L);
+    rbox(L, 0.62, 1.0, 0.58, 0.26, z > 0 ? M.plate : M.shade, 0, -0.6, 0);
+    rbox(L, 0.76, 0.3, 0.68, 0.13, M.dark, -0.04, -1.15, 0);
+    for (const dz of [-0.18, 0.18]) ball(L, 0.09, M.white, -0.4, -1.2, dz);
+  }
+  const head = grp(body, -1.4, 0.2, 0);
+  rbox(head, 1.15, 1.0, 1.1, 0.4, M.plate, -0.4, 0, 0);
+  rbox(head, 0.62, 0.6, 0.72, 0.26, horn, -1.05, -0.12, 0);
+  // Frill: a big round shield behind the head with a stud on each tip.
+  const frill = grp(head, 0.2, 0.35, 0);
+  frill.rotation.z = -0.4;
+  put(frill, new T.CylinderGeometry(1.1, 1.1, 0.2, 20), M.shade).rotation.z = Math.PI / 2;
+  put(frill, new T.CylinderGeometry(0.8, 0.8, 0.24, 20), M.plate).rotation.z = Math.PI / 2;
+  for (let i = 0; i < 5; i++) {
+    const a = -1.2 + (i * 2.4) / 4;
+    ball(frill, 0.13, M.bolt, 0, Math.cos(a) * 1.08, Math.sin(a) * 1.08);
+  }
+  for (const z of [0.3, -0.3]) cone(head, 0.14, 0.85, horn, -0.8, 0.72, z, 0.9);
+  cone(head, 0.13, 0.42, horn, -1.2, 0.3, 0, 0.5);
+  const look = eyes(sideSpots(head, -0.55, 0.1, 0.6, 0.2, M.dark), 0.2, '#ffb21a', '#ffe08a', sideBrows(head, -0.58, 0.44, 0.44, 0.46, M.dark));
+  const jaw = grp(head, -0.3, -0.42, 0);
+  rbox(jaw, 0.9, 0.22, 0.7, 0.1, M.shade, -0.45, -0.06, 0);
+  const tail = tailChain(body, 1.15, 0, 3, 0.45, 0.8, M.plate, -0.15);
+  finish(root, 0.98);
+  let face: Face = 'normal';
+  return {
+    root,
+    flash: [M.plate, M.shade, M.dark, M.belly, horn],
     mouth: new T.Vector3(-2.6, 2.0, 0),
     chest: new T.Vector3(-0.8, 1.9, 0),
+    crown: new T.Vector3(-1.9, 3.55, 0),
+    front: 2.75,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
     idle(t, fx) {
-      body.position.y = 1.75 + Math.sin(t * 1.4) * 0.025;
-      head.rotation.z = Math.sin(t * 0.9) * 0.05 + fx.head;
-      jaw.rotation.z = Math.max(0, Math.sin(t * 0.8)) * 0.08 + fx.jaw * 0.45;
-      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.6 - i * 0.5) * 0.08));
-      legs.forEach((L, i) => (L.rotation.z = Math.sin(fx.walk * Math.PI * 2 + (i % 2) * Math.PI) * 0.3 * Math.min(1, fx.walk * 4)));
+      const breath = Math.sin(t * 1.4);
+      body.position.y = 1.75 + breath * 0.025 - fx.sit * 0.8;
+      body.scale.set(1 - breath * 0.012, 1 + breath * 0.015, 1 - breath * 0.012);
+      head.rotation.z = Math.sin(t * 0.9) * 0.05 + fx.head + Math.sin(t * 11) * 0.14 * fx.wave - fx.sit * 0.15;
+      jaw.rotation.z = Math.max(0, Math.sin(t * 0.8)) * 0.08 + fx.jaw * 0.45 + (face === 'bye' ? 0.2 : 0);
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.6 - i * 0.5) * 0.08 + Math.sin(t * 12 - i) * 0.25 * fx.wave));
+      legs.forEach((L, i) => {
+        const walk = Math.sin(fx.walk * Math.PI * 2 + (i % 2) * Math.PI) * 0.3 * Math.min(1, fx.walk * 4);
+        // Sitting: front legs slide forward, back legs back.
+        L.rotation.z = walk + fx.sit * (L.position.x < 0 ? -1.15 : 1.15);
+      });
+      legs[0].rotation.z -= fx.wave * (0.9 + Math.sin(t * 13) * 0.35);
+      look.spin(t);
     },
   };
 }
 
 // ------------------------------------------------------------- Zippy (raptor)
 export function zippy(): Rig {
-  const M = robotMats('#e8b923', '#23262b', '#2fc8ff');
-  const tire = mat('#1a1a1c', 0.1, 0.8);
+  const M = robotMats('#ffd23f', '#e8b01e', '#ff8a3d', '#fff4c2');
+  const tire = mat('#4a5a66');
   const root = new T.Group();
   const body = grp(root, 0, 1.95, 0);
-  box(body, 1.7, 0.55, 0.6, M.dark, 0, 0, 0);
+  rbox(body, 1.5, 0.85, 0.8, 0.38, M.plate).rotation.z = -0.2;
+  rbox(body, 0.9, 0.5, 0.66, 0.22, M.belly, -0.25, -0.24, 0).rotation.z = -0.2;
   [
-    [-0.6, 0.62, 0.66],
-    [-0.25, 0.72, 0.72],
-    [0.1, 0.72, 0.72],
-    [0.45, 0.62, 0.66],
-  ].forEach(([x, h, w]) => {
-    box(body, 0.3, h, w, M.plate, x, 0.04, 0);
-    cone(body, 0.08, 0.28, M.dark, x, h / 2 + 0.16, 0);
-  });
-  const neck = grp(body, -0.8, 0.15, 0);
-  neck.rotation.z = -0.8;
-  box(neck, 0.5, 0.36, 0.4, M.plate, -0.2, 0, 0);
-  box(neck, 0.5, 0.3, 0.44, M.dark, -0.55, 0, 0);
-  const head = grp(neck, -0.85, 0.05, 0);
-  head.rotation.z = 0.85;
-  box(head, 0.85, 0.4, 0.46, M.dark, -0.3, 0.05, 0);
-  box(head, 0.55, 0.08, 0.4, M.plate, -0.3, 0.29, 0);
-  for (let i = 0; i < 3; i++) cone(head, 0.06, 0.26, M.plate, -0.1 + i * 0.15, 0.4, 0, 0.5, 0, 4);
-  box(head, 0.55, 0.26, 0.36, M.dark, -0.92, -0.02, 0);
-  [0.24, -0.24].forEach((z) => box(head, 0.18, 0.1, 0.03, M.eye, -0.5, 0.14, z));
-  for (let i = 0; i < 5; i++) for (const z of [0.15, -0.15]) cone(head, 0.035, 0.12, M.tooth, -1.12 + i * 0.12, -0.18, z, Math.PI, 0, 6);
-  const jaw = grp(head, -0.2, -0.17, 0);
-  box(jaw, 1.0, 0.12, 0.32, M.dark, -0.5, -0.04, 0);
-  for (const z of [0.28, -0.28]) {
-    const a = grp(body, -0.65, -0.15, z);
-    seg(a, [0, 0], [-0.2, -0.3], 0.12, 0.12, M.plate);
-    seg(a, [-0.2, -0.3], [-0.45, -0.3], 0.1, 0.1, M.dark);
-    cone(a, 0.035, 0.18, M.chrome, -0.55, -0.35, 0, Math.PI / 2 + 0.6);
+    [0.4, 0.42, -0.3],
+    [0.02, 0.52, -0.15],
+    [-0.36, 0.56, 0],
+  ].forEach(([x, y, rz]) => cone(body, 0.14, 0.36, M.dark, x, y, 0, rz));
+  limb(body, [-0.55, 0.2], [-0.95, 0.8], 0.2, M.plate);
+  const head = grp(body, -1.0, 0.92, 0);
+  rbox(head, 0.8, 0.56, 0.62, 0.24, M.plate, -0.2, 0.05, 0);
+  rbox(head, 0.6, 0.34, 0.46, 0.15, M.plate, -0.75, -0.03, 0);
+  for (const [x, y] of [
+    [0.08, 0.36],
+    [-0.16, 0.42],
+  ])
+    cone(head, 0.1, 0.3, M.dark, x, y, 0, -0.6);
+  for (const z of [0.16, -0.16]) for (const x of [-0.92, -0.72]) cone(head, 0.05, 0.14, M.white, x, -0.25, z, Math.PI);
+  const look = eyes(sideSpots(head, -0.28, 0.12, 0.345, 0.15, M.shade), 0.15, '#2fc8ff', '#b8f0ff', sideBrows(head, -0.3, 0.37, 0.25, 0.32, M.dark));
+  const jaw = grp(head, -0.1, -0.2, 0);
+  rbox(jaw, 0.9, 0.16, 0.4, 0.07, M.shade, -0.45, -0.05, 0);
+  const arms: T.Group[] = [];
+  for (const z of [0.42, -0.42]) {
+    const a = grp(body, -0.55, -0.12, z);
+    arms.push(a);
+    limb(a, [0, 0], [-0.25, -0.22], 0.07, z > 0 ? M.plate : M.shade);
+    cone(a, 0.04, 0.16, M.white, -0.33, -0.3, 0, 2.3);
   }
   const legs: T.Group[] = [];
-  const wheels: T.Mesh[] = [];
-  for (const z of [0.36, -0.36]) {
-    const L = grp(body, 0.25, -0.15, z);
+  const wheels: T.Group[] = [];
+  for (const z of [0.46, -0.46]) {
+    const L = grp(body, 0.2, -0.2, z);
     legs.push(L);
-    ball(L, 0.38, M.plate, 0, -0.3, 0, 1, 1.3, 0.55).rotation.z = -0.3;
-    cyl(L, 0.12, 0.3, M.chrome, 0.15, -0.7, 0);
-    seg(L, [0.15, -0.7], [-0.15, -1.25], 0.18, 0.2, M.dark);
-    seg(L, [0.12, -0.75], [-0.1, -1.15], 0.05, 0.05, M.chrome, z > 0 ? 0.12 : -0.12);
-    cone(L, 0.05, 0.3, M.chrome, -0.32, -1.1, 0, Math.PI / 2 + 0.9, 0, 6); // sickle claw
-    const w = grp(L, -0.15, -1.6, 0);
-    const tyre = cyl(w, 0.35, 0.2, tire, 0, 0, 0, 20);
-    tyre.name = 'keep';
-    const hub = cyl(w, 0.2, 0.24, M.chrome, 0, 0, 0, 6);
-    hub.name = 'keep';
-    wheels.push(tyre, hub);
+    ball(L, 0.34, z > 0 ? M.plate : M.shade, 0, -0.25, 0, 1, 1.3, 0.6);
+    limb(L, [0.05, -0.6], [-0.12, -1.25], 0.1, M.shade);
+    const w = grp(L, -0.12, -1.4, 0);
+    wheels.push(w);
+    cyl(w, 0.35, 0.22, tire, 0, 0, 0, 20);
+    cyl(w, 0.2, 0.27, M.steel, 0, 0, 0, 12);
+    box(w, 0.5, 0.09, 0.29, M.dark);
   }
-  const tail = tailChain(body, 0.85, 0.05, 9, 0.32, 0.5, M, 0.03);
-  cone(tail[tail.length - 1], 0.06, 0.3, M.chrome, 0.35, 0, 0, -Math.PI / 2, 0, 6);
+  const tail = tailChain(body, 0.7, 0.08, 5, 0.34, 0.5, M.plate, 0.05, M.dark);
   finish(root, 1.25);
+  let face: Face = 'normal';
   return {
     root,
-    flash: [M.plate],
-    mouth: new T.Vector3(-2.0, 3.0, 0),
+    flash: [M.plate, M.shade, M.dark, M.belly, tire],
+    mouth: new T.Vector3(-2.0, 2.85, 0),
     chest: new T.Vector3(-0.4, 2.0, 0),
+    crown: new T.Vector3(-1.25, 3.65, 0),
+    front: 2.1,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
     idle(t, fx) {
-      body.position.y = 1.95 + Math.sin(t * 2.2) * 0.03;
-      body.rotation.z = Math.sin(t * 2.2) * 0.02;
-      head.rotation.z = 0.85 + Math.sin(t * 1.7) * 0.08 + fx.head;
-      jaw.rotation.z = Math.max(0, Math.sin(t * 1.3)) * 0.1 + fx.jaw * 0.5;
-      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 2 - i * 0.4) * 0.06));
+      const breath = Math.sin(t * 2.2);
+      body.position.y = 1.95 + breath * 0.03 - fx.sit * 0.55;
+      body.rotation.z = breath * 0.02 - fx.sit * 0.35;
+      head.rotation.z = Math.sin(t * 1.7) * 0.08 + fx.head + Math.sin(t * 11) * 0.14 * fx.wave + fx.sit * 0.3;
+      jaw.rotation.z = Math.max(0, Math.sin(t * 1.3)) * 0.1 + fx.jaw * 0.5 + (face === 'bye' ? 0.2 : 0);
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 2 - i * 0.4) * 0.06 + Math.sin(t * 12 - i) * 0.2 * fx.wave));
       // Wheels spin when it rolls; legs bounce a little.
-      wheels.forEach((w) => (w.rotation.y = -fx.walk * Math.PI * 4));
-      legs.forEach((L, i) => (L.position.y = -0.15 + Math.abs(Math.sin(fx.walk * Math.PI * 4 + i)) * 0.05));
+      wheels.forEach((w) => (w.rotation.z = fx.walk * Math.PI * 4));
+      legs.forEach((L, i) => {
+        L.position.y = -0.2 + Math.abs(Math.sin(fx.walk * Math.PI * 4 + i)) * 0.05 + fx.sit * 0.55;
+        L.rotation.z = -fx.sit * 0.9;
+      });
+      arms.forEach((a, i) => (a.rotation.z = -fx.arms * 1.6 - (i ? 0 : fx.wave * (1.8 + Math.sin(t * 13) * 0.5))));
+      look.spin(t);
     },
   };
 }
 
 // ---------------------------------------------------------------------- Bip
-/** Bip, the player's buddy: a small teal armored robot dino with a visor face. */
+/** Bip, the player's buddy: a small teal robot dino whose head is a screen with a glowing face. */
 export function bip(): Rig {
-  const M = robotMats('#2bb5b5', '#1c4f57', '#7cffcb');
-  const belly = mat('#bff3ec', 0.1, 0.45);
-  const sun = mat('#ffc94d', 0.3, 0.35, '#ffb000', 0.25);
-  const visor = mat('#0d1b24', 0.3, 0.08);
-  const bulb = mat('#ff7a59', 0.2, 0.4, '#ff5a2a', 1.2);
-  const tread = mat('#334c55', 0.5, 0.5);
+  const M = robotMats('#2bb5b5', '#1e9c9c', '#1c4f57', '#bff3ec');
+  const stripe = mat('#8fd9cf');
+  const sun = mat('#ffc94d', '#ffb000', 0.15);
+  const screen = mat('#0d1b24');
+  const bulb = mat('#ff7a59', '#ff5a2a', 0.5);
+  const tread = mat('#334c55');
+  const stalk = mat('#9aa7ad');
+  const glow = flat('#7cffcb');
+  const glint = flat('#ffffff');
   const root = new T.Group();
   const body = grp(root, 0, 1.25, 0);
-  ball(body, 0.8, M.plate, 0, 0, 0, 1.15, 1, 0.9);
-  ball(body, 0.6, belly, -0.42, -0.14, 0, 0.78, 0.92, 0.9);
-  for (const y of [-0.38, -0.12, 0.14]) box(body, 0.05, 0.05, 0.7, M.dark, -0.92 + Math.abs(y) * 0.3, y, 0);
-  [
-    [0.32, 0.88],
-    [-0.04, 0.95],
-    [-0.4, 0.86],
-  ].forEach(([x, y]) => {
-    const c = cone(body, 0.32, 0.62, sun, x, y + 0.08, 0, 0, 0, 4);
-    c.scale.set(1, 1, 0.45);
-  });
-  for (const z of [0.72, -0.72]) {
-    box(body, 0.9, 0.18, 0.06, M.dark, 0.1, 0.1, z * 0.92);
-    ball(body, 0.07, mat('#ff7a59', 0.2, 0.4), -0.58, -0.05, z * 0.6);
+  rbox(body, 1.55, 1.3, 1.25, 0.52, M.plate);
+  rbox(body, 0.4, 0.9, 1.0, 0.2, M.belly, -0.6, -0.12, 0);
+  for (const y of [-0.34, -0.1]) box(body, 0.06, 0.06, 0.62, stripe, -0.785, y, 0);
+  const plateAt: [number, number, number][] = [
+    [0.2, 0.74, -0.2],
+    [0.62, 0.48, -0.85],
+    [0.84, 0.02, -1.35],
+  ];
+  plateAt.forEach(([x, y, rz]) => (cone(body, 0.3, 0.5, sun, x, y, 0, rz).scale.z = 0.5));
+  // The head is a chunky screen: the face is drawn on its front.
+  const head = grp(body, -0.3, 1.1, 0);
+  rbox(head, 0.95, 0.92, 1.36, 0.26, M.plate);
+  rbox(head, 0.1, 0.64, 0.92, 0.05, screen, -0.44, 0.02, 0);
+  for (const z of [0.7, -0.7]) cyl(head, 0.13, 0.06, M.shade, 0.05, 0, z, 14);
+  const face = grp(head, -0.497, 0.02, 0);
+  face.rotation.y = -Math.PI / 2;
+  const eyeBox = grp(face, 0, 0.09, 0);
+  const EYE_X = 0.2;
+  type Eye = 'pill' | 'arc' | 'round';
+  type Mouth = 'smile' | 'open' | 'oh' | 'wavy';
+  const eyeSet: Record<Eye, T.Group> = { pill: grp(eyeBox), arc: grp(eyeBox), round: grp(eyeBox) };
+  const mouthSet: Record<Mouth, T.Group> = { smile: grp(face), open: grp(face), oh: grp(face), wavy: grp(face) };
+  for (const x of [-EYE_X, EYE_X]) {
+    put(eyeSet.pill, new T.CapsuleGeometry(0.085, 0.1, 3, 12), glow, x, 0, 0).scale.z = 0.02;
+    disc(eyeSet.pill, 0.03, glint, x - 0.03, 0.07, 0.006);
+    arc(eyeSet.arc, 0.1, 0.05, Math.PI * 0.08, Math.PI * 0.92, glow, x, -0.05, 0);
+    disc(eyeSet.round, 0.11, glow, x, 0, 0);
+    disc(eyeSet.round, 0.035, glint, x - 0.035, 0.04, 0.006);
   }
-  // Head with a visor on each side, eyes for each mood.
-  const head = grp(body, -0.55, 0.85, 0);
-  ball(head, 0.62, M.plate, -0.3, 0.05, 0, 1.35, 0.92, 0.98);
-  for (const x of [-0.65, -0.3, 0.05]) box(head, 0.3, 0.1, 0.5, M.dark, x, 0.58 - Math.abs(x + 0.3) * 0.2, 0);
-  const moods: Record<Mood, T.Group[]> = { happy: [], think: [], cheer: [], talk: [] };
-  for (const s of [1, -1]) {
-    const v = box(head, 0.82, 0.5, 0.06, visor, -0.5, 0.12, s * 0.6);
-    v.name = 'keep';
-    const happy = grp(head, -0.5, 0.12, s * 0.635);
-    for (const x of [-0.2, 0.12]) box(happy, 0.13, 0.22, 0.02, M.eye, x, 0, 0);
-    const think = grp(head, -0.5, 0.12, s * 0.635);
-    for (const x of [-0.2, 0.12]) box(think, 0.16, 0.06, 0.02, M.eye, x, -0.02, 0);
-    const cheer = grp(head, -0.5, 0.12, s * 0.635);
-    for (const x of [-0.2, 0.12]) {
-      const arc = new T.Mesh(new T.TorusGeometry(0.08, 0.025, 6, 12, Math.PI), M.eye);
-      arc.position.set(x, -0.04, 0);
-      cheer.add(arc);
-    }
-    moods.happy.push(happy);
-    moods.talk.push(happy);
-    moods.think.push(think);
-    moods.cheer.push(cheer);
-  }
-  const jaw = grp(head, -0.55, -0.36, 0);
-  ball(jaw, 0.4, M.dark, -0.2, 0, 0, 1.2, 0.32, 1.2);
-  box(jaw, 0.42, 0.05, 0.8, M.chrome, -0.25, -0.1, 0);
+  arc(mouthSet.smile, 0.13, 0.04, Math.PI * 1.15, Math.PI * 1.85, glow, 0, -0.05, 0);
+  put(mouthSet.open, new T.CircleGeometry(0.12, 18, Math.PI, Math.PI), glow, 0, -0.1, 0);
+  disc(mouthSet.oh, 0.055, glow, 0, -0.17, 0);
+  [-0.09, 0, 0.09].forEach((x, i) => arc(mouthSet.wavy, 0.045, 0.035, i % 2 ? Math.PI : 0, i % 2 ? Math.PI * 2 : Math.PI, glow, x, -0.17, 0));
+  const jaw = grp(head, 0.15, -0.42, 0);
+  rbox(jaw, 0.85, 0.2, 1.1, 0.09, M.dark, -0.42, -0.05, 0);
   // Antenna with a glowing bulb.
-  const ant = grp(head, -0.1, 0.62, 0);
-  box(ant, 0.05, 0.45, 0.05, M.chrome, 0, 0.22, 0);
-  ball(ant, 0.11, bulb, 0, 0.5, 0);
+  const ant = grp(head, 0.15, 0.44, 0);
+  limb(ant, [0, 0], [0, 0.4], 0.035, stalk);
+  ball(ant, 0.13, bulb, 0, 0.5, 0);
   const arms: T.Group[] = [];
   for (const z of [0.7, -0.7]) {
-    const a = grp(body, -0.45, 0.05, z);
+    const a = grp(body, -0.35, 0.05, z);
     arms.push(a);
-    seg(a, [0, 0], [-0.3, -0.3], 0.16, 0.16, M.plate);
-    ball(a, 0.1, M.chrome, -0.32, -0.32, 0);
+    limb(a, [0, 0], [-0.28, -0.3], 0.1, z < 0 ? M.plate : M.shade);
+    ball(a, 0.14, M.steel, -0.33, -0.35, 0);
   }
   const legs: T.Group[] = [];
-  for (const z of [0.42, -0.42]) {
-    const L = grp(body, 0.05, -0.55, z);
+  for (const z of [0.47, -0.47]) {
+    const L = grp(body, 0.05, -0.62, z);
     legs.push(L);
-    box(L, 0.45, 0.5, 0.34, M.plate, 0, -0.15, 0);
-    box(L, 0.72, 0.24, 0.42, tread, -0.05, -0.48, 0);
-    for (const x of [-0.35, 0.25]) cyl(L, 0.12, 0.44, M.chrome, x, -0.48, 0, 12);
+    rbox(L, 0.5, 0.45, 0.3, 0.12, z < 0 ? M.shade : M.dark, 0, -0.2, 0);
+    rbox(L, 0.95, 0.36, 0.4, 0.17, tread, -0.02, -0.45, 0);
+    for (const x of [-0.3, 0.26]) cyl(L, 0.11, 0.44, M.steel, x, -0.45, 0, 12);
   }
-  const tail = tailChain(body, 0.75, -0.25, 5, 0.3, 0.42, M, -0.15, false);
+  const tail = tailChain(body, 0.62, -0.3, 4, 0.3, 0.46, M.plate, -0.16);
   finish(root, 1);
+
   let mood: Mood = 'happy';
-  const showMood = (m: Mood) => {
-    mood = m;
-    for (const k of Object.keys(moods) as Mood[]) for (const g of moods[k]) g.visible = false;
-    for (const g of moods[m]) g.visible = true;
+  let override: Face | null = null;
+  let aim = 0;
+  const show = (e: Eye, m: Mouth) => {
+    for (const k of Object.keys(eyeSet) as Eye[]) eyeSet[k].visible = k === e;
+    for (const k of Object.keys(mouthSet) as Mouth[]) mouthSet[k].visible = k === m;
   };
-  showMood('happy');
+  /** The face the screen shows this frame. */
+  const draw = (t: number) => {
+    const f: Face = override ?? (mood === 'cheer' ? 'happy' : 'normal');
+    if (f === 'happy' || f === 'bye') return show('arc', 'open');
+    if (f === 'surprised') return show('round', 'oh');
+    if (f === 'oops' || f === 'hit' || f === 'dizzy') return show('pill', 'wavy');
+    // Talking: the mouth opens and shuts in uneven beats.
+    const open = mood === 'talk' && Math.sin(t * 19) + Math.sin(t * 31) * 0.6 > 0;
+    show('pill', open ? 'open' : 'smile');
+  };
+  draw(0);
   return {
     root,
-    flash: [M.plate],
-    mouth: new T.Vector3(-1.4, 2.0, 0),
+    flash: [M.plate, M.shade, M.dark, M.belly, tread],
+    mouth: new T.Vector3(-1.4, 2.1, 0),
     chest: new T.Vector3(-0.4, 1.3, 0),
-    mood: showMood,
+    crown: new T.Vector3(-0.3, 3.1, 0),
+    front: 1.1,
+    mood(m) {
+      mood = m;
+    },
+    face(f) {
+      override = f;
+    },
     head,
     parts: {
       body,
@@ -419,23 +501,34 @@ export function bip(): Rig {
       bulb,
       arms,
       tail,
-      eyes: [new T.Vector3(-0.55, 0.12, 0.66), new T.Vector3(-0.55, 0.12, -0.66)],
-      plates: [new T.Vector3(0.32, 1.1, 0), new T.Vector3(-0.04, 1.17, 0), new T.Vector3(-0.4, 1.08, 0)],
+      eyes: [new T.Vector3(-0.5, 0.11, EYE_X), new T.Vector3(-0.5, 0.11, -EYE_X)],
+      plates: plateAt.map(([x, y]) => new T.Vector3(x * 1.15, y * 1.2, 0)),
     },
     idle(t, fx) {
-      const bob = mood === 'cheer' ? Math.abs(Math.sin(t * 6)) * 0.12 : Math.sin(t * 2) * 0.03;
-      body.position.y = 1.25 + bob;
-      head.rotation.z = (mood === 'think' ? -0.18 + Math.sin(t * 0.8) * 0.04 : Math.sin(t * 1.2) * 0.04) + fx.head;
-      head.rotation.x = mood === 'think' ? 0.12 : 0;
-      const talk = mood === 'talk' ? Math.max(0, Math.sin(t * 14)) * 0.35 : 0;
-      jaw.rotation.z = talk + fx.jaw * 0.45 + (mood === 'cheer' ? 0.2 : 0);
+      draw(t);
+      const cheer = mood === 'cheer';
+      const think = mood === 'think' && !override;
+      const breath = Math.sin(t * 2);
+      body.position.y = 1.25 + (cheer ? Math.abs(Math.sin(t * 6)) * 0.12 : breath * 0.03);
+      body.scale.set(1 - breath * 0.015, 1 + breath * 0.02, 1 - breath * 0.015);
+      // Idle, Bip looks out at the player; in a move he looks where he is going.
+      aim += (fx.aim - aim) * 0.25;
+      head.rotation.y = -0.4 * (1 - aim);
+      head.rotation.z = (think ? -0.12 + Math.sin(t * 0.8) * 0.04 : Math.sin(t * 1.2) * 0.04) + fx.head - fx.jaw * 0.22;
+      head.rotation.x = think ? 0.14 : 0;
+      // Blink now and then; the eyes wander a little, and look up to think.
+      const blink = override || think ? 1 : (t + 0.4) % 3.4 < 0.14 ? 0.1 : 1;
+      eyeBox.scale.y = blink;
+      eyeBox.position.x = think ? 0.05 : Math.sin(t * 0.7) * 0.025;
+      eyeBox.position.y = 0.09 + (think ? 0.07 : Math.sin(t * 0.9 + 1) * 0.012);
+      jaw.rotation.z = fx.jaw * 0.3 + (cheer ? 0.1 : 0);
       ant.rotation.z = Math.sin(t * 3) * 0.15;
-      bulb.emissiveIntensity = 1.2 + fx.glow * 4;
-      const up = Math.max(fx.arms, mood === 'cheer' ? 1 : 0);
+      bulb.emissiveIntensity = 0.5 + fx.glow * 4;
+      const up = Math.max(fx.arms, cheer ? 1 : 0);
       arms.forEach((a, i) => (a.rotation.z = -up * 2.2 + Math.sin(t * 8 + i) * 0.2 * up));
       tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 2.4 - i * 0.5) * 0.12));
-      sun.emissiveIntensity = 0.25 + (Math.sin(t * 3) * 0.5 + 0.5) * 0.5;
-      legs.forEach((L, i) => (L.rotation.z = Math.sin(fx.walk * Math.PI * 2 + i * Math.PI) * 0.4 * Math.min(1, fx.walk * 4)));
+      sun.emissiveIntensity = 0.15 + (Math.sin(t * 3) * 0.5 + 0.5) * 0.25;
+      walkLegs(legs, fx.walk, 0.3);
     },
   };
 }
