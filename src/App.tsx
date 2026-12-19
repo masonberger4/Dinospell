@@ -122,7 +122,13 @@ export default function App() {
       }
     } else {
       // The attack lands. A normal opponent falls on the session's last question.
-      setBattle((b) => hit(b, s.questions, rest.length + (next ? 1 : 0)));
+      const nb = hit(battle, s.questions, rest.length + (next ? 1 : 0));
+      setBattle(nb);
+      if (nb.won && next) {
+        setQueue(rest);
+        setQKey((k) => k + 1);
+        return finish(cards);
+      }
     }
     setQueue(rest);
     setCurrent(next);
