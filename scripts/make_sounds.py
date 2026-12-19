@@ -248,7 +248,9 @@ RECIPES = {
     # w, y, qu: said at the start of a word, then cut where F1 shows the vowel begin.
     "kw": ("glide", "ˈɑ. kwˈʌ", {"burst": 1, "f1": 500}),
     "w": ("glide", "ˈɑ. wˈʌ", {"f1": 500}), "y": ("glide", "ˈɑ. jˈʌ", {"f1": 350}),
-    "h": ("breath", "ˈɑ, hˈʌ", {"tail": 0.05}),
+    # h after a full stop, never a comma: the voice does not pause at a comma and runs the vowel
+    # straight into the h, saying it as a hissing release that is heard as "t".
+    "h": ("breath", "ˈɑ. hˈʌ", {"tail": 0.05}),
     "s": ("final", "ˈæs", {"noise": 1}), "f": ("final", "ˈæf", {"noise": 1}),
     "th": ("final", "ˈæθ", {"noise": 1}), "sh": ("final", "ˈæʃ", {"noise": 1}),
     # mmm, nnn, ng held long (Mase: hold them like s). Asked to say a string of
