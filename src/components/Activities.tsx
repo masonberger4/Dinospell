@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { soundOf, ALL_SOUNDS, ALL_WORDS, graphemes, letterParts, showLetter, spell, vowelPartner, wordReady } from '../content';
+import { soundOf, ALL_SOUNDS, ALL_WORDS, graphemes, blendClip, letterParts, showLetter, spell, vowelPartner, wordReady } from '../content';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say } from '../audio';
 import { L } from '../lines';
@@ -260,7 +260,7 @@ export function BlendIt({ card, introduced, onDone, battle }: QuestionProps) {
     const parts = graphemes(word);
     for (let i = 0; i < parts.length; i++) {
       setLit(i);
-      await say(L.pure(parts[i]));
+      await say(L.pure(parts[i], blendClip(word, parts[i])));
     }
     setLit(-1);
     await say(L.wordSlow(word));

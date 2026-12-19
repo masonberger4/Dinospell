@@ -67,7 +67,8 @@ async function sayLine(line: Line): Promise<void> {
       await new Promise((r) => setTimeout(r, 650));
       if (id === speechId) await playClip(clipUrl('sounds', `${line.clip}.mp3`));
     }
-    if (ok) return;
+    // A pure sound is never read by the browser voice: it would say the letter's name.
+    if (ok || line.pure) return;
   }
   const file = manifest[lineKey(line)];
   if (file) {
