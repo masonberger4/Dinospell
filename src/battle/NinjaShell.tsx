@@ -9,7 +9,7 @@ import type { NinjaHandle, NinjaPlace } from '../three/ninja';
 import { beep, say, sfx } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS } from './battle';
-import { BOSS_HEARTS, BOSS_QUESTIONS, type NinjaState } from './ninja';
+import type { NinjaState } from './ninja';
 import type { Reward } from './BattleShell';
 import { Hearts } from './Hearts';
 import { bumpLagMs } from '../three/look';
@@ -25,7 +25,7 @@ interface Props {
   card: Card | null;
   qKey: number;
   introduced: string[];
-  onAnswer: (o: Outcome) => void;
+  onAnswer: (o: Outcome, wrongTaps: number) => void;
   onMiss: () => void;
   reward: Reward | null;
   onHome: () => void;
@@ -36,8 +36,9 @@ const loadNinja = () => import('../three/ninja');
 
 /**
  * Ninja Bip: every right answer throws a star. Gloom Bots pop one by one, then
- * Captain Grumble flies in for the last questions. The learning engine still
- * picks every question; this only turns answers into stars and bumps.
+ * Captain Grumble flies in for the rest of the round (see ninjaHit). The
+ * learning engine still picks every question; this only turns answers into
+ * stars and bumps.
  */
 export function NinjaShell(p: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -54,10 +55,12 @@ export function NinjaShell(p: Props) {
   const live = useRef(true);
   const s = p.state;
   const shieldRef = useRef(s.shield);
-  const moreRef = useRef(p.left > BOSS_QUESTIONS);
+  // Another Gloom Bot waits behind this one unless Captain Grumble comes after
+  // this question: when the questions after it are no more than the bots popped by then.
+  const moreRef = useRef(p.left > s.popped + 1);
   useEffect(() => {
-    moreRef.current = p.left > BOSS_QUESTIONS;
-  }, [p.left]);
+    moreRef.current = p.left > s.popped + 1;
+  }, [p.left, s.popped]);
 
   useEffect(() => {
     live.current = true;
@@ -127,14 +130,14 @@ export function NinjaShell(p: Props) {
       await stage.current?.grumbleIn();
       await say(L.grumbleIn());
       if (!live.current) return;
-      await say(L.grumbleGo());
+      await say(L.grumbleGo(s.bossMax));
       if (live.current) setScene(false);
     })();
-  }, [s.phase]);
+  }, [s.phase, s.bossMax]);
 
-  // Captain Grumble won the round: he bounces about, hearts fill up again,
-  // and the round goes on. "Let's try again!" waits for this question's
-  // answer so it never talks over the hint.
+  // Bip ran out of hearts: Captain Grumble bounces about, Bip's hearts fill up
+  // again, and the round goes on. "Let's try again!" waits for this
+  // question's answer so it never talks over the hint.
   const retries = useRef(s.retries);
   useEffect(() => {
     if (s.retries === retries.current) return;
@@ -178,14 +181,14 @@ export function NinjaShell(p: Props) {
       attack.current = stage.current?.throwStar(shown) ?? new Promise((r) => setTimeout(r, 600));
     },
   };
-  const onDone = async (o: Outcome) => {
+  const onDone = async (o: Outcome, wrongTaps: number) => {
     await attack.current;
     if (retryLine.current) {
       retryLine.current = false;
       await say(L.tryAgain());
     }
     setBusy(false);
-    p.onAnswer(o);
+    p.onAnswer(o, wrongTaps);
   };
 
   const card = p.card;
@@ -207,7 +210,7 @@ export function NinjaShell(p: Props) {
           aria-label={boss ? `Captain Grumble: ${s.boss} hearts` : `Gloom Bots popped: ${s.popped}`}
         >
           <span className="hud-name">{boss ? 'Captain Grumble' : 'Gloom Bots'}</span>
-          {boss ? <Hearts n={s.boss} max={BOSS_HEARTS} /> : <span className="hearts">💥 {s.popped}</span>}
+          {boss ? <Hearts n={s.boss} max={s.bossMax} /> : <span className="hearts">💥 {s.popped}</span>}
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
           <span className="hud-name">Ninja Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>

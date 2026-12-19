@@ -1,7 +1,17 @@
 import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
-import { buildQueue, newCard, newSoundsAllowed, type Card, type QueueItem } from './scheduler';
+import {
+  applyOutcome,
+  buildQueue,
+  giveUpPlace,
+  newCard,
+  newSoundsAllowed,
+  returnMissed,
+  type Card,
+  type Outcome,
+  type QueueItem,
+} from './scheduler';
 
 /** A sticker placed on the scene. x and y are percentages of the scene's size. */
 export interface Placed {
@@ -56,6 +66,7 @@ export interface SessionPlan {
   cards: Record<string, Card>;
 }
 
+/** The most questions one round asks, missed cards coming back and bonus sounds included. */
 export const SESSION_QUESTIONS = 10;
 /** Pause new sounds while this many introduced sounds are still weak (box 0 or 1). */
 const MAX_WEAK_BEFORE_PAUSE = 3;
@@ -126,4 +137,107 @@ export function bonusSound(
   if (weak - metNow >= MAX_WEAK_BEFORE_PAUSE) return null;
   const known = introducedLetters(cards);
   return SOUND_ORDER.find((l) => !known.has(l) && !meet.includes(l)) ?? null;
+}
+
+/** A round being played: one press of play, from its plan to its last question. */
+export interface Round {
+  plan: SessionPlan;
+  /** The question on screen, or null once the round is over. */
+  current: QueueItem | null;
+  /** Questions waiting after the one on screen, in order. */
+  queue: QueueItem[];
+  /** Questions answered so far. */
+  asked: number;
+  /** The most questions this round asks: SESSION_QUESTIONS, or fewer once closeRound fixed it. */
+  limit: number;
+  /** Cards whose first answer this round was clean. */
+  clean: number;
+  /** Cards whose first answer this round moved their box. */
+  scored: string[];
+  /** Clean answers in a row, toward a bonus sound. */
+  streak: number;
+  /** Bonus sounds met this round. */
+  bonus: number;
+  /**
+   * Cards missed this round and not answered right since, with the session
+   * their first answer made them due: until put right they are due next round.
+   */
+  owed: Record<string, number>;
+}
+
+export function startRound(plan: SessionPlan): Round {
+  const [current = null, ...queue] = plan.queue;
+  return { plan, current, queue, asked: 0, limit: SESSION_QUESTIONS, clean: 0, scored: [], streak: 0, bonus: 0, owed: {} };
+}
+
+/** Questions still to ask, the one on screen included. */
+export function questionsLeft(r: Round): number {
+  return r.queue.length + (r.current ? 1 : 0);
+}
+
+/** No question joins the round any more: a missed card comes back only in place of a planned one. */
+export function closeRound(r: Round): Round {
+  return { ...r, limit: r.asked + questionsLeft(r) };
+}
+
+/**
+ * Answer the question on screen and put the next one up. `wrongTaps` counts
+ * the wrong taps before the right one: with none, the card is done for the
+ * round, however slow; with any, it comes back (returnMissed). `outcome`
+ * moves the card's box, on its first answer of the round only.
+ * Returns the bonus sound to meet before the next question, if one was earned.
+ */
+export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { round: Round; bonus: string | null } {
+  const item = r.current;
+  if (!item) return { round: r, bonus: null };
+  const { plan } = r;
+  const id = item.cardId;
+  let cards = plan.cards;
+  let { clean, scored, streak, bonus } = r;
+  const owed = { ...r.owed };
+  const asked = r.asked + 1;
+  const room = r.limit - asked;
+  const isNew = (cardId: string) => !cards[cardId].seen;
+  const due = (session: number) => {
+    cards = { ...cards, [id]: { ...cards[id], dueSession: session } };
+  };
+
+  if (!scored.includes(id)) {
+    scored = [...scored, id];
+    if (outcome === 'clean') clean++;
+    cards = { ...cards, [id]: applyOutcome(cards[id], outcome, plan.session) };
+  }
+  let queue = r.queue;
+  if (wrongTaps > 0) {
+    owed[id] ??= cards[id].dueSession;
+    due(plan.session + 1);
+    queue = returnMissed(queue, item, room, isNew);
+  } else if (id in owed) {
+    due(owed[id]);
+    delete owed[id];
+  }
+
+  // A run of clean answers moves on: meet the next sound now, not next round.
+  // Any slip resets the run. Its question comes next and counts toward the round.
+  streak = outcome === 'clean' ? streak + 1 : 0;
+  let meet = plan.meet;
+  let bonusFrom = plan.bonusFrom;
+  let sound = room > 0 ? bonusSound(cards, plan.meet, streak, bonus) : null;
+  const roomy = sound && (queue.length < room ? queue : giveUpPlace(queue, 0, isNew));
+  if (sound && roomy) {
+    bonus++;
+    streak = 0;
+    const c = cards[`sound:${sound}`] ?? newCard('sound', sound);
+    cards = { ...cards, [c.id]: c };
+    meet = [...meet, sound];
+    bonusFrom ??= plan.meet.length;
+    queue = [{ cardId: c.id, step: 0 }, ...roomy];
+  } else sound = null;
+
+  const [current = null, ...rest] = queue;
+  const next = cards === plan.cards && meet === plan.meet ? plan : { ...plan, cards, meet, bonusFrom };
+  return {
+    round: { plan: next, current, queue: rest, asked, limit: r.limit, clean, scored, streak, bonus, owed },
+    bonus: sound,
+  };
 }

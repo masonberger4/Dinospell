@@ -111,7 +111,8 @@ export function MeetSound({
 interface QuestionProps {
   card: Card;
   introduced: string[];
-  onDone: (outcome: Outcome) => void;
+  /** The answer's outcome, and how many wrong taps came before the right one. */
+  onDone: (outcome: Outcome, wrongTaps: number) => void;
   /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
   battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean) => void };
 }
@@ -123,7 +124,7 @@ interface QuestionProps {
 function useLadder(
   prompt: () => Promise<void>,
   hint: () => Promise<void>,
-  onDone: (o: Outcome) => void,
+  onDone: QuestionProps['onDone'],
   battle?: QuestionProps['battle'],
 ) {
   const [wrong, setWrong] = useState<string[]>([]);
@@ -161,7 +162,8 @@ function useLadder(
       const outcome = shown ? 'shown' : classify(wrong.length, performance.now() - start.current);
       const praise = L.praise(shown ? 'shown' : wrong.length ? 'tried' : 'clean');
       await say(praise);
-      onDone(outcome);
+      // A slow right answer is a hint for the boxes, but only a wrong tap brings the card back.
+      onDone(outcome, wrong.length);
       return;
     }
     beep.oops();

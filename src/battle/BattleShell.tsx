@@ -9,7 +9,7 @@ import type { ArenaHandle, Move } from '../three/views';
 import { beep, say, sfx } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS, type BattleState, type Opponent } from './battle';
-import { drawAttack, type AttackId } from './attacks';
+import { nextAttack } from './attacks';
 import { Hearts } from './Hearts';
 import { bumpLagMs } from '../three/look';
 
@@ -27,8 +27,8 @@ interface Props {
   card: Card | null;
   qKey: number;
   introduced: string[];
-  /** Report an answer once its attack has played. */
-  onAnswer: (o: Outcome) => void;
+  /** Report an answer and its wrong taps once its attack has played. */
+  onAnswer: (o: Outcome, wrongTaps: number) => void;
   onMiss: () => void;
   reward: Reward | null;
   onHome: () => void;
@@ -51,8 +51,6 @@ export function BattleShell(p: Props) {
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
   const shieldRef = useRef(p.state.shield);
-  // Every attack plays once before any repeats (see drawAttack).
-  const bag = useRef<{ left: AttackId[]; last: AttackId | null }>({ left: [], last: null });
 
   // Build the arena; the opponent stomps in on a fresh battle.
   useEffect(() => {
@@ -129,20 +127,15 @@ export function BattleShell(p: Props) {
     },
     onRight: (shown: boolean) => {
       if (!card) return;
-      let move: Move = 'team';
-      if (!shown) {
-        const d = drawAttack(bag.current.left, bag.current.last);
-        bag.current = { left: d.bag, last: d.id };
-        move = d.id;
-      }
+      const move: Move = shown ? 'team' : nextAttack();
       setBusy(true);
       attack.current = arena.current?.attack(move) ?? new Promise((r) => setTimeout(r, 600));
     },
   };
-  const onDone = async (o: Outcome) => {
+  const onDone = async (o: Outcome, wrongTaps: number) => {
     await attack.current;
     setBusy(false);
-    p.onAnswer(o);
+    p.onAnswer(o, wrongTaps);
   };
 
   const s = p.state;
