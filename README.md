@@ -3,7 +3,7 @@
 A phonics game that teaches a 4-year-old to read and spell, guided by Bip, a friendly robot dinosaur.
 
 - **Method:** systematic synthetic phonics, following the Letters and Sounds order with American pronunciation.
-- **Adaptive:** every skill is a card in a Leitner box (0–5). A round (one press of play) asks at most 10 questions. A card answered right is not asked again that round; a card answered with a wrong tap comes back after 2 other questions, and again until it is answered right or the round runs out, and a card never put right is due in the next round. Cards that needed help come back sooner in later rounds; strong cards drift out to every 15 sessions. See `src/engine/`.
+- **Adaptive:** every skill is a card in a Leitner box (0–5). A round (one press of play) asks at most 10 questions. A card answered right is not asked again that round; a card answered with a wrong tap comes back after 2 other questions, and again until it is answered right or the round runs out, and a card never put right is due in the next round. A sound shown on the Meet the sound screen is always asked before its round ends, so the next round does not meet it again as new. Cards that needed help come back sooner in later rounds; strong cards drift out to every 15 sessions. See `src/engine/`.
 - **Private:** progress is saved only in this browser (IndexedDB). The grown-ups page (press and hold the gear for 3 seconds) has backup and restore.
 
 ## Play

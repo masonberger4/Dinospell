@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyOutcome, buildQueue, classify, newCard, newSoundsAllowed, returnMissed, weakest, type QueueItem } from './scheduler';
+import { applyOutcome, buildQueue, classify, newCard, newSoundsAllowed, returnMissed, weakest, type Planned, type QueueItem } from './scheduler';
 import { bonusSound, emptyProgress, planSession, type Progress } from './session';
 
 const seeded = (seed = 1) => () => {
@@ -50,28 +50,35 @@ describe('returnMissed (a missed card comes back in the same round)', () => {
   const waiting = (cards: string[], step = 0) => cards.map((cardId) => ({ cardId, step }));
   const q = waiting(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
   const x = { cardId: 'x', step: 0 };
-  /** a, b, c and d are review cards; e, f and g are new this round. */
-  const isNew = (id: string) => ['e', 'f', 'g'].includes(id);
+  /** a, b, c and d are review cards; e, f and g are words new this round; m and n are sounds met this round. */
+  const planned = (id: string): Planned => (['e', 'f', 'g'].includes(id) ? 'new' : ['m', 'n'].includes(id) ? 'met' : 'review');
   it('comes back after 2 other questions while the round has room', () => {
-    expect(ids(returnMissed(q, x, 9, isNew))).toEqual(['a', 'b', 'x', 'c', 'd', 'e', 'f', 'g']);
+    expect(ids(returnMissed(q, x, 9, planned))).toEqual(['a', 'b', 'x', 'c', 'd', 'e', 'f', 'g']);
   });
   it('comes back after 1 other question when only 1 more fits', () => {
-    expect(ids(returnMissed(waiting(['a']), x, 9, isNew))).toEqual(['a', 'x']);
-    expect(ids(returnMissed(waiting(['a', 'b']), x, 2, isNew))).toEqual(['a', 'x']);
+    expect(ids(returnMissed(waiting(['a']), x, 9, planned))).toEqual(['a', 'x']);
+    expect(ids(returnMissed(waiting(['a', 'b']), x, 2, planned))).toEqual(['a', 'x']);
   });
-  it('in a full round, takes the place of the last review card waiting, then of the last new card', () => {
-    expect(ids(returnMissed(q, x, 7, isNew))).toEqual(['a', 'b', 'x', 'c', 'e', 'f', 'g']);
+  it('in a full round, takes the place of the last review card waiting, then of the last new word', () => {
+    expect(ids(returnMissed(q, x, 7, planned))).toEqual(['a', 'b', 'x', 'c', 'e', 'f', 'g']);
     const allNew = waiting(['e', 'f', 'g']);
-    expect(ids(returnMissed(allNew, x, 3, isNew))).toEqual(['e', 'f', 'x']);
+    expect(ids(returnMissed(allNew, x, 3, planned))).toEqual(['e', 'f', 'x']);
+  });
+  // Asked for: a sound shown on the Meet the sound screen is asked that round,
+  // not met again as new in the next round.
+  it('never takes the place of a sound met this round, even when it waits last', () => {
+    expect(ids(returnMissed(waiting(['e', 'm', 'f', 'n']), x, 4, planned))).toEqual(['e', 'm', 'x', 'n']);
+    const metOnly = waiting(['e', 'm', 'n']);
+    expect(returnMissed(metOnly, x, 3, planned)).toEqual(metOnly);
   });
   it('is not asked again when no question fits between, or no planned question can give up its place', () => {
-    expect(returnMissed([], x, 9, isNew)).toEqual([]);
-    expect(returnMissed(waiting(['a']), x, 1, isNew)).toEqual(waiting(['a']));
+    expect(returnMissed([], x, 9, planned)).toEqual([]);
+    expect(returnMissed(waiting(['a']), x, 1, planned)).toEqual(waiting(['a']));
     const returns = waiting(['a', 'b', 'c'], 1);
-    expect(returnMissed(returns, x, 3, isNew)).toEqual(returns);
+    expect(returnMissed(returns, x, 3, planned)).toEqual(returns);
   });
   it('a card missed again on its return comes back again the same way', () => {
-    expect(returnMissed(q, { cardId: 'x', step: 1 }, 9, isNew)[2]).toEqual({ cardId: 'x', step: 2 });
+    expect(returnMissed(q, { cardId: 'x', step: 1 }, 9, planned)[2]).toEqual({ cardId: 'x', step: 2 });
   });
 });
 
