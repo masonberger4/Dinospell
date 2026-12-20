@@ -49,9 +49,21 @@ vi.mock('./audio', () => {
     sfx: Object.fromEntries(names.map((n) => [n, vi.fn()])),
   };
 });
-// No WebGL here: the battles take their flat-drawing path, as on a device without it.
-vi.mock('./components/Bip', () => ({ Bip: () => null, load3d: () => Promise.reject(new Error('no webgl in test')) }));
-vi.mock('./three/ninja', () => ({}));
+// No WebGL here: the battles take their flat-drawing path, as on a device without it,
+// unless a test turns on the stand-in Ninja Bip arena, which counts the arenas built
+// and finishes each of its moves at once.
+const arena = vi.hoisted(() => ({ webgl: false, built: 0 }));
+vi.mock('./components/Bip', () => ({
+  Bip: () => null,
+  load3d: () => (arena.webgl ? Promise.resolve({ webglOk: () => true }) : Promise.reject(new Error('no webgl in test'))),
+}));
+vi.mock('./three/ninja', () => ({
+  showNinja: () => {
+    arena.built++;
+    const move = () => Promise.resolve();
+    return { setShield() {}, setMood() {}, unmount() {}, botIn: move, bossIn: move, bossAway: move, bossCheer: move, cheer: move, bump: move, throwStar: move };
+  },
+}));
 
 const { beep } = await import('./audio');
 const { MeetSound, SoundHunt, BlendIt } = await import('./components/Activities');
@@ -70,6 +82,8 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  arena.webgl = false;
+  arena.built = 0;
   voice.talking.length = 0;
   voice.log.length = 0;
   host = document.createElement('div');
@@ -320,6 +334,33 @@ describe('Ninja Bip', () => {
     await finishLine();
     expect(prize()?.classList.contains('prize-wait'), 'shown once the boss has gone').toBe(false);
     expect(beep.win).toHaveBeenCalledTimes(1);
+  });
+
+  // Intent (a defect: in `npm run dev` a mission built its 3D arena twice, and Bip began
+  // "Gloom Bots are rolling in!", was cut short and began it again). StrictMode as above.
+  const newMission = (
+    <StrictMode>
+      <NinjaShell {...ninjaProps} state={startNinja()} entered={false} card={card('sound', 's')} qKey={0} reward={null} />
+    </StrictMode>
+  );
+
+  it('in StrictMode, as npm run dev runs it: the arena is built once and the opening is said once', async () => {
+    arena.webgl = true;
+    await show(newMission);
+    expect(arena.built).toBe(1);
+    await finishLine();
+    await finishLine();
+    expect(voice.log).toEqual([
+      `say: ${label(L.ninjaIntro(NINJA_BOSSES[0]))}`,
+      `say: ${label(L.ninjaGo())}`,
+      `say: ${label(L.huntPrompt('s'))}`,
+    ]);
+  });
+
+  it('in StrictMode without WebGL: the opening is said once', async () => {
+    await show(newMission);
+    await finishLine();
+    expect(voice.log).toEqual([`say: ${label(L.ninjaIntro(NINJA_BOSSES[0]))}`, `say: ${label(L.huntPrompt('s'))}`]);
   });
 });
 
