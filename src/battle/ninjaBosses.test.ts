@@ -56,6 +56,7 @@ describe('picking the Ninja Bip boss', () => {
   it('a win records the boss beaten and last', () => {
     const r = recordNinjaWin(rec(3, { grumble: 3 }, 'grumble'), boss('stego'));
     expect(r).toEqual({ wins: 4, beaten: { grumble: 3, stego: 1 }, last: 'stego' });
+    expect(recordNinjaWin(r, boss('stego')).beaten).toEqual({ grumble: 3, stego: 2 });
   });
 
   it('Captain Grumble’s missions alternate arenas by win; each new boss has one home arena', () => {
