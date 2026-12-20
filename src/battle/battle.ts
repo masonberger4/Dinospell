@@ -86,8 +86,12 @@ export function hit(s: BattleState, done: number, left: number): BattleState {
   return { ...s, opp };
 }
 
-/** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. */
-export function pickOpponent(list: Opponent[], rec: BattleRecord, rand: () => number = Math.random): Opponent {
+/** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. Ninja Bip picks its bosses with it too. */
+export function pickOpponent<O extends { id: string; unlockAt: number; boss?: boolean }>(
+  list: O[],
+  rec: Pick<BattleRecord, 'wins' | 'beaten' | 'last'>,
+  rand: () => number = Math.random,
+): O {
   const open = list.filter((o) => !o.boss && o.unlockAt <= rec.wins);
   const fresh = open.find((o) => !rec.beaten[o.id]);
   if (fresh) return fresh;

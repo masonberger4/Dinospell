@@ -1,39 +1,30 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bake, ball, box, cone, cyl, flat, grp, limb, mat, prop, put, rbox, robotMats } from './kit';
-import { ease } from './look';
+import { backOut, ease, out3 as out, span } from './look';
 import { bip, eyes, type Face, type Mood, type Rig } from './models';
+import type { NinjaBossKind } from '../battle/ninjaBosses';
+import { bambooBot, bonk, chomp, goggle, lanternBot, poofBot, spinnerBot, stego, swoop, type Minion } from './ninjaCast';
 import { mount, type View } from './stage';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, starGeo } from './show';
 
-// Ninja Bip: Bip in a headband throws ninja stars at Gloom Bots, goofy little
-// grumpy robots on one wheel, until Captain Grumble flies in on his hover tub.
-// Gentle on purpose: bots pop into springs and bolts, Grumble is grumpy, not
+// Ninja Bip: Bip in a headband throws ninja stars at a boss's minions, goofy
+// little grumpy robots (Gloom Bots on one wheel; ninjaCast.ts has the others),
+// until the boss comes in: Captain Grumble flies in on his hover tub, the ninja
+// robot dinosaurs arrive in a puff of smoke (Swoop glides down).
+// Gentle on purpose: bots pop into harmless bits, bosses are grumpy, not
 // scary. All original characters.
 
 export type NinjaPlace = 'roof' | 'bamboo';
 
-/** An eye spot on the front of a head: a short dark tube with the eye on its end. */
-function goggle(head: T.Group, x: number, y: number, z: number, r: number, m: T.Material): T.Group {
-  put(head, new T.CylinderGeometry(r * 1.12, r * 1.12, 0.2, 18), m, x + 0.1, y, z).rotation.z = Math.PI / 2;
-  const g = grp(head, x - 0.005, y, z);
-  g.rotation.y = -Math.PI / 2;
-  return g;
-}
-
 // -------------------------------------------------------------- Gloom Bot
-interface Roller extends Rig {
-  /** Extra wheel turns while it rolls between spots. */
-  roll: { v: number };
-}
-
 // Deep blue with a gray rain cloud, on purpose: the rooftop is lavender and the
 // bamboo is light green, and with outlines off only color and lightness set a
 // bot apart from them. A light periwinkle bot vanishes into the lavender roof.
 const GLOOM = { plate: '#4a57c9', shade: '#3a46a8', dark: '#252c6e', cloud: '#8b95b5', tire: '#2e3440' };
 
 /** A Gloom Bot: a round blue robot on one wheel, one big grumpy eye and a little rain cloud. */
-function gloomBot(): Roller {
+export function gloomBot(): Minion {
   const M = robotMats(GLOOM.plate, GLOOM.shade, GLOOM.dark, GLOOM.cloud);
   const tire = mat(GLOOM.tire);
   const root = new T.Group();
@@ -90,7 +81,7 @@ function gloomBot(): Roller {
 
 // -------------------------------------------------------- Captain Grumble
 /** Captain Grumble: a grumpy round robot in a captain's hat, riding a hover tub. */
-function grumble(): Rig {
+export function grumble(): Rig {
   const P = robotMats('#9b6be0', '#7f52c4', '#5a3a96', '#e6dcf7');
   const gold = mat('#ffc94d');
   const silver = mat('#e3e7f0');
@@ -164,6 +155,15 @@ function grumble(): Rig {
     },
   };
 }
+
+const MINIONS: Record<NinjaBossKind, () => Minion> = {
+  grumble: gloomBot,
+  stego: spinnerBot,
+  swoop: lanternBot,
+  chomp: poofBot,
+  bonk: bambooBot,
+};
+const BOSSES: Record<NinjaBossKind, () => Rig> = { grumble, stego, swoop, chomp, bonk };
 
 // ------------------------------------------------------------ the scenes
 /** Merge a list of placed meshes of one material into one mesh: one draw call. */
@@ -319,17 +319,18 @@ function bambooScene(scene: T.Scene) {
 // --------------------------------------------------------------- the show
 export interface NinjaHandle {
   setMood(m: Mood): void;
-  /** The next Gloom Bot rolls up. With `more`, another one waits behind it. */
+  /** The next minion comes up. With `more`, another one waits behind it. */
   botIn(more: boolean): Promise<void>;
-  /** Bip throws a star at the bot or Captain Grumble. `team` = the answer was shown: a small gold star. */
+  /** Bip throws a star at the minion or the boss. `team` = the answer was shown: a small gold star. */
   throwStar(team: boolean): Promise<void>;
   /** A wrong tap: a bump on Bip. With the shield up, it bounces off. */
   bump(shield: boolean): Promise<void>;
-  grumbleIn(): Promise<void>;
-  /** Captain Grumble won this round: he bounces and cheers. */
-  grumbleCheer(): Promise<void>;
-  /** Captain Grumble is beaten: dizzy, he sets the tub down, waves and hops away. */
-  grumbleAway(): Promise<void>;
+  /** The boss comes in: Captain Grumble flies in, the others appear in a puff of smoke (Swoop glides down). */
+  bossIn(): Promise<void>;
+  /** The boss won this round: it bounces and cheers. */
+  bossCheer(): Promise<void>;
+  /** The boss is beaten: dizzy, it waves, then goes (Captain Grumble hops away, the others vanish in a puff of smoke). */
+  bossAway(): Promise<void>;
   cheer(): Promise<void>;
   setShield(on: boolean): void;
   unmount(): void;
@@ -383,10 +384,11 @@ function headband(head: T.Group): T.Group[] {
 }
 
 /**
- * The Ninja Bip stage. `start` says who is already on stage: nobody (a new
- * mission), a Gloom Bot, or Captain Grumble (coming back after a bonus sound).
+ * The Ninja Bip stage for a mission against the boss `kind`. `start` says who is
+ * already on stage: nobody (a new mission), a minion, or the boss (coming back
+ * after a bonus sound).
  */
-export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss'): NinjaHandle {
+export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind): NinjaHandle {
   const { scene, key, floor } = baseScene();
   if (place === 'roof') roofScene(scene);
   else bambooScene(scene);
@@ -415,14 +417,14 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const { fx, sparks, wait } = show;
 
   interface Bot {
-    rig: Roller;
+    rig: Minion;
     actor: Actor;
     at: T.Vector3;
     shadow: T.Mesh;
   }
   // Bots and the captain stand half turned to the player, so their faces show.
   const newBot = (at: T.Vector3): Bot => {
-    const rig = gloomBot();
+    const rig = MINIONS[kind]();
     const pos = at.clone();
     const actor = new Actor(rig, pos, 0.95, toBip);
     const shadow = blob(1.7);
@@ -441,9 +443,9 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   let front: Bot | null = null;
   let back: Bot | null = null;
 
-  const bossRig = grumble();
+  const bossRig = BOSSES[kind]();
   const boss = new Actor(bossRig, BOSS_AT.clone(), 0.95, toBip);
-  const bossShadow = blob(2.8);
+  const bossShadow = blob(kind === 'stego' || kind === 'bonk' ? 3.6 : 2.8);
   scene.add(bossRig.root, bossShadow);
   blobs.push(bossShadow);
   boss.gone = start !== 'boss';
@@ -460,39 +462,93 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     });
   };
 
-  /** A Gloom Bot pops into springs, bolts and plates that bounce on the ground. */
+  /** A round puff of smoke at `at` that swells and thins out: a boss arriving or leaving. */
+  const puff = (at: T.Vector3, size = 1, tint = '#f4f6fb') => {
+    const g = new T.Group();
+    const m = flat(tint, { transparent: true, depthWrite: false });
+    const balls = Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * Math.PI * 2;
+      const c = new T.Mesh(new T.SphereGeometry(0.42, 10, 7), m);
+      g.add(c);
+      return { c, a, up: 0.3 + (i % 3) * 0.35 };
+    });
+    g.position.copy(at);
+    return fx(0.8, g, (p) => {
+      for (const b of balls) {
+        const d = size * 1.1 * out(p);
+        b.c.position.set(Math.cos(b.a) * d, b.up * size * (0.4 + p), Math.sin(b.a) * d * 0.6);
+        b.c.scale.setScalar(size * (0.5 + p * 0.9));
+      }
+      m.opacity = 0.95 * (1 - p * p);
+    });
+  };
+
+  /** A minion pops into bits of its own: springs and bolts, stars, paper, smoke or bamboo rings. */
   const pop = (b: Bot) => {
     const at = b.actor.point(b.rig.chest);
     dropBot(b);
     const g = new T.Group();
-    const steel = mat('#d8dce0');
-    const plate = mat(GLOOM.plate);
-    const gloom = flat(GLOOM.cloud, { transparent: true });
-    const coil = Array.from({ length: 33 }, (_, i) => {
-      const a = (i / 32) * Math.PI * 2 * 4;
-      return new T.Vector3(Math.cos(a) * 0.12, (i / 32) * 0.44 - 0.22, Math.sin(a) * 0.12);
-    });
-    const helix = new T.TubeGeometry(new T.CatmullRomCurve3(coil), 48, 0.035, 5);
-    const parts: { m: T.Mesh; v: T.Vector3; spin: T.Vector3 }[] = [];
-    const add = (geo: T.BufferGeometry, m: T.Material, n: number) => {
+    const parts: { m: T.Mesh; v: T.Vector3; spin: T.Vector3; float: boolean }[] = [];
+    const add = (geo: T.BufferGeometry, m: T.Material, n: number, float = false) => {
       for (let i = 0; i < n; i++) {
         const mesh = new T.Mesh(geo, m);
         g.add(mesh);
         const v = new T.Vector3((Math.random() - 0.5) * 5, 3 + Math.random() * 3, (Math.random() - 0.5) * 3);
-        parts.push({ m: mesh, v, spin: new T.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12) });
+        if (float) v.set((Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 1.6);
+        parts.push({ m: mesh, v, spin: new T.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12), float });
       }
     };
-    add(helix, steel, 3);
-    add(new T.CylinderGeometry(0.09, 0.09, 0.16, 6), steel, 5);
-    add(new T.BoxGeometry(0.38, 0.07, 0.3), plate, 4);
-    add(new T.CircleGeometry(0.16, 16), flat('#ffd23f', { side: T.DoubleSide }), 1);
-    add(new T.SphereGeometry(0.19, 10, 8), gloom, 3);
+    const both = { side: T.DoubleSide };
+    // The material that thins out as the bits settle.
+    let fade: T.MeshBasicMaterial | null = null;
+    let spark = '#ffe27a';
+    if (kind === 'stego') {
+      add(starGeo(5, 0.2, 0.45), flat('#e5484d', both), 6);
+      add(starGeo(5, 0.16, 0.45), flat('#ffd23f', both), 6);
+      add(starGeo(5, 0.14, 0.45), flat('#e3e7f0', both), 3);
+    } else if (kind === 'swoop') {
+      add(new T.PlaneGeometry(0.3, 0.22), flat('#e5484d', both), 8);
+      add(new T.PlaneGeometry(0.22, 0.16), flat('#fff4e0', both), 5);
+      add(new T.CylinderGeometry(0.06, 0.06, 0.18, 6), mat('#ffd23f'), 3);
+      spark = '#ff9f66';
+    } else if (kind === 'chomp') {
+      fade = flat('#f4f6fb', { transparent: true, depthWrite: false });
+      add(new T.SphereGeometry(0.3, 10, 7), fade, 9, true);
+      spark = '#ffffff';
+    } else if (kind === 'bonk') {
+      const ring = new T.TorusGeometry(0.22, 0.07, 6, 14);
+      add(ring, mat('#d7ea8f'), 4);
+      add(ring, mat('#5fbf45'), 3);
+      add(new T.ConeGeometry(0.14, 0.6, 4), mat('#4aa534'), 2);
+      add(new T.BoxGeometry(0.1, 0.1, 0.1), mat('#ffd23f'), 3);
+      spark = '#d7ea8f';
+    } else {
+      const steel = mat('#d8dce0');
+      const plate = mat(GLOOM.plate);
+      fade = flat(GLOOM.cloud, { transparent: true });
+      const coil = Array.from({ length: 33 }, (_, i) => {
+        const a = (i / 32) * Math.PI * 2 * 4;
+        return new T.Vector3(Math.cos(a) * 0.12, (i / 32) * 0.44 - 0.22, Math.sin(a) * 0.12);
+      });
+      const helix = new T.TubeGeometry(new T.CatmullRomCurve3(coil), 48, 0.035, 5);
+      add(helix, steel, 3);
+      add(new T.CylinderGeometry(0.09, 0.09, 0.16, 6), steel, 5);
+      add(new T.BoxGeometry(0.38, 0.07, 0.3), plate, 4);
+      add(new T.CircleGeometry(0.16, 16), flat('#ffd23f', { side: T.DoubleSide }), 1);
+      add(new T.SphereGeometry(0.19, 10, 8), fade, 3);
+    }
     g.position.copy(at);
     const ground = -at.y + 0.06;
-    const D = 1.6;
+    const D = kind === 'chomp' ? 1.0 : 1.6;
     fx(D, g, (p) => {
       const t = p * D;
       for (const pt of parts) {
+        if (pt.float) {
+          // Smoke drifts out and up and swells as it thins.
+          pt.m.position.set(pt.v.x * t * 0.9, pt.v.y * t * 0.8, pt.v.z * t * 0.9);
+          pt.m.scale.setScalar(0.5 + p * 1.1);
+          continue;
+        }
         // A drop and one bounce, then lie still and fade.
         let y = pt.v.y * t - 6 * t * t;
         if (y < ground) y = ground + Math.abs(Math.sin(t * 6)) * 0.25 * (1 - p);
@@ -500,9 +556,9 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
         pt.m.rotation.set(pt.spin.x * t, pt.spin.y * t, pt.spin.z * t);
         pt.m.scale.setScalar(p > 0.75 ? 1 - (p - 0.75) * 4 : 1);
       }
-      gloom.opacity = 1 - p;
+      if (fade) fade.opacity = 1 - p;
     });
-    sparks(at, '#ffe27a', 12, 4);
+    sparks(at, spark, 12, 4);
   };
 
   /** A spinning star from Bip's hand to a target. */
@@ -603,21 +659,63 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
       const who = !boss.gone ? boss : front?.actor;
       if (who) await bump(show, who, B, shield, shieldUp);
     },
-    async grumbleIn() {
-      // Any Gloom Bot still waiting rolls off: the captain is here.
+    async bossIn() {
+      // Any minion still waiting steps aside: the boss is here.
       if (back) {
         const b = back;
         back = null;
         dropBot(b);
       }
-      await boss.play('enter');
+      if (kind === 'grumble') return boss.play('enter');
+      const spot = BOSS_AT.clone().setY(1.1);
+      if (kind === 'swoop') {
+        // Swoop glides down from the sky on spread wings and lands in a squash.
+        await boss.pose(1.9, (p, r, fx) => {
+          const k = ease(span(p, 0, 0.85));
+          boss.move(r, -5 * (1 - k));
+          r.position.y += 9 * (1 - k) ** 1.5;
+          r.rotation.z = -0.35 * (1 - k);
+          boss.squash(r, Math.sin(Math.PI * span(p, 0.85, 1)) * 0.3);
+          fx.arms = 1 - k;
+          fx.walk = p * 2;
+        });
+        puff(spot, 0.7);
+        return;
+      }
+      // The others appear in a puff of smoke, springing up out of it.
+      puff(spot, 1.2);
+      await boss.pose(1.0, (p, r, fx) => {
+        boss.squash(r, Math.sin(Math.PI * span(p, 0.6, 1)) * 0.3);
+        r.scale.multiplyScalar(Math.max(0.001, backOut(span(p, 0.12, 0.6))));
+        r.position.y += Math.sin(Math.PI * span(p, 0.12, 0.6)) * 0.5;
+        fx.arms = 0;
+      });
     },
-    async grumbleCheer() {
+    async bossCheer() {
       await boss.play('hops');
     },
-    async grumbleAway() {
+    async bossAway() {
       show.dizzy(boss, 1.3);
-      await boss.play('defeat');
+      if (kind === 'grumble') return boss.play('defeat');
+      // Dizzy, a wave goodbye, then it vanishes in a puff of smoke.
+      const spot = boss.point(bossRig.chest);
+      show.wait(2.45).then(() => puff(spot, 1.3));
+      await boss.pose(2.8, (p, r, fx) => {
+        const t = p * 2.8;
+        if (t < 1.3) {
+          const k = 1 - span(t, 1.0, 1.3);
+          r.rotation.z = Math.sin(t * 7) * 0.13 * k;
+          r.rotation.x = Math.cos(t * 5.5) * 0.09 * k;
+          boss.move(r, Math.sin(t * 3.5) * 0.18 * k);
+          boss.look = 'dizzy';
+          return;
+        }
+        boss.look = 'bye';
+        boss.squash(r, Math.sin(Math.PI * span(t, 1.3, 1.55)) * 0.4);
+        fx.wave = Math.sin(Math.PI * span(t, 1.4, 2.4));
+        r.scale.multiplyScalar(1 - span(t, 2.5, 2.8));
+        if (p >= 1) boss.gone = true;
+      });
     },
     async cheer() {
       show.confetti(new T.Vector3(0, 0, 0));

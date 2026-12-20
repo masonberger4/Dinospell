@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Line, Speech } from './lines';
 import { L } from './lines';
 import { blendClip, showLetter } from './content';
+import { NINJA_BOSSES } from './battle/ninjaBosses';
 import type { Card } from './engine/scheduler';
 
 const voice = vi.hoisted(() => {
@@ -247,12 +248,12 @@ describe('Dino Battle', () => {
 
 describe('Ninja Bip', () => {
   const ninjaProps = {
-    place: 'roof' as const, left: 5, onEntered: vi.fn(), introduced, onAnswer: vi.fn(), onMiss: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
+    boss: NINJA_BOSSES[0], place: 'roof' as const, left: 5, onEntered: vi.fn(), introduced, onAnswer: vi.fn(), onMiss: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
   };
 
   it('while Bip talks: an answer can be pressed during "Gloom Bots are rolling in!"', async () => {
     await show(<NinjaShell {...ninjaProps} state={startNinja()} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
-    expect(saying()).toBe(label(L.ninjaIntro()));
+    expect(saying()).toBe(label(L.ninjaIntro(NINJA_BOSSES[0])));
     expect(tiles().length).toBeGreaterThan(0);
   });
 
@@ -261,14 +262,14 @@ describe('Ninja Bip', () => {
     await show(<NinjaShell {...ninjaProps} state={bots} entered card={card('sound', 's')} qKey={0} reward={null} />);
     const boss = { ...bots, phase: 'boss' as const, popped: 5, boss: 5, bossMax: 5 };
     await show(<NinjaShell {...ninjaProps} state={boss} entered card={card('sound', 't')} qKey={1} reward={null} />);
-    expect(saying()).toBe(label(L.grumbleIn()));
+    expect(saying()).toBe(label(L.bossIn(NINJA_BOSSES[0])));
     expect(tiles().length).toBeGreaterThan(0);
   });
 
   it('while Bip talks: Done and My picture are there while Captain Grumble says "I\'ll be back!"', async () => {
     const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
     await show(<NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);
-    expect(saying()).toBe(label(L.grumbleBye()));
+    expect(saying()).toBe(label(L.bossBye(NINJA_BOSSES[0])));
     expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
   });
 });

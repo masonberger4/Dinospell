@@ -3,10 +3,11 @@ import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon } 
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
-import { GRUMBLE_STICKER, Scene, Shop, STICKERS } from './components/Stickers';
+import { Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
 import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
+import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
 import { dinoTurn, ninjaTurn } from './battle/turns';
@@ -41,6 +42,7 @@ export default function App() {
   // Or one Ninja Bip mission. The ref is the latest state: answers and bumps
   // can come from a question rendered before the last change.
   const [game, setGame] = useState<Game>('dino');
+  const [ninjaBoss, setNinjaBoss] = useState<NinjaBoss>(NINJA_BOSSES[0]);
   const [ninja, setNinjaState] = useState<NinjaState>(startNinja);
   const ninjaRef = useRef(ninja);
   const setNinja = (n: NinjaState) => {
@@ -62,6 +64,7 @@ export default function App() {
     if (!progress) return;
     setGame(g);
     setNinja(startNinja());
+    setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
     const p = planSession(progress);
@@ -96,7 +99,7 @@ export default function App() {
     if (r.plan.cards !== before.plan.cards) saveProgress({ ...progress, cards: r.plan.cards });
     setRound(r);
     setQKey((k) => k + 1);
-    // The opponent falls, or Captain Grumble flies off, on the round's last question.
+    // The opponent falls, or the ninja boss leaves, on the round's last question.
     if (won || !r.current) return finish(r);
     if (bonus) {
       setMeetIdx(r.plan.meet.length - 1);
@@ -110,15 +113,15 @@ export default function App() {
     const scored = r.scored.length || 1;
     const earned = r.asked;
     // A win: a random sticker for the tray, plus stars for the shop. Beating
-    // Captain Grumble gives his own sticker, which nothing else gives.
+    // a boss gives its own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
-    const sticker = ninjaWin ? GRUMBLE_STICKER : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
+    const sticker = ninjaWin ? ninjaBoss.sticker : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards: plan.cards,
       tray: [...(progress.tray ?? []), sticker],
       battles: ninjaWin ? progress.battles : recordWin(progress.battles, opponent),
-      ninja: ninjaWin ? { wins: (progress.ninja ?? emptyNinja()).wins + 1 } : progress.ninja,
+      ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
       sessions: plan.session,
       lastAccuracy: clean / scored,
       stars: progress.stars + earned,
@@ -218,7 +221,8 @@ export default function App() {
       {screen === 'play' && plan && game === 'ninja' && (
         <NinjaShell
           key={plan.session}
-          place={(progress.ninja?.wins ?? 0) % 2 ? 'bamboo' : 'roof'}
+          boss={ninjaBoss}
+          place={bossArena(ninjaBoss, progress.ninja ?? emptyNinja())}
           state={ninja}
           left={round?.queue.length ?? 0}
           entered={entered}
