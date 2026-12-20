@@ -212,6 +212,11 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
     scored = [...scored, id];
     if (outcome === 'clean') clean++;
     cards = { ...cards, [id]: applyOutcome(cards[id], outcome, plan.session) };
+    if (wrongTaps === 0) {
+      // Right on the first tap, however slow: a slow answer keeps box 0 or 1, which would be due next round.
+      const c = cards[id];
+      cards = { ...cards, [id]: { ...c, rightRound: plan.session, dueSession: Math.max(c.dueSession, plan.session + 2) } };
+    }
   }
   let queue = r.queue;
   if (wrongTaps > 0) {

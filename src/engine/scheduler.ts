@@ -12,13 +12,14 @@ export interface Card {
   seen: boolean;
   right: number; // answered with no help
   helped: number; // needed a hint or the answer
+  rightRound?: number; // session of the last first-tap right answer, however slow
 }
 
 /** How an answer went. */
 export type Outcome = 'clean' | 'hint' | 'shown';
 
-/** Sessions until a card in each box comes back. Box 0 comes back next session, like box 1. */
-export const BOX_INTERVAL = [0, 1, 2, 4, 8, 15] as const;
+/** Sessions until a card in each box comes back. Box 0 (missed) comes back next session; box 1 skips one session so a right answer is not asked straight away. */
+export const BOX_INTERVAL = [0, 2, 2, 4, 8, 15] as const;
 export const MAX_BOX = 5;
 /** A right answer slower than this counts as needing a hint. */
 export const SLOW_MS = 8000;
@@ -145,7 +146,7 @@ export function buildQueue(
   };
   // Due cards, weakest box first (shuffled within a box).
   const due = shuffle(cards.filter((c) => isDue(c, session))).sort((a, b) => a.box - b.box);
-  const notDue = shuffle(cards.filter((c) => c.seen && !isDue(c, session) && c.box < MAX_BOX));
+  const notDue = shuffle(cards.filter((c) => c.seen && !isDue(c, session) && c.box < MAX_BOX && c.rightRound !== session - 1));
   const fresh = newIds.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
 
   const picked: Card[] = [];

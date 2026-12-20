@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyOutcome, buildQueue, classify, newCard, newSoundsAllowed, returnMissed, weakest, type Planned, type QueueItem } from './scheduler';
-import { bonusSound, emptyProgress, planSession, type Progress } from './session';
+import { answerRound, bonusSound, emptyProgress, planSession, startRound, type Progress } from './session';
 
 const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -19,12 +19,12 @@ describe('applyOutcome', () => {
     let c = newCard('sound', 's');
     c = applyOutcome(c, 'clean', 1);
     expect(c.box).toBe(1);
-    expect(c.dueSession).toBe(2);
-    c = applyOutcome(c, 'clean', 2);
+    expect(c.dueSession).toBe(3);
+    c = applyOutcome(c, 'clean', 3);
     expect(c.box).toBe(2);
-    expect(c.dueSession).toBe(4);
-    c = applyOutcome(c, 'clean', 4);
-    expect(c.dueSession).toBe(8);
+    expect(c.dueSession).toBe(5);
+    c = applyOutcome(c, 'clean', 5);
+    expect(c.dueSession).toBe(9);
   });
   it('a hint keeps the box', () => {
     const c = applyOutcome({ ...newCard('sound', 's'), box: 3, seen: true }, 'hint', 5);
@@ -114,6 +114,32 @@ describe('buildQueue', () => {
     const cards = [newCard('sound', 's'), newCard('sound', 'a')];
     const q = buildQueue(cards, 1, ['sound:s', 'sound:a'], 10, seeded());
     expect(q.map((i) => i.cardId).sort()).toEqual(['sound:a', 'sound:s']);
+  });
+});
+
+describe('right answers skip the next round (DINO-35 skip_next)', () => {
+  it('filler never picks a card answered right in the round before', () => {
+    const cards = [
+      { ...newCard('sound', 's'), seen: true, box: 2, dueSession: 6, rightRound: 4 },
+      { ...newCard('sound', 'a'), seen: true, box: 2, dueSession: 6, rightRound: 3 },
+    ];
+    const q = buildQueue(cards, 5, [], 10, seeded());
+    expect(q.map((i) => i.cardId)).toEqual(['sound:a']);
+  });
+});
+
+describe('a first-tap right answer, however slow, is due at least 2 rounds later', () => {
+  it.each([['clean'], ['hint']] as const)('%s with no wrong taps', (outcome) => {
+    const r = startRound(planSession(emptyProgress(), seeded()));
+    const id = r.current!.cardId;
+    const done = answerRound(r, outcome, 0).round.plan.cards[id];
+    expect(done.dueSession).toBeGreaterThanOrEqual(r.plan.session + 2);
+    expect(done.rightRound).toBe(r.plan.session);
+  });
+  it('a missed card is still due next round', () => {
+    const r = startRound(planSession(emptyProgress(), seeded()));
+    const id = r.current!.cardId;
+    expect(answerRound(r, 'hint', 1).round.plan.cards[id].dueSession).toBe(r.plan.session + 1);
   });
 });
 
