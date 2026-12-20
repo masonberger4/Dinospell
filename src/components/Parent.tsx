@@ -1,7 +1,7 @@
 import { useRef } from 'react';
-import { ALL_SOUNDS, showLetter } from '../content';
+import { ALL_SOUNDS, STAGES, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
-import type { Progress } from '../engine/session';
+import { readingStage, type Progress } from '../engine/session';
 import { exportProgress, importProgress, resetProgress } from '../storage';
 
 const BOX_LABEL = ['New', 'Weak', 'Shaky', 'Getting there', 'Strong', 'Mastered'];
@@ -19,6 +19,7 @@ export function Parent({
   const file = useRef<HTMLInputElement>(null);
   const cards = Object.values(progress.cards);
   const last = progress.history.slice(-5).reverse();
+  const reading = readingStage(progress.cards);
   return (
     <main className="parent">
       <h1>Grown-ups</h1>
@@ -44,6 +45,25 @@ export function Parent({
         <span className="cell box3">·</span> getting there <span className="cell box4">·</span> strong{' '}
         <span className="cell box5">·</span> mastered
       </p>
+
+      <h2>Words</h2>
+      <p>{reading === null ? 'No words met yet.' : `Reading stage ${reading} words now.`}</p>
+      {STAGES.map((st) => (
+        <div key={st.n} className="stage-words">
+          <span className="stage-name">Stage {st.n}</span>
+          <div className="grid">
+            {st.words.map((w) => {
+              const c = progress.cards[`read:${w}`];
+              const box = c?.seen ? c.box : -1;
+              return (
+                <div key={w} className={`cell word box${box}`} title={box < 0 ? 'Not met yet' : BOX_LABEL[box]}>
+                  {w}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
 
       <h2>Practise these off-screen</h2>
       <p>{weakest(cards, 10).map((c) => c.target).join(', ') || 'Nothing yet.'}</p>

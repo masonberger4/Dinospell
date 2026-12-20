@@ -314,6 +314,27 @@ header {
   background: #eee;
   color: #888;
 }
+.cell.word {
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 16px;
+}
+.stage-words {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.stage-name {
+  flex: 0 0 64px;
+  padding-top: 6px;
+  font-size: 14px;
+  color: #666;
+}
+.stage-words .grid {
+  gap: 6px;
+}
 .legend .cell {
   width: 18px;
   height: 18px;

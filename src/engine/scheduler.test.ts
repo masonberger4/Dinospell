@@ -10,7 +10,10 @@ const seeded = (seed = 1) => () => {
 describe('classify', () => {
   it('no wrong taps and quick is clean', () => expect(classify(0, 2000)).toBe('clean'));
   it('slow but right counts as a hint', () => expect(classify(0, 9000)).toBe('hint'));
-  it('one wrong tap is a hint', () => expect(classify(1, 1000)).toBe('hint'));
+  // The captain's ask: a child who reads right but slowly must still move on. Blend it passes slowIsHint false.
+  it('slow but right is clean when slowness does not count (Blend it)', () => expect(classify(0, 12000, false)).toBe('clean'));
+  it('a wrong tap is still a hint however slowness counts', () => expect(classify(1, 12000, false)).toBe('hint'));
+  it('one wrong tap is a hint',() => expect(classify(1, 1000)).toBe('hint'));
   it('two wrong taps means the answer was shown', () => expect(classify(2, 1000)).toBe('shown'));
 });
 
@@ -229,5 +232,14 @@ describe('content', () => {
       for (const w of st.words) expect(wordReady(w, known), `${w} in stage ${st.n}`).toBe(true);
     }
     expect(new Set(ALL_WORDS).size).toBeGreaterThan(90);
+  });
+  it('the consonants-together stage has 32 words after stage 8, 22 of them read with stage 1-5 sounds', () => {
+    const st = STAGES.find((s) => s.n === 9)!;
+    expect(STAGES.indexOf(st)).toBe(8);
+    expect(st.sounds).toEqual([]);
+    expect(st.words).toHaveLength(32);
+    expect(new Set(ALL_WORDS).size).toBe(ALL_WORDS.length);
+    const early = new Set(STAGES.filter((s) => s.n <= 5).flatMap((s) => s.sounds.map((x) => x.letter)));
+    expect(st.words.filter((w) => wordReady(w, early))).toHaveLength(22);
   });
 });
