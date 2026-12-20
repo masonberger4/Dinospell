@@ -1,18 +1,20 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { MAX_SCALE, MIN_SCALE, clampScale, previewSize, resizePlaced } from '../stickerSize';
 import type { Placed, Progress } from '../engine/session';
 import { beep, say } from '../audio';
 import { L } from '../lines';
 import { Bip } from './Bip';
+import { BonkSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
 
 export interface Sticker {
   id: string;
-  art: string;
+  /** An emoji, or a drawing sized in em that grows and shrinks with the font size like one. */
+  art: ReactNode;
   name: string;
   price: number;
 }
 
-const s = (art: string, name: string, price: number): Sticker => ({ id: name, art, name, price });
+const s = (art: ReactNode, name: string, price: number): Sticker => ({ id: name, art, name, price });
 
 /** The shop's stickers, cheapest first. Prices are in stars (about 1 star per question). */
 export const STICKERS: Sticker[] = [
@@ -51,8 +53,13 @@ export const STICKERS: Sticker[] = [
 ];
 
 /** Boss stickers: never in the shop, only won by beating that boss. */
-export const BOSS_STICKERS: Sticker[] = [s('🎖️', 'Captain Grumble medal', 0)];
-export const GRUMBLE_STICKER = BOSS_STICKERS[0].id;
+export const BOSS_STICKERS: Sticker[] = [
+  s('🎖️', 'Captain Grumble medal', 0),
+  s(<StegoSticker />, 'Sneaky Stego sticker', 0),
+  s(<SwoopSticker />, 'Swoop sticker', 0),
+  s(<ChompSticker />, 'Master Chomp sticker', 0),
+  s(<BonkSticker />, 'Bonk sticker', 0),
+];
 
 export const stickerById = (id: string) => STICKERS.find((x) => x.id === id) ?? BOSS_STICKERS.find((x) => x.id === id);
 

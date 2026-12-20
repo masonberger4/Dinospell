@@ -2,6 +2,7 @@
 // scripts/list-lines.ts lists them all so the voice clips can be made ahead of time.
 import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
 import { OPPONENTS } from './battle/dinoBattle';
+import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 
 export interface Line {
   text: string;
@@ -85,16 +86,23 @@ export const L = {
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
   // Ninja Bip
-  ninjaIntro: (): Line => ({ text: "Gloom Bots are rolling in! Ninja Bip, let's stop them!" }),
   ninjaGo: (): Line => ({ text: 'Tap the right answer to throw a star!' }),
-  grumbleIn: (): Line => ({ text: "Grr! Who popped my Gloom Bots? I'm Captain Grumble!" }),
-  /** Captain Grumble came with `hearts` hearts: 5 in a full round, fewer in a short one. */
-  grumbleGo: (hearts: number): Line => ({
-    text: hearts === 5 ? 'Five stars will beat Captain Grumble!' : 'Throw your stars to beat Captain Grumble!',
-  }),
   tryAgain: (): Line => ({ text: "Let's try again!" }),
-  grumbleBye: (): Line => ({ text: "Grr! I'll be back!" }),
-  ninjaWin: (): Line => ({ text: "You beat Captain Grumble! You won his special sticker!" }),
+  /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
+  ninjaIntro: (b: NinjaBoss): Line => ({
+    text: b.id === 'grumble' ? "Gloom Bots are rolling in! Ninja Bip, let's stop them!" : `${b.minions} are coming! Ninja Bip, let's stop them!`,
+  }),
+  bossIn: (b: NinjaBoss): Line => ({
+    text: b.id === 'grumble' ? "Grr! Who popped my Gloom Bots? I'm Captain Grumble!" : `Hi-yah! Who popped my ${b.minions}? I'm ${b.name}!`,
+  }),
+  /** The boss came with `hearts` hearts: 5 in a full round, fewer in a short one. */
+  bossGo: (b: NinjaBoss, hearts: number): Line => ({
+    text: hearts === 5 ? `Five stars will beat ${b.name}!` : `Throw your stars to beat ${b.name}!`,
+  }),
+  bossBye: (b: NinjaBoss): Line => ({ text: b.id === 'grumble' ? "Grr! I'll be back!" : "Hi-yah! I'll be back!" }),
+  ninjaWin: (b: NinjaBoss): Line => ({
+    text: b.id === 'grumble' ? 'You beat Captain Grumble! You won his special sticker!' : `You beat ${b.name}! You won the ${b.name} sticker!`,
+  }),
 };
 
 /** Max stars in one session that get a recorded finish line. */
@@ -112,7 +120,8 @@ export function allLines(): Line[] {
   out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize());
-  out.push(L.ninjaIntro(), L.ninjaGo(), L.grumbleIn(), L.grumbleGo(5), L.grumbleGo(1), L.tryAgain(), L.grumbleBye(), L.ninjaWin());
+  out.push(L.ninjaGo(), L.tryAgain());
+  for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.

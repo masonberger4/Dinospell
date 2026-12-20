@@ -10,11 +10,15 @@ import { BIP_HEARTS } from './battle';
 export const BOSS_HEARTS = 5;
 
 export interface NinjaRecord {
-  /** Missions won, so every Captain Grumble beaten. */
+  /** Missions won, against any boss. */
   wins: number;
+  /** Times each boss was beaten, by boss id (see ninjaBosses.ts). */
+  beaten: Record<string, number>;
+  /** The boss of the last mission won, so the next one is someone else. */
+  last?: string;
 }
 
-export const emptyNinja = (): NinjaRecord => ({ wins: 0 });
+export const emptyNinja = (): NinjaRecord => ({ wins: 0, beaten: {} });
 
 export interface NinjaState {
   phase: 'bots' | 'boss';

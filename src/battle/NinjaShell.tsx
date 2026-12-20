@@ -10,11 +10,13 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS } from './battle';
 import type { NinjaState } from './ninja';
+import type { NinjaBoss } from './ninjaBosses';
 import type { Reward } from './BattleShell';
 import { Hearts } from './Hearts';
 import { bumpLagMs } from '../three/look';
 
 interface Props {
+  boss: NinjaBoss;
   place: NinjaPlace;
   state: NinjaState;
   /** Questions still waiting after the one on screen. */
@@ -35,8 +37,8 @@ interface Props {
 const loadNinja = () => import('../three/ninja');
 
 /**
- * Ninja Bip: every right answer throws a star. Gloom Bots pop one by one, then
- * Captain Grumble flies in for the rest of the round (see ninjaHit). The
+ * Ninja Bip: every right answer throws a star. The boss's minions pop one by
+ * one, then the boss comes in for the rest of the round (see ninjaHit). The
  * learning engine still picks every question; this only turns answers into
  * stars and bumps.
  */
@@ -45,16 +47,16 @@ export function NinjaShell(p: Props) {
   const stage = useRef<NinjaHandle | null>(null);
   const [flat, setFlat] = useState(false);
   const [ready, setReady] = useState(p.entered);
-  // Captain Grumble is arriving: Bip waits to ask the question until he is done. A tap ends it.
+  // The boss is arriving: Bip waits to ask the question until it is done. A tap ends it.
   const [scene, setScene] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The prize's buttons come as soon as the mission is won; its picture waits for Grumble to leave.
+  // The prize's buttons come as soon as the mission is won; its picture waits for the boss to leave.
   const [showPrize, setShowPrize] = useState(false);
   const [prizeShown, setPrizeShown] = useState(false);
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
   const gone = useRef(false);
-  /** A tap ended the opening or Grumble's arrival talk. */
+  /** A tap ended the opening or the boss's arrival talk. */
   const introCut = useRef(false);
   const sceneCut = useRef(false);
   const entered = useRef(p.entered);
@@ -68,7 +70,7 @@ export function NinjaShell(p: Props) {
   const live = useRef(true);
   const s = p.state;
   const shieldRef = useRef(s.shield);
-  // Another Gloom Bot waits behind this one unless Captain Grumble comes after
+  // Another minion waits behind this one unless the boss comes after
   // this question: when the questions after it are no more than the bots popped by then.
   const moreRef = useRef(p.left > s.popped + 1);
   useEffect(() => {
@@ -82,14 +84,14 @@ export function NinjaShell(p: Props) {
       .then(async ([v, n]) => {
         if (!live.current || !el.current) return;
         if (!v.webglOk()) throw new Error('no webgl');
-        const h = n.showNinja(el.current, p.place, start);
+        const h = n.showNinja(el.current, p.place, start, p.boss.id);
         stage.current = h;
         h.setShield(shieldRef.current);
         if (p.entered) {
           if (s.phase === 'bots') h.botIn(moreRef.current);
           return;
         }
-        await say(L.ninjaIntro());
+        await say(L.ninjaIntro(p.boss));
         if (!live.current || introCut.current) return;
         sfx.whoosh();
         await h.botIn(moreRef.current);
@@ -101,7 +103,7 @@ export function NinjaShell(p: Props) {
         if (!live.current) return;
         setFlat(true);
         if (!p.entered) {
-          await say(L.ninjaIntro());
+          await say(L.ninjaIntro(p.boss));
           if (live.current && !introCut.current) finishIntro();
         }
       });
@@ -120,7 +122,7 @@ export function NinjaShell(p: Props) {
     stage.current?.setShield(s.shield);
   }, [s.shield]);
 
-  // A Gloom Bot popped: the next one rolls up.
+  // A minion popped: the next one rolls up.
   const popped = useRef(s.popped);
   useEffect(() => {
     if (s.popped === popped.current) return;
@@ -128,7 +130,7 @@ export function NinjaShell(p: Props) {
     if (s.phase === 'bots') stage.current?.botIn(moreRef.current);
   }, [s.popped, s.phase]);
 
-  // The last Gloom Bot popped: Captain Grumble flies in.
+  // The last minion popped: the boss comes in.
   const phase = useRef(s.phase);
   useEffect(() => {
     if (s.phase === phase.current) return;
@@ -138,16 +140,16 @@ export function NinjaShell(p: Props) {
     setScene(true);
     (async () => {
       sfx.stomp();
-      await stage.current?.grumbleIn();
+      await stage.current?.bossIn();
       if (!live.current || sceneCut.current) return;
-      await say(L.grumbleIn());
+      await say(L.bossIn(p.boss));
       if (!live.current || sceneCut.current) return;
-      await say(L.grumbleGo(s.bossMax));
+      await say(L.bossGo(p.boss, s.bossMax));
       if (live.current && !sceneCut.current) setScene(false);
     })();
-  }, [s.phase, s.bossMax]);
+  }, [s.phase, s.bossMax, p.boss]);
 
-  // Bip ran out of hearts: Captain Grumble bounces about, Bip's hearts fill up
+  // Bip ran out of hearts: the boss bounces about, Bip's hearts fill up
   // again, and the round goes on. "Let's try again!" waits for this
   // question's answer so it never talks over the hint.
   const retries = useRef(s.retries);
@@ -155,10 +157,10 @@ export function NinjaShell(p: Props) {
     if (s.retries === retries.current) return;
     retries.current = s.retries;
     retryLine.current = true;
-    stage.current?.grumbleCheer();
+    stage.current?.bossCheer();
   }, [s.retries]);
 
-  // Captain Grumble is beaten: away he flies, then the prize.
+  // The boss is beaten: away it goes, then the prize.
   useEffect(() => {
     if (!s.won || !p.reward || ended.current) return;
     ended.current = true;
@@ -166,19 +168,19 @@ export function NinjaShell(p: Props) {
     (async () => {
       await attack.current;
       sfx.hit();
-      const away = stage.current?.grumbleAway();
-      await say(L.grumbleBye());
+      const away = stage.current?.bossAway();
+      await say(L.bossBye(p.boss));
       await away;
       if (gone.current) return;
       beep.win();
       stage.current?.cheer();
       setPrizeShown(true);
       sfx.sparkle();
-      await say(L.ninjaWin());
+      await say(L.ninjaWin(p.boss));
       if (gone.current) return;
       await say(L.finish(p.reward!.stars));
     })();
-  }, [s.won, p.reward]);
+  }, [s.won, p.reward, p.boss]);
 
   const onMood = useCallback((m: Mood) => stage.current?.setMood(m), []);
   const battle = {
@@ -228,9 +230,9 @@ export function NinjaShell(p: Props) {
         )}
         <div
           className="hud hud-opp"
-          aria-label={boss ? `Captain Grumble: ${s.boss} hearts` : `Gloom Bots popped: ${s.popped}`}
+          aria-label={boss ? `${p.boss.name}: ${s.boss} hearts` : `${p.boss.minions} popped: ${s.popped}`}
         >
-          <span className="hud-name">{boss ? 'Captain Grumble' : 'Gloom Bots'}</span>
+          <span className="hud-name">{boss ? p.boss.name : p.boss.minions}</span>
           {boss ? <Hearts n={s.boss} max={s.bossMax} /> : <span className="hearts">💥 {s.popped}</span>}
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>

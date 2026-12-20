@@ -1,6 +1,7 @@
 import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
+import { loadNinja } from '../battle/ninjaBosses';
 import {
   applyOutcome,
   buildQueue,
@@ -53,8 +54,11 @@ export function emptyProgress(): Progress {
 }
 
 /** Bring saved progress from an older version up to date, keeping everything. */
-export function migrate(p: Omit<Progress, 'version' | 'battles'> & { version: number; battles?: BattleRecord }): Progress {
-  return { ...p, version: 2, battles: p.battles ?? emptyRecord() };
+export function migrate(
+  p: Omit<Progress, 'version' | 'battles' | 'ninja'> & { version: number; battles?: BattleRecord; ninja?: unknown },
+): Progress {
+  const { ninja, ...rest } = p;
+  return { ...rest, version: 2, battles: p.battles ?? emptyRecord(), ...(ninja ? { ninja: loadNinja(ninja) } : {}) };
 }
 
 export interface SessionPlan {
