@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ALL_SOUNDS, STAGES, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
 import { readingStage, type Progress } from '../engine/session';
+import { needsHomeScreenSteps, SHARE_STEP, shareRoute } from '../fullscreen';
 import { exportProgress, importProgress, resetProgress } from '../storage';
 
 const BOX_LABEL = ['New', 'Weak', 'Shaky', 'Getting there', 'Strong', 'Mastered'];
@@ -89,6 +90,22 @@ export function Parent({
           ))}
         </tbody>
       </table>
+
+      {needsHomeScreenSteps() && (
+        <section className="fs-steps" aria-label="Full screen steps">
+          <h2>Full screen</h2>
+          <p>This browser cannot make Dinospell full screen. Adding it to the Home Screen opens it with no browser bars.</p>
+          <ol>
+            <li>{SHARE_STEP[shareRoute()]}</li>
+            <li>Tap Add to Home Screen, then tap Add.</li>
+            <li>Open Dinospell from its new icon on the Home Screen.</li>
+          </ol>
+          <p>
+            The Home Screen app keeps its own progress, separate from this browser. Use Download backup here first,
+            then Restore backup inside the Home Screen app (both are under Backup below).
+          </p>
+        </section>
+      )}
 
       <h2>Backup</h2>
       <p>Progress is saved only in this browser on this computer.</p>
