@@ -82,10 +82,14 @@ export function NinjaShell(p: Props) {
     // React's StrictMode (npm run dev) unmounts and mounts again on the first
     // render, so a flag set by the cleanup below must be cleared here.
     gone.current = false;
+    // This mount's loading checks its own flag, not live: StrictMode's second mount
+    // sets live again before the first mount's loading ends, and that loading would
+    // then build a second arena and start the opening again.
+    let mine = true;
     const start = !p.entered ? 'none' : s.phase === 'boss' ? 'boss' : 'bot';
     Promise.all([load3d(), loadNinja()])
       .then(async ([v, n]) => {
-        if (!live.current || !el.current) return;
+        if (!mine || !el.current) return;
         if (!v.webglOk()) throw new Error('no webgl');
         const h = n.showNinja(el.current, p.place, start, p.boss.id);
         stage.current = h;
@@ -95,22 +99,23 @@ export function NinjaShell(p: Props) {
           return;
         }
         await say(L.ninjaIntro(p.boss));
-        if (!live.current || introCut.current) return;
+        if (!mine || introCut.current) return;
         sfx.whoosh();
         await h.botIn(moreRef.current);
-        if (!live.current || introCut.current) return;
+        if (!mine || introCut.current) return;
         await say(L.ninjaGo());
-        if (live.current && !introCut.current) finishIntro();
+        if (mine && !introCut.current) finishIntro();
       })
       .catch(async () => {
-        if (!live.current) return;
+        if (!mine) return;
         setFlat(true);
         if (!p.entered) {
           await say(L.ninjaIntro(p.boss));
-          if (live.current && !introCut.current) finishIntro();
+          if (mine && !introCut.current) finishIntro();
         }
       });
     return () => {
+      mine = false;
       live.current = false;
       gone.current = true;
       stopSpeaking();
