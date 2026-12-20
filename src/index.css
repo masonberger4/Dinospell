@@ -894,3 +894,189 @@ header {
 .prize-wait button {
   pointer-events: auto;
 }
+
+/* ---------- Letter train ---------- */
+.play-train {
+  background: #2bb5b5;
+  box-shadow: 0 10px 0 #1e9c9c;
+  animation-delay: 0.8s;
+}
+.play-train:active {
+  box-shadow: 0 4px 0 #1e9c9c;
+}
+.train {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.train-map {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.08);
+}
+.train-map .stop {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 4px solid var(--teal);
+  background: #fff;
+  transition: background 0.4s;
+}
+.train-map .stop.passed {
+  background: var(--teal);
+}
+.train-map .stop.here {
+  background: var(--sun);
+  border-color: var(--coral);
+}
+.train-map .station svg {
+  width: 44px;
+  height: 44px;
+}
+.train-play {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+.track {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 8px;
+  margin-bottom: -12px;
+}
+.train-play.leaving .track {
+  animation: chug-off 1.4s ease-in forwards;
+}
+@keyframes chug-off {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-130vw);
+  }
+}
+.engine {
+  transform: scaleX(-1);
+  margin-right: 4px;
+  margin-bottom: 2px;
+}
+.flatcar {
+  width: min(110px, 14vw);
+  height: min(110px, 14vw);
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 5px dashed #9bb;
+  border-bottom: 14px solid #6b7a8f;
+  background: rgba(255, 255, 255, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.flatcar.filled {
+  border-style: solid;
+  border-color: var(--teal);
+  border-bottom-color: #6b7a8f;
+  background: #fff;
+  animation: clank 0.3s ease-out;
+}
+.flatcar.lit {
+  background: var(--sun);
+  transform: translateY(-10px);
+}
+.flatcar.together-0 {
+  border-top-color: var(--coral);
+}
+.flatcar.together-1 {
+  border-top-color: #5b4ba8;
+}
+.flatcar.together-2 {
+  border-top-color: #2f9e44;
+}
+.flatcar.together {
+  border-top-width: 10px;
+}
+.car-letter {
+  font-size: min(60px, 9vw);
+  font-weight: 800;
+  color: var(--ink);
+}
+@keyframes clank {
+  from {
+    transform: translateY(-40px) scale(1.15);
+  }
+}
+.rails {
+  height: 10px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, #6b7a8f 0 28px, transparent 28px 40px);
+  border-top: 4px solid #6b7a8f;
+}
+.yard {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 8px 0 16px;
+}
+.yard .replay {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.crates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 84px;
+}
+.tile.crate {
+  min-width: 96px;
+  height: 96px;
+  padding: 0 16px;
+  font-size: 64px;
+  border-radius: 18px;
+  border-color: #c98a3c;
+  background: #ffe4b5;
+  box-shadow: 0 8px 0 #a96f2a;
+}
+.tile.crate.bounce {
+  animation: bounce-back 0.5s ease-out;
+}
+.tile.crate.from-shed {
+  animation: from-shed 0.6s ease-out;
+}
+@keyframes bounce-back {
+  30% {
+    transform: translateY(-120px) rotate(-8deg);
+  }
+  60% {
+    transform: translateY(-40px);
+  }
+}
+@keyframes from-shed {
+  from {
+    transform: translateX(120px) scale(0.4);
+    opacity: 0;
+  }
+}

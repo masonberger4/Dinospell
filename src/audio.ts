@@ -205,6 +205,16 @@ export const sfx = {
     slide(300, 900, 0, 0.18, 'sine', 0.1);
     slide(900, 300, 0.2, 0.2, 'sine', 0.08);
   },
+  clank: () => {
+    tone(180, 0, 0.1, 'square', 0.08);
+    tone(1100, 0, 0.07, 'triangle', 0.06);
+    slide(300, 90, 0.02, 0.12, 'sine', 0.12);
+  },
+  chug: () => [0, 0.22, 0.44, 0.66].forEach((t) => slide(220, 90, t, 0.12, 'sawtooth', 0.05)),
+  whistle: () => {
+    slide(900, 1200, 0, 0.18, 'sine', 0.08);
+    slide(1200, 1000, 0.18, 0.5, 'sine', 0.08);
+  },
   thunder: () => {
     slide(900, 200, 0, 0.12, 'sawtooth', 0.05);
     slide(1200, 150, 0.12, 0.15, 'sawtooth', 0.05);

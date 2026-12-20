@@ -95,7 +95,10 @@ export function readingStage(cards: Record<string, Card>): number | null {
   return stages.length ? Math.max(...stages) : null;
 }
 
-export function planSession(progress: Progress, rand: () => number = Math.random): SessionPlan {
+/** What a round asks: Sound hunt and Blend it (`mixed`, Dino Battle and Ninja Bip), or sound and spelling cards (`train`, Letter train). */
+export type RoundMode = 'mixed' | 'train';
+
+export function planSession(progress: Progress, rand: () => number = Math.random, mode: RoundMode = 'mixed'): SessionPlan {
   const session = progress.sessions + 1;
   const cards: Record<string, Card> = { ...progress.cards };
   const introduced = introducedLetters(cards);
@@ -116,17 +119,21 @@ export function planSession(progress: Progress, rand: () => number = Math.random
 
   // New words use only sounds met in earlier sessions, so blending builds on known ground.
   // The newest stage goes first, so a harder word comes as soon as its sounds are met; the
-  // older words still come later, a stage at a time.
+  // older words still come later, a stage at a time. A train round opens words for spelling
+  // by the same rule, each word's spelling card kept apart from its reading card.
+  const wordKind = mode === 'train' ? 'spell' : 'read';
   const readyWords = WORDS_NEWEST_FIRST.filter(
-    (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`read:${w}`]?.seen,
+    (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`${wordKind}:${w}`]?.seen,
   );
   for (const w of readyWords.slice(0, NEW_WORDS_PER_SESSION)) {
-    const c = cards[`read:${w}`] ?? newCard('read', w);
+    const c = cards[`${wordKind}:${w}`] ?? newCard(wordKind, w);
     cards[c.id] = c;
     newIds.push(c.id);
   }
 
-  const queue = buildQueue(Object.values(cards), session, newIds, SESSION_QUESTIONS, rand);
+  // Reading cards are asked only in mixed rounds, spelling cards only in train rounds.
+  const askable = Object.values(cards).filter((c) => (mode === 'train' ? c.kind !== 'read' : c.kind !== 'spell'));
+  const queue = buildQueue(askable, session, newIds, SESSION_QUESTIONS, rand);
   return { session, meet, queue, cards };
 }
 
@@ -173,6 +180,9 @@ export interface Round {
   clean: number;
   /** Cards whose first answer this round moved their box. */
   scored: string[];
+  /** Sound cards scored this round and how many were clean: a train round's lastAccuracy counts only these. */
+  soundScored: number;
+  soundClean: number;
   /** Clean answers in a row, toward a bonus sound. */
   streak: number;
   /** Bonus sounds met this round. */
@@ -186,7 +196,7 @@ export interface Round {
 
 export function startRound(plan: SessionPlan): Round {
   const [current = null, ...queue] = plan.queue;
-  return { plan, current, queue, asked: 0, limit: SESSION_QUESTIONS, clean: 0, scored: [], streak: 0, bonus: 0, owed: {} };
+  return { plan, current, queue, asked: 0, limit: SESSION_QUESTIONS, clean: 0, scored: [], soundScored: 0, soundClean: 0, streak: 0, bonus: 0, owed: {} };
 }
 
 /** Questions still to ask, the one on screen included. */
@@ -212,7 +222,7 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   const { plan } = r;
   const id = item.cardId;
   let cards = plan.cards;
-  let { clean, scored, streak, bonus } = r;
+  let { clean, scored, streak, bonus, soundScored, soundClean } = r;
   const owed = { ...r.owed };
   const asked = r.asked + 1;
   const room = r.limit - asked;
@@ -229,6 +239,10 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   if (!scored.includes(id)) {
     scored = [...scored, id];
     if (outcome === 'clean') clean++;
+    if (cards[id].kind === 'sound') {
+      soundScored++;
+      if (outcome === 'clean') soundClean++;
+    }
     cards = { ...cards, [id]: applyOutcome(cards[id], outcome, plan.session) };
     if (wrongTaps === 0) {
       // Right on the first tap, however slow: a slow answer keeps box 0 or 1, which would be due next round.
@@ -266,7 +280,7 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   const [current = null, ...rest] = queue;
   const next = cards === plan.cards && meet === plan.meet ? plan : { ...plan, cards, meet, bonusFrom };
   return {
-    round: { plan: next, current, queue: rest, asked, limit: r.limit, clean, scored, streak, bonus, owed },
+    round: { plan: next, current, queue: rest, asked, limit: r.limit, clean, scored, soundScored, soundClean, streak, bonus, owed },
     bonus: sound,
   };
 }

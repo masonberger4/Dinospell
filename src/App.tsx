@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon } from './components/Icons';
+import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
 import { Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
+import { TrainShell } from './train/TrainShell';
 import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
 import { dinoTurn, ninjaTurn } from './battle/turns';
 import type { Outcome } from './engine/scheduler';
-import { introducedLetters, planSession, startRound, type Progress, type Round } from './engine/session';
+import { answerRound, introducedLetters, planSession, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
@@ -21,7 +22,7 @@ import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
 /** The battle game a session is played as. */
-type Game = 'dino' | 'ninja';
+type Game = 'dino' | 'ninja' | 'train';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -67,7 +68,7 @@ export default function App() {
     setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
-    const p = planSession(progress);
+    const p = planSession(progress, Math.random, g === 'train' ? 'train' : 'mixed');
     setRound(startRound(p));
     startedAt.current = Date.now();
     setMeetIdx(0);
@@ -85,7 +86,11 @@ export default function App() {
     let r: Round;
     let bonus: string | null;
     let won: boolean;
-    if (game === 'ninja') {
+    if (game === 'train') {
+      // A train that leaves is the round's next question: it has no hearts to lose.
+      ({ round: r, bonus } = answerRound(before, outcome, wrongTaps));
+      won = !r.current;
+    } else if (game === 'ninja') {
       const t = ninjaTurn(before, ninjaRef.current, outcome, wrongTaps);
       setNinja(t.state);
       ({ round: r, bonus } = t);
@@ -115,15 +120,17 @@ export default function App() {
     // A win: a random sticker for the tray, plus stars for the shop. Beating
     // a boss gives its own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
+    const trainWin = game === 'train';
     const sticker = ninjaWin ? ninjaBoss.sticker : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards: plan.cards,
       tray: [...(progress.tray ?? []), sticker],
-      battles: ninjaWin ? progress.battles : recordWin(progress.battles, opponent),
+      battles: ninjaWin || trainWin ? progress.battles : recordWin(progress.battles, opponent),
       ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
       sessions: plan.session,
-      lastAccuracy: clean / scored,
+      // Only sound trains say how well sounds are known; with none, a slower spelling round leaves it as it was.
+      lastAccuracy: trainWin ? (r.soundScored ? r.soundClean / r.soundScored : progress.lastAccuracy) : clean / scored,
       stars: progress.stars + earned,
       history: [
         ...progress.history,
@@ -197,6 +204,9 @@ export default function App() {
             <button className="play play-ninja" onClick={() => startSession('ninja')} aria-label="Play Ninja Bip">
               <NinjaIcon />
             </button>
+            <button className="play play-train" onClick={() => startSession('train')} aria-label="Play Letter train">
+              <TrainIcon />
+            </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               <PictureIcon />
             </button>
@@ -209,7 +219,7 @@ export default function App() {
           key={plan.meet[meetIdx]}
           letter={plan.meet[meetIdx]}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
-          training={meetIdx === 0 && !entered}
+          training={game !== 'train' && meetIdx === 0 && !entered}
           onNext={() => {
             beep.tap();
             if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
@@ -232,6 +242,29 @@ export default function App() {
           introduced={introduced}
           onAnswer={answer}
           onMiss={() => setNinja(ninjaBump(ninjaRef.current).state)}
+          reward={reward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onScene={() => {
+            enterFullscreen();
+            goScene();
+          }}
+        />
+      )}
+
+      {screen === 'play' && plan && game === 'train' && (
+        <TrainShell
+          key={plan.session}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
+          asked={round?.asked ?? 0}
+          limit={round?.limit ?? 10}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          onAnswer={answer}
           reward={reward}
           onHome={() => {
             stopSpeaking();
