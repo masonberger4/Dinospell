@@ -12,7 +12,9 @@ Each clip is cut to the sound, leveled like scripts/import_recordings.py and giv
 fades. A vowel said after a stop ("buh") is cut to the 50 ms scripts/check_sounds.py allows.
 w is the take from Kitkit School's egg quiz game, said "wuh", cut 40 ms into its vowel: its
 letter-sound w is held with no vowel after it, which is the vowel oo, and is heard as "oo".
-Kitkit School's l, v and y are held and end without a vowel, so they need no such cut.
+y is the take from Kitkit School's bird game: its letter-sound y is held at the vowel of "ee"
+(F1 240 Hz, F2 2,900 Hz) and is heard as "ee"; the bird game's slides from there into a vowel.
+Kitkit School's l and v are held and end without a vowel, so they need no such cut.
 Nothing is stretched, pitch-shifted or filtered.
 
 A clip replaces the machine-made public/sounds/<clip>.mp3 only when every check in
@@ -63,6 +65,7 @@ CREDIT = {
 LETTER = "assets/localized/en-us/phonicvoice/{}_sound.m4a"
 WORD = "assets/localized/en-us/games/soundtrain/sounds/{}.m4a"
 EGG = "assets/localized/en-us/games/eggquiz/sounds/{}_sound.m4a"
+BIRD = "assets/localized/en-us/games/birdphonics/sounds/{}.m4a"
 # game clip: (file inside the app, its CRC-32 there, how it is cut).
 #   stop   said with a vowel after it (b, d, g and q): the vowel is cut to the tail check_sounds allows
 #   glide  w said with a vowel after it: cut a little way into the vowel
@@ -80,7 +83,7 @@ CLIPS = {
     "r": (LETTER.format("r"), 0x6621C00E, "whole"), "s": (LETTER.format("s"), 0x33A1048D, "whole"),
     "t": (LETTER.format("t"), 0x2791E28E, "whole"), "u": (LETTER.format("u"), 0xD8A88B8D, "whole"),
     "v": (LETTER.format("v"), 0xB8D8F4B0, "whole"), "w": (EGG.format("w"), 0x98D6108F, "glide"),
-    "ks": (LETTER.format("x"), 0xC91B356D, "whole"), "y": (LETTER.format("y"), 0x0D8A4A9E, "whole"),
+    "ks": (LETTER.format("x"), 0xC91B356D, "whole"), "y": (BIRD.format("y"), 0xD30AED7B, "whole"),
     "z": (LETTER.format("z"), 0xD662F16F, "whole"), "ch": (LETTER.format("ch"), 0x2A2BB916, "whole"),
     "sh": (LETTER.format("sh"), 0x96A4CF64, "whole"), "dh": (LETTER.format("th"), 0xD40F1B61, "whole"),
     "ai": (WORD.format("ai"), 0x84A5BC95, "whole"), "oa": (WORD.format("oa"), 0xDEA8A279, "whole"),
