@@ -67,6 +67,9 @@ export function BattleShell(p: Props) {
   // Build the arena; the opponent stomps in on a fresh battle.
   useEffect(() => {
     let live = true;
+    // React's StrictMode (npm run dev) unmounts and mounts again on the first
+    // render, so a flag set by the cleanup below must be cleared here.
+    gone.current = false;
     load3d()
       .then(async (v) => {
         if (!live || !el.current) return;

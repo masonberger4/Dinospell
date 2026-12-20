@@ -258,6 +258,38 @@ describe('Dino Battle', () => {
     expect(saying()).toBe(label(L.victory(o.name)));
     expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
   });
+
+  it('while Bip talks: pressing Done during "You beat ..." goes home, and the prize talk does not follow', async () => {
+    const o = OPPONENTS[0];
+    // As in App, Done swaps the battle for the home screen.
+    const home = () => root.render(<div />);
+    await show(
+      <BattleShell opponent={o} state={{ ...startBattle(o), opp: 0, won: true }} entered onEntered={vi.fn()} card={null} qKey={9}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={{ stars: 10, sticker: 'none' }} onHome={home} onScene={vi.fn()} />,
+    );
+    await press(host.querySelector('button[aria-label="Done"]'));
+    await finishLine();
+    expect(saying()).toBe('');
+  });
+
+  // Intent (a defect: in `npm run dev` the prize never showed its sticker and stars, while
+  // the production build did). The dev server runs the app in React's StrictMode
+  // (main.tsx), which mounts, unmounts and mounts again on the first render.
+  it('in StrictMode, as npm run dev runs it: the sticker and stars show once Bip says "You beat ..."', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <StrictMode>
+        <BattleShell opponent={o} state={{ ...startBattle(o), opp: 0, won: true }} entered onEntered={vi.fn()} card={null} qKey={9}
+          introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={{ stars: 10, sticker: 'none' }} onHome={vi.fn()} onScene={vi.fn()} />
+      </StrictMode>,
+    );
+    const prize = () => host.querySelector('.prize');
+    expect(saying()).toBe(label(L.victory(o.name)));
+    expect(prize()?.classList.contains('prize-wait'), 'hidden while the opponent leaves').toBe(true);
+    await finishLine();
+    expect(prize()?.classList.contains('prize-wait'), 'shown once the opponent has gone').toBe(false);
+    expect(saying()).toBe(label(L.prize()));
+  });
 });
 
 describe('Ninja Bip', () => {
