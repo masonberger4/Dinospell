@@ -272,3 +272,34 @@ describe('Ninja Bip', () => {
     expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
   });
 });
+
+// Intent (the captain's ask, "it doesn't seem like there is any progression to harder words or it is
+// just taking too long"): a right first tap in Blend it counts as clean however slow, while a slow
+// right tap in Sound hunt stays a hint.
+describe('a right first tap 12 seconds after the prompt', () => {
+  const answerAfter12s = async (el: ReactElement, rightText: string) => {
+    let t = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      await show(el);
+      await finishLine();
+      t = 12000;
+      await press(tile(rightText));
+      await finishLine();
+    } finally {
+      clock.mockRestore();
+    }
+  };
+
+  it('counts as clean in Blend it', async () => {
+    const onDone = vi.fn();
+    await answerAfter12s(<BlendIt card={card('read', 'sat')} introduced={introduced} onDone={onDone} />, 'sat');
+    expect(onDone).toHaveBeenCalledWith('clean', 0);
+  });
+
+  it('still counts as a hint in Sound hunt', async () => {
+    const onDone = vi.fn();
+    await answerAfter12s(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={onDone} />, showLetter('s'));
+    expect(onDone).toHaveBeenCalledWith('hint', 0);
+  });
+});

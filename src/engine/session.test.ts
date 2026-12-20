@@ -58,4 +58,10 @@ describe('readingStage', () => {
     expect(readingStage(progressWith(3, ['sat', 'dog']).cards)).toBe(3);
     expect(readingStage(progressWith(8, ['sat', 'stop']).cards)).toBe(9);
   });
+
+  // Backups are restored unchecked, and the grown-ups page (backup, reset) must still open.
+  it('skips a saved word that is no longer in the content', () => {
+    expect(readingStage(progressWith(3, ['sat', 'zzyzx']).cards)).toBe(1);
+    expect(readingStage(progressWith(3, ['zzyzx']).cards)).toBeNull();
+  });
 });

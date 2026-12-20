@@ -1,4 +1,4 @@
-import { SOUND_ORDER, WORDS_NEWEST_FIRST, stageOf, stageOpen, wordReady } from '../content';
+import { SOUND_ORDER, STAGES, WORDS_NEWEST_FIRST, stageOf, stageOpen, wordReady } from '../content';
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
 import {
@@ -83,8 +83,12 @@ export function introducedLetters(cards: Record<string, Card>): Set<string> {
 
 /** The newest stage the child has met a word of, or null before the first word. */
 export function readingStage(cards: Record<string, Card>): number | null {
-  const met = Object.values(cards).filter((c) => c.kind === 'read' && c.seen);
-  return met.length ? Math.max(...met.map((c) => stageOf(c.target).n)) : null;
+  // A saved word no longer in the content (an edited list, a restored backup) has no stage: skip it.
+  const stages = Object.values(cards)
+    .filter((c) => c.kind === 'read' && c.seen)
+    .map((c) => STAGES.find((x) => x.words.includes(c.target))?.n)
+    .filter((n): n is number => n !== undefined);
+  return stages.length ? Math.max(...stages) : null;
 }
 
 export function planSession(progress: Progress, rand: () => number = Math.random): SessionPlan {
