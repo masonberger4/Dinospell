@@ -57,11 +57,6 @@ function coil(h: number, r: number, turns: number): T.BufferGeometry {
   return new T.TubeGeometry(new T.CatmullRomCurve3(pts), turns * 10, 0.05, 5);
 }
 
-/** Legs swing front to back with the travel cycles of a walk. */
-function swing(legs: T.Group[], walk: number, amount = 0.5): void {
-  legs.forEach((l, i) => (l.rotation.z = Math.sin(walk * Math.PI * 2 + (i % 2 ? Math.PI : 0)) * amount * Math.min(1, walk)));
-}
-
 // ------------------------------------------------------------ Spinner Bot
 /** A Spinner Bot: a red four-point star on one point, a silver hub with one yellow eye. It spins about its hub as it rolls. */
 export function spinnerBot(): Minion {
@@ -319,13 +314,11 @@ export function stego(): Dino {
     head,
     face: (f) => look.set(f ?? 'normal'),
     idle(t, fx) {
-      const hop = fx.sit;
-      body.position.y = 1.1 + Math.sin(t * 1.8) * 0.03 - hop * 0.5;
-      head.rotation.z = Math.sin(t * 1.2) * 0.05 + fx.head + fx.jaw * 0.2 - hop * 0.15 + Math.sin(t * 11) * 0.08 * fx.wave;
+      body.position.y = 1.1 + Math.sin(t * 1.8) * 0.03;
+      head.rotation.z = Math.sin(t * 1.2) * 0.05 + fx.head + fx.jaw * 0.2 + Math.sin(t * 11) * 0.08 * fx.wave;
       tail.rotation.y = Math.sin(t * 1.5) * 0.15 + Math.sin(t * 10) * 0.2 * fx.wave;
       tail.rotation.z = Math.sin(t * 1.1) * 0.05 - fx.arms * 0.2;
       maskTails.forEach((g, i) => (g.rotation.y = Math.sin(t * 6 + i * 1.3) * 0.35));
-      swing(legs, fx.walk, 0.5);
       // A front leg waves goodbye.
       legs[0].rotation.z += -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
       body.scale.y = 1 - fx.jaw * 0.04;
@@ -386,14 +379,13 @@ export function swoop(): Dino {
     face: (f) => look.set(f ?? 'normal'),
     idle(t, fx) {
       const flap = 0.28 + fx.arms * 0.5;
-      // Sitting: it settles on the ground and folds its wings up.
-      hover.position.y = 1.2 + Math.sin(t * 2) * 0.12 * (1 - fx.sit) - fx.sit * 1.0;
-      hover.rotation.z = Math.sin(t * 1.3) * 0.05 * (1 - fx.sit) + fx.head;
+      hover.position.y = 1.2 + Math.sin(t * 2) * 0.12;
+      hover.rotation.z = Math.sin(t * 1.3) * 0.05 + fx.head;
       // Banked toward the player, so both kite wings show their sails.
-      hover.rotation.x = 0.45 * (1 - fx.sit);
+      hover.rotation.x = 0.45;
       wings.forEach((w, i) => {
         const s = i ? -1 : 1;
-        w.rotation.x = -s * (0.1 - fx.sit * 0.1 + Math.sin(t * 7 + fx.walk * 6) * flap * (1 - fx.sit) - fx.wave * Math.sin(t * 13) * 0.3);
+        w.rotation.x = -s * (0.1 + Math.sin(t * 7 + fx.walk * 6) * flap - fx.wave * Math.sin(t * 13) * 0.3);
       });
       head.rotation.z = Math.sin(t * 1.1) * 0.05 + fx.jaw * 0.2 + Math.sin(t * 11) * 0.1 * fx.wave;
       beak.rotation.z = fx.jaw * 0.2;
@@ -424,13 +416,13 @@ function kiteBand(s: number): T.BufferGeometry {
 }
 
 /** A flat sail from (x, span) points, lying in the xz plane, span running along `s` z. */
-function sail(pts: [number, number][], s: number, thick: number, centered = false): T.BufferGeometry {
+function sail(pts: [number, number][], s: number, thick: number): T.BufferGeometry {
   const sh = new T.Shape();
   const list = s > 0 ? pts : [...pts].reverse().map(([x, z]) => [x, -z] as [number, number]);
   list.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
   const g = new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
   g.rotateX(Math.PI / 2);
-  g.translate(0, centered ? thick / 2 : thick / 2, 0);
+  g.translate(0, thick / 2, 0);
   return g;
 }
 
@@ -502,14 +494,11 @@ export function chomp(): Dino {
     face: (f) => look.set(f ?? 'normal'),
     idle(t, fx) {
       const breath = Math.sin(t * 1.6);
-      body.position.y = 1.95 + breath * 0.03 - fx.sit * 0.9;
-      body.rotation.z = -fx.sit * 0.25;
-      head.rotation.z = Math.sin(t * 1.1) * 0.05 + fx.head + fx.sit * 0.2 + Math.sin(t * 11) * 0.1 * fx.wave;
+      body.position.y = 1.95 + breath * 0.03;
+      head.rotation.z = Math.sin(t * 1.1) * 0.05 + fx.head + Math.sin(t * 11) * 0.1 * fx.wave;
       jaw.rotation.z = 0.05 + Math.max(0, Math.sin(t * 0.9)) * 0.06 + fx.jaw * 0.5;
       tail.rotation.y = Math.sin(t * 1.3) * 0.1 + Math.sin(t * 10) * 0.15 * fx.wave;
       bandTails.forEach((g, i) => (g.rotation.y = Math.sin(t * 7 + i * 1.3) * 0.35));
-      swing(legs, fx.walk, 0.45);
-      legs.forEach((l) => (l.rotation.z -= fx.sit * 1.1));
       arms.forEach((a, i) => (a.rotation.z = -fx.arms * 1.5 - (i ? 0 : fx.wave * (1.7 + Math.sin(t * 13) * 0.5))));
     },
   });
@@ -573,13 +562,12 @@ export function bonk(): Dino {
     head,
     face: (f) => look.set(f ?? 'normal'),
     idle(t, fx) {
-      body.position.y = 0.95 + Math.sin(t * 1.8) * 0.03 - fx.sit * 0.4;
+      body.position.y = 0.95 + Math.sin(t * 1.8) * 0.03;
       head.rotation.z = Math.sin(t * 1.2) * 0.05 + fx.head + fx.jaw * 0.2 + Math.sin(t * 11) * 0.08 * fx.wave;
       // The drum swings: a slow sway, and a quick bonk when he cheers.
       tail.rotation.y = Math.sin(t * 1.5) * 0.15 + Math.sin(t * 12) * 0.25 * Math.max(fx.wave, fx.arms);
       drum.rotation.z = Math.sin(t * 2.2) * 0.1;
       maskTails.forEach((g, i) => (g.rotation.y = Math.sin(t * 6 + i * 1.3) * 0.35));
-      swing(legs, fx.walk, 0.5);
       legs[0].rotation.z += -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
     },
   });

@@ -35,6 +35,10 @@ The robots are cartoons: a few big rounded parts, bright flat colors shaded in t
 
 3D quality steps down by itself if frames come slowly (a tablet) and remembers the level on that device; the lowest step also drops the ink outlines when the look has them. Without WebGL the flat drawings are used.
 
+## Ninja Bip
+
+A Ninja Bip mission throws a star for each right answer: five minions pop one by one, then the boss takes the last five questions as five hearts. Captain Grumble (Gloom Bots) is there from the start. Four ninja robot dinosaurs join him as Bip wins missions: Sneaky Stego (Spinner Bots, after 2 wins), Swoop (Lantern Bots, after 4), Master Chomp (Poof Bots, after 6) and Bonk (Bamboo Bots, after 8). Each arrives and leaves in a puff of smoke (Swoop glides down) and has a home arena. Bosses are picked by Dino Battle's rule, so a newly unlocked one comes first. Beating a boss gives its own sticker, drawn in `src/components/BossStickers.tsx` and never sold in the shop. The bosses and their record are in `src/battle/ninjaBosses.ts`, the models in `src/three/ninjaCast.ts`.
+
 ## Voice and letter sounds
 
 - **Bip's voice:** the free, open-source [Kokoro](https://github.com/hexgrad/kokoro) model (Apache 2.0, voice `af_heart`). Clips are made by `scripts/make_voice.py` in GitHub Actions (`.github/workflows/voice.yml`).

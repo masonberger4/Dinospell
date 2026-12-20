@@ -388,7 +388,7 @@ function headband(head: T.Group): T.Group[] {
  * already on stage: nobody (a new mission), a minion, or the boss (coming back
  * after a bonus sound).
  */
-export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind = 'grumble'): NinjaHandle {
+export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind): NinjaHandle {
   const { scene, key, floor } = baseScene();
   if (place === 'roof') roofScene(scene);
   else bambooScene(scene);
@@ -445,7 +445,7 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
 
   const bossRig = BOSSES[kind]();
   const boss = new Actor(bossRig, BOSS_AT.clone(), 0.95, toBip);
-  const bossShadow = blob(kind === 'stego' ? 3.6 : 2.8);
+  const bossShadow = blob(kind === 'stego' || kind === 'bonk' ? 3.6 : 2.8);
   scene.add(bossRig.root, bossShadow);
   blobs.push(bossShadow);
   boss.gone = start !== 'boss';
