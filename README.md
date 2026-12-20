@@ -13,6 +13,12 @@ Open the GitHub Pages site for this repo in Chrome or Edge on a laptop, turn the
 
 **Fire tablet (Silk browser):** open the site in Silk, open the menu (⋮) and choose **Add to Home screen**. The Dinospell icon then opens the game full screen with no browser bars.
 
+**iPhone (any browser):** iPhone browsers cannot make a page full screen, so open the grown-ups page (press and hold the gear on the home screen), read the Full screen steps, and add Dinospell to the Home Screen: tap Share (in Safari 26 or later, tap ••• then Share; in Chrome, Share is in the address bar), then Add to Home Screen. Add the icon after the latest update so the status bar setting applies. The Home Screen app keeps its own progress: use Download backup in the browser and Restore backup in the app. iPhone still shows the clock strip at the top.
+
+**iPad:** Safari goes full screen with the full screen button. To open it with no bars every time, tap Share, then Add to Home Screen.
+
+**Android (Chrome, Samsung Internet, Firefox):** the full screen button works. To open it with no bars every time, open the browser menu and choose Add to Home screen (or Install app).
+
 ## Develop
 
 ```sh
