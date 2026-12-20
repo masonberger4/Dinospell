@@ -1,10 +1,10 @@
 // Adaptive model: Leitner boxes counted in sessions, not days.
 // See the build plan, "Adaptive model".
 
-export type CardKind = 'sound' | 'read';
+export type CardKind = 'sound' | 'read' | 'spell';
 
 export interface Card {
-  id: string; // e.g. "sound:s" or "read:sat"
+  id: string; // e.g. "sound:s", "read:sat" or "spell:sat"
   kind: CardKind;
   target: string; // the sound or word
   box: number; // 0..5

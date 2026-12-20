@@ -46,6 +46,10 @@ The robots are cartoons: a few big rounded parts, bright flat colors shaded in t
 
 A Ninja Bip mission throws a star for each right answer: five minions pop one by one, then the boss takes the last five questions as five hearts. Captain Grumble (Gloom Bots) is there from the start. Four ninja robot dinosaurs join him as Bip wins missions: Sneaky Stego (Spinner Bots, after 2 wins), Swoop (Lantern Bots, after 4), Master Chomp (Poof Bots, after 6) and Bonk (Bamboo Bots, after 8). Each arrives and leaves in a puff of smoke (Swoop glides down) and has a home arena. Bosses are picked by Dino Battle's rule, so a newly unlocked one comes first. Beating a boss gives its own sticker, drawn in `src/components/BossStickers.tsx` and never sold in the shop. The bosses and their record are in `src/battle/ninjaBosses.ts`, the models in `src/three/ninjaCast.ts`.
 
+## Letter train
+
+Bip says a word and the child taps its letters, in spelling order, onto flatcars behind his engine: one car per letter, so sh is an s car then an h car, and the two are marked together; each sound plays when its last letter couples. The yard holds one spare letter car from met sounds, never one that sounds like a car of the word. When two letters of a word make one sound (the c and k of cake, the ck of kick), the later car waits in a shed and joins the yard only when its slot is next. A wrong car brings the word said slowly and the next sound; a second wrong car at a slot makes the right car glow. A sound card is a one-car train. A round is planned by `planSession` in train mode: sound and spelling cards under the same 10-question rules, never reading cards, and a Letter train round's accuracy counts only its sound trains. Spelling cards are `spell:<word>` (kept apart from `read:<word>`) and show as a Spelling grid on the grown-ups page. The rules are in `src/train/train.ts`, the screen in `src/train/TrainShell.tsx`.
+
 ## Voice and letter sounds
 
 - **Bip's voice:** the free, open-source [Kokoro](https://github.com/hexgrad/kokoro) model (Apache 2.0, voice `af_heart`). Clips are made by `scripts/make_voice.py` in GitHub Actions (`.github/workflows/voice.yml`).

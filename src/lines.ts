@@ -88,6 +88,11 @@ export const L = {
   // Ninja Bip
   ninjaGo: (): Line => ({ text: 'Tap the right answer to throw a star!' }),
   tryAgain: (): Line => ({ text: "Let's try again!" }),
+  // Letter train
+  trainGo: (): Line => ({ text: 'All aboard the Letter Train! Load the letters to spell each word.' }),
+  trainSpell: (): Line => ({ text: "Let's spell..." }),
+  trainNext: (): Line => ({ text: 'Next sound:' }),
+  trainStation: (): Line => ({ text: 'Next stop, Sticker Station!' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? "Gloom Bots are rolling in! Ninja Bip, let's stop them!" : `${b.minions} are coming! Ninja Bip, let's stop them!`,
@@ -121,6 +126,7 @@ export function allLines(): Line[] {
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize());
   out.push(L.ninjaGo(), L.tryAgain());
+  out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));

@@ -66,6 +66,25 @@ export function Parent({
         </div>
       ))}
 
+      <h2>Spelling</h2>
+      <p>Words spelled on Letter train, tracked apart from reading.</p>
+      {STAGES.map((st) => (
+        <div key={st.n} className="stage-words">
+          <span className="stage-name">Stage {st.n}</span>
+          <div className="grid">
+            {st.words.map((w) => {
+              const c = progress.cards[`spell:${w}`];
+              const box = c?.seen ? c.box : -1;
+              return (
+                <div key={w} className={`cell word box${box}`} title={box < 0 ? 'Not met yet' : BOX_LABEL[box]}>
+                  {w}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+
       <h2>Practise these off-screen</h2>
       <p>{weakest(cards, 10).map((c) => c.target).join(', ') || 'Nothing yet.'}</p>
 

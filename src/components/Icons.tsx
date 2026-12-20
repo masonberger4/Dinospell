@@ -114,3 +114,26 @@ export function PictureIcon(p: SVGProps<SVGSVGElement>) {
     </Svg>
   );
 }
+
+export function TrainIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M8 24h30v22H8z" fill="#2bb5b5" stroke={INK} strokeWidth="4" />
+      <path d="M38 30h12l8 8v8H38z" fill="#ffc94d" stroke={INK} strokeWidth="4" />
+      <path d="M14 10h12v14H14z" fill="#ff6b6b" stroke={INK} strokeWidth="4" />
+      <circle cx="19" cy="48" r="7" fill="#fff" stroke={INK} strokeWidth="4" />
+      <circle cx="46" cy="48" r="7" fill="#fff" stroke={INK} strokeWidth="4" />
+    </Svg>
+  );
+}
+
+/** Sticker Station: the last stop on the Letter train map. */
+export function StationIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M6 28 32 8l26 20z" fill="#ff6b6b" stroke={INK} strokeWidth="4" />
+      <path d="M12 28h40v26H12z" fill="#ffe0bd" stroke={INK} strokeWidth="4" />
+      <path d="M26 54V38h12v16z" fill="#5b4ba8" stroke={INK} strokeWidth="3" />
+    </Svg>
+  );
+}
