@@ -8,7 +8,7 @@
 // Bip's voice is replaced by a stand-in whose say() keeps "talking" until the
 // test ends it. Like the real say(), a newer say() ends the one before it
 // (audio.ts: stopSpeaking pauses the clip, so the older say resolves).
-import { act, type ReactElement } from 'react';
+import { act, StrictMode, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Line, Speech } from './lines';
@@ -292,6 +292,34 @@ describe('Ninja Bip', () => {
     await show(<NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);
     expect(saying()).toBe(label(L.bossBye(NINJA_BOSSES[0])));
     expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
+  });
+
+  it('while Bip talks: pressing Done during "I\'ll be back!" goes home, and the win talk does not follow', async () => {
+    const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
+    // As in App, Done swaps the mission for the home screen.
+    const home = () => root.render(<div />);
+    await show(<NinjaShell {...ninjaProps} onHome={home} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);
+    await press(host.querySelector('button[aria-label="Done"]'));
+    await finishLine();
+    expect(beep.win).not.toHaveBeenCalled();
+    expect(saying()).toBe('');
+  });
+
+  // Intent (a defect: in `npm run dev` the prize never showed its sticker and stars, while
+  // the production build did). The dev server runs the app in React's StrictMode
+  // (main.tsx), which mounts, unmounts and mounts again on the first render.
+  it('in StrictMode, as npm run dev runs it: the sticker and stars show once Captain Grumble has flown off', async () => {
+    const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
+    await show(
+      <StrictMode>
+        <NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />
+      </StrictMode>,
+    );
+    const prize = () => host.querySelector('.prize');
+    expect(prize()?.classList.contains('prize-wait'), 'hidden while the boss says goodbye').toBe(true);
+    await finishLine();
+    expect(prize()?.classList.contains('prize-wait'), 'shown once the boss has gone').toBe(false);
+    expect(beep.win).toHaveBeenCalledTimes(1);
   });
 });
 
