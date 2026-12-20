@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { MAX_SCALE, MIN_SCALE, clampScale, previewSize, resizePlaced } from '../stickerSize';
 import type { Placed, Progress } from '../engine/session';
 import { beep, say } from '../audio';
 import { L } from '../lines';
@@ -116,9 +117,6 @@ export function Shop({
   );
 }
 
-const MIN_SCALE = 0.5;
-const MAX_SCALE = 3;
-
 /** A sticker picked up from the tray, sized and flipped before it is stuck down. */
 interface Held {
   index: number;
@@ -131,8 +129,8 @@ const stickerTransform = (scale: number, flip: boolean) =>
 
 /**
  * The sticker scene, which works like real stickers: pick one from the tray, make it bigger,
- * smaller or flip it, then tap the picture to stick it down. Once stuck it cannot move or change;
- * the only thing left to do is peel it off, which throws it away.
+ * smaller or flip it, then tap the picture to stick it down. Once stuck it cannot move or flip, but it can
+ * still be made bigger or smaller, or peeled off, which throws it away.
  */
 export function Scene({
   progress,
@@ -185,8 +183,7 @@ export function Scene({
     setHover(null);
   };
 
-  const resize = (f: number) =>
-    setHeld((h) => h && { ...h, scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, h.scale * f)) });
+  const resize = (f: number) => setHeld((h) => h && { ...h, scale: clampScale(h.scale, f) });
   const sel = placed.find((p) => p.uid === selected);
   const heldArt = held !== null ? stickerById(tray[held.index])?.art : null;
 
@@ -242,7 +239,7 @@ export function Scene({
         {held && heldArt ? (
           <>
             <div className="held-preview" aria-label="Sticker in my hand">
-              <span style={{ fontSize: `${Math.round(20 + 24 * held.scale)}px` }}>
+              <span style={{ fontSize: `${previewSize(held.scale)}px` }}>
                 <span className="flipper" style={{ transform: `scaleX(${held.flip ? -1 : 1})` }}>
                   {heldArt}
                 </span>
@@ -270,8 +267,22 @@ export function Scene({
         ) : sel ? (
           <>
             <div className="held-preview peel" aria-hidden>
-              <span>{stickerById(sel.sticker)?.art}</span>
+              <span style={{ fontSize: `${previewSize(sel.scale)}px` }}>{stickerById(sel.sticker)?.art}</span>
             </div>
+            <button
+              aria-label="Smaller"
+              onClick={() => save(resizePlaced(placed, sel.uid, 1 / 1.25))}
+              disabled={sel.scale <= MIN_SCALE}
+            >
+              ➖
+            </button>
+            <button
+              aria-label="Bigger"
+              onClick={() => save(resizePlaced(placed, sel.uid, 1.25))}
+              disabled={sel.scale >= MAX_SCALE}
+            >
+              ➕
+            </button>
             <button
               className="peel-btn"
               aria-label="Peel off and throw away"
