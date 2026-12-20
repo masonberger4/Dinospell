@@ -97,6 +97,20 @@ function playNinja(p: Progress, child: Child, seed = 1) {
   return { ...played, round, state, states };
 }
 
+/**
+ * Rounds of one game one after another from a new child's first, each starting
+ * from the progress App.tsx saves when the round before ends.
+ */
+function playRounds(play: typeof playDino | typeof playNinja, child: Child, seed: number, rounds: number) {
+  let p = emptyProgress();
+  return Array.from({ length: rounds }, (_, i) => {
+    const played = play(p, child, seed * 100 + i);
+    const { plan, clean, scored } = played.round;
+    p = { ...p, cards: plan.cards, sessions: plan.session, lastAccuracy: clean / (scored.length || 1) };
+    return played;
+  });
+}
+
 /** One wrong tap on the first go of some cards, picked by their last letter. */
 const slipsOnSome: Child = (id, before) => ({ wrongTaps: before === 0 && id.charCodeAt(id.length - 1) % 2 ? 1 : 0 });
 /** A wrong tap on every other question asked. */
@@ -189,6 +203,29 @@ describe('a round of either game', () => {
     expect(skipped.length).toBeGreaterThan(0);
     for (const id of skipped) expect(round.plan.cards[id]).toEqual(p.cards[id]);
     expect(round.scored).toEqual([...new Set(asked)]);
+  });
+
+  // Asked for: a sound shown on the Meet the sound screen is asked that round,
+  // or else not met again as "Here is a new sound!" in the next round. Seen
+  // in a real Dino Battle: two bonus sounds took the places of i, met that
+  // round, and the next round met i again as a bonus sound.
+  it('a sound met on the Meet the sound screen is asked that round, and the next round does not meet it again', () => {
+    const fresh: [string, () => Child][] = [
+      ['all right', () => allRight],
+      ...[3, 7, 11].map((s): [string, () => Child] => [`taps wrong now and then (${s})`, () => sometimes(s)]),
+    ];
+    for (const [game, play] of games)
+      for (const [name, child] of fresh)
+        for (const seed of [1, 2, 3]) {
+          const rounds = playRounds(play, child(), seed, 12);
+          rounds.forEach(({ asked, round }, i) => {
+            const where = `${game}, ${name}, seed ${seed}, round ${i + 1}`;
+            for (const l of round.plan.meet) {
+              expect(asked, where).toContain(`sound:${l}`);
+              expect(rounds[i + 1]?.round.plan.meet ?? [], where).not.toContain(l);
+            }
+          });
+        }
   });
 
   it('a missed card not put right is due next round; put right, it keeps the round its box gives', () => {

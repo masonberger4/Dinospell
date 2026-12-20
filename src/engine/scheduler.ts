@@ -81,16 +81,22 @@ export interface QueueItem {
 }
 
 /**
+ * What a planned question's card is to its round: a review card, a word new
+ * this round, or a sound the child met this round on the Meet the sound screen.
+ */
+export type Planned = 'review' | 'new' | 'met';
+
+/**
  * The queue with one planned, not yet asked question at `from` or later taken
  * out, so another question can join a round that is full: the last review card
- * goes first, and only then the last card new this round. Null when every
- * question there is a missed card coming back. The card taken out is not
- * scored, so it stays due.
+ * goes first, and only then the last new word. A sound met this round never
+ * gives up its place: left unasked, it is not seen, so the next round would
+ * meet it again as a new sound. Null when no question there can go. The card
+ * taken out is not scored, so it stays due.
  */
-export function giveUpPlace(queue: QueueItem[], from: number, isNew: (cardId: string) => boolean): QueueItem[] | null {
-  const last = (fresh: boolean) =>
-    queue.findLastIndex((q, i) => i >= from && q.step === 0 && isNew(q.cardId) === fresh);
-  const i = last(false) >= 0 ? last(false) : last(true);
+export function giveUpPlace(queue: QueueItem[], from: number, planned: (cardId: string) => Planned): QueueItem[] | null {
+  const last = (kind: Planned) => queue.findLastIndex((q, i) => i >= from && q.step === 0 && planned(q.cardId) === kind);
+  const i = last('review') >= 0 ? last('review') : last('new');
   return i < 0 ? null : queue.filter((_, k) => k !== i);
 }
 
@@ -106,11 +112,11 @@ export function returnMissed(
   queue: QueueItem[],
   item: QueueItem,
   room: number,
-  isNew: (cardId: string) => boolean,
+  planned: (cardId: string) => Planned,
 ): QueueItem[] {
   const at = Math.min(RETURN_GAP, room - 1, queue.length);
   if (at < 1) return queue;
-  const q = queue.length < room ? [...queue] : giveUpPlace(queue, at, isNew);
+  const q = queue.length < room ? [...queue] : giveUpPlace(queue, at, planned);
   if (!q) return queue;
   q.splice(at, 0, { cardId: item.cardId, step: item.step + 1 });
   return q;

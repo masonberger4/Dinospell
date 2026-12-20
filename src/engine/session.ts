@@ -10,6 +10,7 @@ import {
   returnMissed,
   type Card,
   type Outcome,
+  type Planned,
   type QueueItem,
 } from './scheduler';
 
@@ -197,7 +198,12 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   const owed = { ...r.owed };
   const asked = r.asked + 1;
   const room = r.limit - asked;
-  const isNew = (cardId: string) => !cards[cardId].seen;
+  // A card not seen before this round is a sound met at its start or as a
+  // bonus, or a new word: planSession plans no other unseen card.
+  const planned = (cardId: string): Planned => {
+    const c = cards[cardId];
+    return c.seen ? 'review' : c.kind === 'sound' ? 'met' : 'new';
+  };
   const due = (session: number) => {
     cards = { ...cards, [id]: { ...cards[id], dueSession: session } };
   };
@@ -211,7 +217,7 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   if (wrongTaps > 0) {
     owed[id] ??= cards[id].dueSession;
     due(plan.session + 1);
-    queue = returnMissed(queue, item, room, isNew);
+    queue = returnMissed(queue, item, room, planned);
   } else if (id in owed) {
     due(owed[id]);
     delete owed[id];
@@ -223,7 +229,7 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   let meet = plan.meet;
   let bonusFrom = plan.bonusFrom;
   let sound = room > 0 ? bonusSound(cards, plan.meet, streak, bonus) : null;
-  const roomy = sound && (queue.length < room ? queue : giveUpPlace(queue, 0, isNew));
+  const roomy = sound && (queue.length < room ? queue : giveUpPlace(queue, 0, planned));
   if (sound && roomy) {
     bonus++;
     streak = 0;
