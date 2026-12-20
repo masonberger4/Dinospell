@@ -4,7 +4,8 @@ A phonics game that teaches a 4-year-old to read and spell, guided by Bip, a fri
 
 - **Method:** systematic synthetic phonics, following the Letters and Sounds order with American pronunciation.
 - **Adaptive:** every skill is a card in a Leitner box (0–5). A round (one press of play) asks at most 10 questions. A card answered right is not asked again that round; a card answered with a wrong tap comes back after 2 other questions, and again until it is answered right or the round runs out, and a card never put right is due in the next round. A sound shown on the Meet the sound screen is always asked before its round ends, so the next round does not meet it again as new. Cards that needed help come back sooner in later rounds; strong cards drift out to every 15 sessions. See `src/engine/`.
-- **Private:** progress is saved only in this browser (IndexedDB). The grown-ups page (press and hold the gear for 3 seconds) has backup and restore.
+- **Words follow the newest sounds:** each round adds up to 2 new words, chosen from the words whose sounds are all met, newest stage first (the stage a word is listed in in `src/content.ts`) and in list order within a stage. Older words not yet met still come later. Stage 9 has no sounds of its own: 32 words with two consonants together (stop, frog, jump, train). Its words open only once every sound of stages 1-8 is met. In Blend it a right first tap counts as clean however long it took; in Sound hunt a right answer slower than 8 seconds still counts as a hint. The rules for new sounds (`newSoundsAllowed`, the pause while 3 sounds are weak, bonus sounds) are unchanged, but slow right Blend it answers now count toward them.
+- **Private:** progress is saved only in this browser (IndexedDB). The grown-ups page (press and hold the gear for 3 seconds) shows each sound and each word by stage, colored by box (grey until met) with "Reading stage N words now", and has backup and restore.
 
 ## Play
 

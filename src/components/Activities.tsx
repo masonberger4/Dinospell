@@ -131,8 +131,10 @@ function useLadder(
   hint: (stale: () => boolean) => Promise<void>,
   onDone: QuestionProps['onDone'],
   battle?: QuestionProps['battle'],
-  muted?: boolean,
+  /** `slowIsHint: false` lets a slow right first tap count as clean (Blend it). */
+  opts: { muted?: boolean; slowIsHint?: boolean } = {},
 ) {
+  const { muted, slowIsHint = true } = opts;
   const [wrong, setWrong] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
   const [mood, setMood] = useState<Mood>('talk');
@@ -175,10 +177,10 @@ function useLadder(
       setMood('cheer');
       battle?.onRight(shown);
       const wrongTaps = wrongRef.current.length;
-      const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current);
+      const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current, slowIsHint);
       const praise = L.praise(shown ? 'shown' : wrongTaps ? 'tried' : 'clean');
       await say(praise);
-      // A slow right answer is a hint for the boxes, but only a wrong tap brings the card back.
+      // In Sound hunt a slow right answer is a hint for the boxes; only a wrong tap brings the card back.
       onDone(outcome, wrongTaps);
       return;
     }
@@ -215,7 +217,7 @@ export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionP
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
     battle,
-    muted,
+    { muted },
   );
   return (
     <div className="activity">
@@ -254,7 +256,7 @@ export function BlendIt({ card, introduced, onDone, battle, muted }: QuestionPro
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, muted);
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false });
   return (
     <div className="activity">
       {!battle && <Bip mood={ladder.mood} size={170} />}

@@ -29,10 +29,14 @@ export function newCard(kind: CardKind, target: string): Card {
   return { id: `${kind}:${target}`, kind, target, box: 0, dueSession: 0, seen: false, right: 0, helped: 0 };
 }
 
-/** Turn a raw answer into an outcome: how many wrong taps came first, and how long it took. */
-export function classify(wrongTaps: number, ms: number): Outcome {
+/**
+ * Turn a raw answer into an outcome: how many wrong taps came first, and how long it took.
+ * A slow right answer is a hint unless `slowIsHint` is false: Blend it, where picking the right
+ * written word first is reading it, however long the child looked.
+ */
+export function classify(wrongTaps: number, ms: number, slowIsHint = true): Outcome {
   if (wrongTaps >= 2) return 'shown';
-  if (wrongTaps === 1 || ms > SLOW_MS) return 'hint';
+  if (wrongTaps === 1 || (slowIsHint && ms > SLOW_MS)) return 'hint';
   return 'clean';
 }
 

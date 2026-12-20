@@ -1,5 +1,5 @@
 // Learning content: Letters and Sounds order, American pronunciation.
-// All eight stages from the build plan. Pure sounds are clean clips, a person's
+// The eight stages from the build plan, then consonants together and magic e. Pure sounds are clean clips, a person's
 // recordings or cut from a voice model's whole words (see "Voice and letter sounds"
 // in the README); letters with the same sound share a clip.
 
@@ -122,11 +122,23 @@ export const STAGES: Stage[] = [
     words: ['see', 'feet', 'sheep', 'rain', 'tail', 'boat', 'coat', 'night', 'light', 'moon', 'food', 'car', 'park', 'fork', 'corn'],
   },
   {
+    // Two consonants together (Letters and Sounds phase 4). It teaches no sound of its own: its words
+    // open once every sound of the stages before it is met (see stageOpen). The first 22 use only
+    // stage 1-5 sounds, the last 10 need sounds of stages 6-8.
+    n: 9,
+    sounds: [],
+    words: [
+      'stop', 'frog', 'drum', 'step', 'spin', 'trip', 'flag', 'crab', 'clap', 'plum', 'hand',
+      'tent', 'nest', 'belt', 'gift', 'pond', 'best', 'sand', 'lamp', 'milk', 'help', 'spot',
+      'jump', 'swim', 'twin', 'crash', 'fresh', 'chimp', 'train', 'sweet', 'spoon', 'start',
+    ],
+  },
+  {
     // Long vowels with magic e (split digraphs, Letters and Sounds phase 5):
     // the e on the end makes the vowel say its name. Each one is taught against
     // its short sound with minimal pairs (cap / cape), which is how the child
     // learns to hear and read the difference between short and long vowels.
-    n: 9,
+    n: 10,
     sounds: [
       { letter: 'a_e', emoji: '🎂', keyword: 'cake', clip: 'ai', pure: '[a-e](/A/)', pair: ['cap', 'cape'], short: 'a' },
       { letter: 'i_e', emoji: '🚲', keyword: 'bike', clip: 'igh', pure: '[i-e](/I/)', pair: ['kit', 'kite'], short: 'i' },
@@ -153,6 +165,25 @@ export const SOUND_ORDER: string[] = ALL_SOUNDS.map((s) => s.letter);
 
 /** All words, with the stage that introduces them. */
 export const ALL_WORDS: string[] = STAGES.flatMap((s) => s.words);
+
+/** The stage a word is listed in. */
+export function stageOf(word: string): Stage {
+  const s = STAGES.find((x) => x.words.includes(word));
+  if (!s) throw new Error(`Unknown word ${word}`);
+  return s;
+}
+
+/** All words, newest stage first, list order within a stage: the order new words are picked in. */
+export const WORDS_NEWEST_FIRST: string[] = [...STAGES].reverse().flatMap((s) => s.words);
+
+/**
+ * A stage's words may be picked once it teaches a sound of its own, or, when it teaches none,
+ * once every sound of the stages before it is met: it is a stage of practice, not of new sounds.
+ */
+export function stageOpen(stage: Stage, introduced: Set<string>): boolean {
+  if (stage.sounds.length > 0) return true;
+  return STAGES.filter((s) => s.n < stage.n).every((s) => s.sounds.every((x) => introduced.has(x.letter)));
+}
 
 /** How a sound is written on a tile: the magic e sound a_e is shown as "a‑e". */
 export const showLetter = (letter: string) => letter.replace('_', '\u2011');

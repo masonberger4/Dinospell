@@ -71,7 +71,8 @@ describe('Blend it choices', () => {
         }
       }
     }
-  });
+    // Every word at every point it is ready, with every seed: about 7 s with the 10 test files running at once.
+  }, 30_000);
   it('skips a made-up swap that says the same as the word (sat / ssat)', () => {
     const introduced = ['s', 'ss', 'a', 't', 'p'];
     expect(graphemes('sat')).toEqual(['s', 'a', 't']);

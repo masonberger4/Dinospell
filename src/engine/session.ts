@@ -1,4 +1,4 @@
-import { SOUND_ORDER, ALL_WORDS, wordReady } from '../content';
+import { SOUND_ORDER, WORDS_NEWEST_FIRST, stageOf, stageOpen, wordReady } from '../content';
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
 import {
@@ -81,6 +81,12 @@ export function introducedLetters(cards: Record<string, Card>): Set<string> {
   );
 }
 
+/** The newest stage the child has met a word of, or null before the first word. */
+export function readingStage(cards: Record<string, Card>): number | null {
+  const met = Object.values(cards).filter((c) => c.kind === 'read' && c.seen);
+  return met.length ? Math.max(...met.map((c) => stageOf(c.target).n)) : null;
+}
+
 export function planSession(progress: Progress, rand: () => number = Math.random): SessionPlan {
   const session = progress.sessions + 1;
   const cards: Record<string, Card> = { ...progress.cards };
@@ -101,7 +107,11 @@ export function planSession(progress: Progress, rand: () => number = Math.random
   }
 
   // New words use only sounds met in earlier sessions, so blending builds on known ground.
-  const readyWords = ALL_WORDS.filter((w) => wordReady(w, introduced) && !cards[`read:${w}`]?.seen);
+  // The newest stage goes first, so a harder word comes as soon as its sounds are met; the
+  // older words still come later, a stage at a time.
+  const readyWords = WORDS_NEWEST_FIRST.filter(
+    (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`read:${w}`]?.seen,
+  );
   for (const w of readyWords.slice(0, NEW_WORDS_PER_SESSION)) {
     const c = cards[`read:${w}`] ?? newCard('read', w);
     cards[c.id] = c;
