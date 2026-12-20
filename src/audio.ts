@@ -44,24 +44,29 @@ function clipUrl(dir: 'sounds' | 'voice', file: string): string {
 
 let current: HTMLAudioElement | null = null;
 
+/** Goes up with every say() and stopSpeaking(): a say whose id is no longer current plays nothing more. */
 let speechId = 0;
 
-/** Speak in Bip's voice: one line, or several in a row. Resolves when finished. */
+/** Speak in Bip's voice: one line, or several in a row. Resolves when finished, or when stopped. */
 export async function say(speech: Speech): Promise<void> {
+  // The id is taken after this wait, not at the call: when a press swaps
+  // screens, the old screen unmounts and calls stopSpeaking after the new
+  // screen has called say(), and that stop must not end the new say.
   await manifestReady;
   stopSpeaking();
-  const id = ++speechId;
+  const id = speechId;
   const lines = Array.isArray(speech) ? speech : [speech];
   for (let i = 0; i < lines.length; i++) {
-    if (id !== speechId) return; // something newer started
     if (i > 0) await new Promise((r) => setTimeout(r, lines[i].pure || lines[i - 1].pure ? 450 : 120));
-    await sayLine(lines[i]);
+    // Checked after the gap: a stop or a newer say can come during it, and
+    // this say must not play its next line over the newer one.
+    if (id !== speechId) return;
+    await sayLine(lines[i], id);
   }
 }
 
-async function sayLine(line: Line): Promise<void> {
+async function sayLine(line: Line, id: number): Promise<void> {
   if (line.clip) {
-    const id = speechId;
     const ok = await playClip(clipUrl('sounds', `${line.clip}.mp3`));
     if (ok && line.twice && id === speechId) {
       await new Promise((r) => setTimeout(r, 650));
@@ -112,7 +117,9 @@ function speak(text: string, slow?: boolean): Promise<void> {
   });
 }
 
+/** Stop Bip now: the line playing is cut and the rest of its say never plays. */
 export function stopSpeaking(): void {
+  speechId++;
   if (current) {
     current.pause();
     current = null;
