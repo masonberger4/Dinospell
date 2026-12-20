@@ -6,7 +6,7 @@ import { BipFlat } from '../components/BipFlat';
 import { stickerById } from '../components/Stickers';
 import type { Card, Outcome } from '../engine/scheduler';
 import type { ArenaHandle, Move } from '../three/views';
-import { beep, say, sfx } from '../audio';
+import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS, type BattleState, type Opponent } from './battle';
 import { nextAttack } from './attacks';
@@ -46,10 +46,22 @@ export function BattleShell(p: Props) {
   const [flat, setFlat] = useState(false);
   const [ready, setReady] = useState(p.entered);
   const [busy, setBusy] = useState(false);
+  // The prize's buttons come as soon as the battle is won; its picture waits for the opponent to leave.
   const [showPrize, setShowPrize] = useState(false);
+  const [prizeShown, setPrizeShown] = useState(false);
   const [badge, setBadge] = useState(false);
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
+  const gone = useRef(false);
+  /** A tap ended the opening talk. */
+  const introCut = useRef(false);
+  const entered = useRef(p.entered);
+  const finishIntro = () => {
+    if (entered.current) return;
+    entered.current = true;
+    setReady(true);
+    p.onEntered();
+  };
   const shieldRef = useRef(p.state.shield);
 
   // Build the arena; the opponent stomps in on a fresh battle.
@@ -64,27 +76,24 @@ export function BattleShell(p: Props) {
         if (p.entered) return;
         setTimeout(sfx.stomp, 300);
         await arena.current.intro();
-        if (!live) return;
+        if (!live || introCut.current) return;
         await say(L.oppIntro(p.opponent.name));
-        if (!live) return;
+        if (!live || introCut.current) return;
         await say(L.battleGo());
-        if (live) {
-          setReady(true);
-          p.onEntered();
-        }
+        if (live && !introCut.current) finishIntro();
       })
       .catch(async () => {
         if (!live) return;
         setFlat(true);
         if (!p.entered) {
           await say(L.oppIntro(p.opponent.name));
-          if (!live) return;
-          setReady(true);
-          p.onEntered();
+          if (live && !introCut.current) finishIntro();
         }
       });
     return () => {
       live = false;
+      gone.current = true;
+      stopSpeaking();
       arena.current?.unmount();
       arena.current = null;
     };
@@ -100,6 +109,7 @@ export function BattleShell(p: Props) {
   useEffect(() => {
     if (!p.state.won || !p.reward || ended.current) return;
     ended.current = true;
+    setShowPrize(true);
     (async () => {
       await attack.current;
       sfx.hit();
@@ -108,9 +118,11 @@ export function BattleShell(p: Props) {
       arena.current?.cheer();
       setBadge(true);
       await say(L.victory(p.opponent.name));
-      setShowPrize(true);
+      if (gone.current) return;
+      setPrizeShown(true);
       sfx.sparkle();
       await say(L.prize());
+      if (gone.current) return;
       await say(L.finish(p.reward!.stars));
     })();
   }, [p.state.won, p.reward, p.opponent.name]);
@@ -119,6 +131,10 @@ export function BattleShell(p: Props) {
   const card = p.card;
   const battle = {
     onMood,
+    onTap: () => {
+      introCut.current = true;
+      finishIntro();
+    },
     onMiss: () => {
       sfx.boing();
       if (shieldRef.current) setTimeout(sfx.shield, 300);
@@ -162,16 +178,16 @@ export function BattleShell(p: Props) {
         {badge && p.reward && <div className="star-badge">+{p.reward.stars} ⭐</div>}
       </div>
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
-        {ready && card && !s.won && (
+        {card && !s.won && (
           card.kind === 'sound' ? (
-            <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+            <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready} />
           ) : (
-            <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+            <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready} />
           )
         )}
       </div>
       {showPrize && p.reward && (
-        <div className="prize" role="dialog" aria-label="You won">
+        <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
           <div className="prize-sticker">{sticker?.art ?? '🎁'}</div>
           <div className="prize-stars">+{p.reward.stars} ⭐</div>
           <div className="home-buttons">

@@ -857,3 +857,19 @@ header {
   width: 22px;
   height: 22px;
 }
+
+/* Done and My picture are there from the win; the sticker and stars wait until the opponent has gone. */
+.prize-wait {
+  background: transparent;
+  pointer-events: none;
+  animation: none;
+  justify-content: flex-end;
+  padding-bottom: 24px;
+}
+.prize-wait .prize-sticker,
+.prize-wait .prize-stars {
+  visibility: hidden;
+}
+.prize-wait button {
+  pointer-events: auto;
+}

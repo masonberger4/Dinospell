@@ -1,0 +1,274 @@
+// @vitest-environment happy-dom
+// Intent (the captain's ask, "the game recognizes button presses at any time"):
+// every button works while Bip is still talking, and a press cuts his talk short
+// instead of being dropped or talked over. Each "while Bip talks" test presses a
+// button during a say() that has not ended; the "control" tests press after it
+// ends, so the harness itself is not what drops a press.
+//
+// Bip's voice is replaced by a stand-in whose say() keeps "talking" until the
+// test ends it. Like the real say(), a newer say() ends the one before it
+// (audio.ts: stopSpeaking pauses the clip, so the older say resolves).
+import { act, type ReactElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Line, Speech } from './lines';
+import { L } from './lines';
+import { blendClip, showLetter } from './content';
+import type { Card } from './engine/scheduler';
+
+const voice = vi.hoisted(() => {
+  const label = (speech: unknown): string => {
+    const lines = (Array.isArray(speech) ? speech : [speech]) as { text: string; pure?: boolean; clip?: string }[];
+    return lines.map((l) => (l.pure ? `/${l.clip}/` : l.text)).join(' ');
+  };
+  const talking: { text: string; end: () => void }[] = [];
+  const log: string[] = [];
+  return { label, talking, log };
+});
+
+vi.mock('./audio', () => {
+  const say = vi.fn(
+    (speech: unknown) =>
+      new Promise<void>((resolve) => {
+        // A newer line stops the one playing, as stopSpeaking() does.
+        for (const old of voice.talking.splice(0)) {
+          voice.log.push(`cut short: ${old.text}`);
+          old.end();
+        }
+        const text = voice.label(speech);
+        voice.log.push(`say: ${text}`);
+        voice.talking.push({ text, end: resolve });
+      }),
+  );
+  const names = ['zap', 'whoosh', 'roar', 'hit', 'boing', 'shield', 'stomp', 'sparkle', 'chomp', 'pew', 'rocket', 'charge', 'freeze', 'boom', 'pop', 'click', 'spring', 'thunder'];
+  return {
+    say,
+    stopSpeaking: vi.fn(),
+    beep: { tap: vi.fn(), yes: vi.fn(), oops: vi.fn(), win: vi.fn() },
+    sfx: Object.fromEntries(names.map((n) => [n, vi.fn()])),
+  };
+});
+// No WebGL here: the battles take their flat-drawing path, as on a device without it.
+vi.mock('./components/Bip', () => ({ Bip: () => null, load3d: () => Promise.reject(new Error('no webgl in test')) }));
+vi.mock('./three/ninja', () => ({}));
+
+const { beep } = await import('./audio');
+const { MeetSound, SoundHunt, BlendIt } = await import('./components/Activities');
+const { BattleShell } = await import('./battle/BattleShell');
+const { NinjaShell } = await import('./battle/NinjaShell');
+const { OPPONENTS } = await import('./battle/dinoBattle');
+const { startBattle } = await import('./battle/battle');
+const { startNinja } = await import('./battle/ninja');
+
+const card = (kind: 'sound' | 'read', target: string) =>
+  ({ id: `${kind}:${target}`, kind, target, box: 0, dueSession: 0, seen: true }) as unknown as Card;
+const introduced = ['s', 'a', 't', 'p'];
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.clearAllMocks();
+  voice.talking.length = 0;
+  voice.log.length = 0;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+const settle = () => act(async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+});
+const show = async (el: ReactElement) => {
+  await act(async () => root.render(el));
+  await settle();
+};
+/** What Bip is saying now. */
+const saying = () => voice.talking.map((t) => t.text).join(' | ');
+/** Bip finishes the line he is saying. */
+const finishLine = async () => {
+  await act(async () => voice.talking.shift()?.end());
+  await settle();
+};
+const press = async (b: Element | null | undefined) => {
+  expect(b, 'the button is on screen').toBeTruthy();
+  await act(async () => (b as HTMLElement).click());
+  await settle();
+};
+const tiles = () => [...host.querySelectorAll('button.tile')];
+const tile = (text: string) => tiles().find((b) => b.textContent === text);
+const otherTile = (text: string) => tiles().find((b) => b.textContent !== text);
+const wrongTiles = (text: string) => tiles().filter((b) => b.textContent !== text);
+const label = (s: Speech | Line) => voice.label(s);
+
+describe('Sound hunt and Blend it (both battles)', () => {
+  it('while Bip talks: a right tap during "Find the letter that says..." counts', async () => {
+    await show(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={vi.fn()} />);
+    expect(saying()).toBe(label(L.huntPrompt('s')));
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+  });
+
+  it('while Bip talks: a wrong tap during "Find the letter that says..." counts', async () => {
+    await show(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={vi.fn()} />);
+    expect(saying()).toBe(label(L.huntPrompt('s')));
+    await press(otherTile(showLetter('s')));
+    expect(beep.oops).toHaveBeenCalled();
+  });
+
+  it('while Bip talks: a right tap during "Which word says... sat?" counts', async () => {
+    await show(<BlendIt card={card('read', 'sat')} introduced={introduced} onDone={vi.fn()} />);
+    expect(saying()).toBe(label(L.blendPrompt('sat')));
+    await press(tile('sat'));
+    expect(beep.yes).toHaveBeenCalled();
+  });
+
+  it('while Bip talks: a right tap during the hint after a wrong tap counts', async () => {
+    await show(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={vi.fn()} />);
+    await finishLine(); // the prompt ends: the tiles work
+    await press(otherTile(showLetter('s')));
+    expect(beep.oops).toHaveBeenCalledTimes(1);
+    expect(saying()).toBe(label(L.huntHint('s')));
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+  });
+
+  it('while Bip talks: a right tap while Blend it sounds the word out counts', async () => {
+    await show(<BlendIt card={card('read', 'sat')} introduced={introduced} onDone={vi.fn()} />);
+    await finishLine();
+    await press(otherTile('sat'));
+    expect(beep.oops).toHaveBeenCalledTimes(1);
+    expect(saying()).toBe(label(L.pure('s', blendClip('sat', 's')))); // sounding out, sound by sound
+    await press(tile('sat'));
+    expect(beep.yes).toHaveBeenCalled();
+  });
+
+  it('while Bip talks: tapping the right answer twice answers once', async () => {
+    const onDone = vi.fn();
+    await show(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={onDone} />);
+    await press(tile(showLetter('s')));
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalledTimes(1);
+    expect(saying()).toBe(label(L.praise('clean')));
+    await finishLine();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('while Bip talks: a second wrong tap replaces the first hint instead of being cut by it', async () => {
+    await show(<BlendIt card={card('read', 'sat')} introduced={introduced} onDone={vi.fn()} />);
+    const [first, second] = wrongTiles('sat');
+    await press(first);
+    await press(second);
+    expect(beep.oops).toHaveBeenCalledTimes(2);
+    // Still on the first sound of the new sound-out: the cut hint did not go on to its next sound.
+    expect(saying()).toBe(label(L.pure('s', blendClip('sat', 's'))));
+  });
+
+  it('control: a right tap after Bip finishes the prompt counts', async () => {
+    await show(<SoundHunt card={card('sound', 's')} introduced={introduced} onDone={vi.fn()} />);
+    await finishLine();
+    expect(saying()).toBe('');
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+  });
+
+  it('control: a wrong tap after Bip finishes the prompt counts', async () => {
+    await show(<BlendIt card={card('read', 'sat')} introduced={introduced} onDone={vi.fn()} />);
+    await finishLine();
+    await press(otherTile('sat'));
+    expect(beep.oops).toHaveBeenCalled();
+  });
+});
+
+describe('Meet the sound', () => {
+  it('while Bip talks: the Next arrow is there during the introduction', async () => {
+    await show(<MeetSound letter="s" training onNext={vi.fn()} />);
+    expect(saying()).toBe(label(L.training()));
+    expect(host.querySelector('button.go')).not.toBeNull();
+  });
+
+  it('while Bip talks: pressing the letter during the introduction plays its sound to the end', async () => {
+    await show(<MeetSound letter="s" onNext={vi.fn()} />);
+    expect(saying()).toBe(label(L.meetIntro('s')));
+    await press(host.querySelector('button.tile-big'));
+    expect(beep.tap).toHaveBeenCalled();
+    expect(saying()).toBe(label(L.sound('s')));
+  });
+});
+
+describe('Dino Battle', () => {
+  it('while Bip talks: an answer can be pressed while the opponent says hello', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered={false} onEntered={vi.fn()} card={card('sound', 's')} qKey={0}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    expect(saying()).toBe(label(L.oppIntro(o.name)));
+    expect(tiles().length).toBeGreaterThan(0);
+  });
+
+  it('while Bip talks: pressing an answer ends the hello, and Bip praises instead', async () => {
+    const o = OPPONENTS[0];
+    const onEntered = vi.fn();
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered={false} onEntered={onEntered} card={card('sound', 's')} qKey={0}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+    expect(saying()).toBe(label(L.praise('clean')));
+    expect(onEntered).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: the question is asked once the hello ends', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered={false} onEntered={vi.fn()} card={card('sound', 's')} qKey={0}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    await finishLine();
+    expect(saying()).toBe(label(L.huntPrompt('s')));
+  });
+
+  it('while Bip talks: Done and My picture are there while Bip says "You beat ..."', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} state={{ ...startBattle(o), opp: 0, won: true }} entered onEntered={vi.fn()} card={null} qKey={9}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={{ stars: 10, sticker: 'none' }} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    expect(saying()).toBe(label(L.victory(o.name)));
+    expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
+  });
+});
+
+describe('Ninja Bip', () => {
+  const ninjaProps = {
+    place: 'roof' as const, left: 5, onEntered: vi.fn(), introduced, onAnswer: vi.fn(), onMiss: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
+  };
+
+  it('while Bip talks: an answer can be pressed during "Gloom Bots are rolling in!"', async () => {
+    await show(<NinjaShell {...ninjaProps} state={startNinja()} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
+    expect(saying()).toBe(label(L.ninjaIntro()));
+    expect(tiles().length).toBeGreaterThan(0);
+  });
+
+  it('while Bip talks: an answer can be pressed while Captain Grumble flies in', async () => {
+    const bots = startNinja();
+    await show(<NinjaShell {...ninjaProps} state={bots} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    const boss = { ...bots, phase: 'boss' as const, popped: 5, boss: 5, bossMax: 5 };
+    await show(<NinjaShell {...ninjaProps} state={boss} entered card={card('sound', 't')} qKey={1} reward={null} />);
+    expect(saying()).toBe(label(L.grumbleIn()));
+    expect(tiles().length).toBeGreaterThan(0);
+  });
+
+  it('while Bip talks: Done and My picture are there while Captain Grumble says "I\'ll be back!"', async () => {
+    const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
+    await show(<NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);
+    expect(saying()).toBe(label(L.grumbleBye()));
+    expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
+  });
+});
