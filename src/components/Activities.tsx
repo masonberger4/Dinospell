@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { soundOf, graphemes, blendClip, letterParts, showLetter } from '../content';
 import { blendDistractors, huntChoices, huntPartner, longOf, shuffle } from '../choices';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
-import { beep, say } from '../audio';
+import { beep, say, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { Bip, type Mood } from './Bip';
 
@@ -21,32 +21,34 @@ export function MeetSound({
 }) {
   const s = soundOf(letter);
   const [mood, setMood] = useState<Mood>('talk');
-  const [ready, setReady] = useState(false);
+  /** A tap ends the introduction, so the sound the child asked for is not talked over. */
+  const cut = useRef(false);
   /** Magic e demo: 0 hidden, 1 short word shown, 2 both shown. */
   const [demo, setDemo] = useState(0);
+  const endIntro = () => {
+    cut.current = true;
+    if (s.pair) setDemo(2);
+  };
   useEffect(() => {
     let live = true;
     (async () => {
       if (bonus) await say(L.bonus());
       else if (training) await say(L.training());
-      if (!live) return;
+      if (!live || cut.current) return;
       await say(L.meetIntro(letter));
-      if (!live) return;
+      if (!live || cut.current) return;
       const pair = soundOf(letter).pair;
       if (pair) {
         // Magic e: show the short word, then the long one, so the change is heard.
         setDemo(1);
         await say(L.word(pair[0]));
-        if (!live) return;
+        if (!live || cut.current) return;
         setDemo(2);
         await say(L.magicDemo(letter));
       } else {
         await say(L.meetTap());
       }
-      if (live) {
-        setMood('happy');
-        setReady(true);
-      }
+      if (live && !cut.current) setMood('happy');
     })();
     return () => {
       live = false;
@@ -61,6 +63,7 @@ export function MeetSound({
           className={`tile tile-big ${letter.includes('_') ? 'split' : ''}`}
           onClick={() => {
             beep.tap();
+            endIntro();
             setMood('talk');
             say(L.sound(letter)).then(() => setMood('happy'));
           }}
@@ -79,6 +82,7 @@ export function MeetSound({
               className="tile word"
               onClick={() => {
                 beep.tap();
+                endIntro();
                 say(L.word(w));
               }}
             >
@@ -91,11 +95,16 @@ export function MeetSound({
           ))}
         </div>
       )}
-      {ready && (
-        <button className="go" onClick={onNext} aria-label="Next">
-          ➜
-        </button>
-      )}
+      <button
+        className="go"
+        onClick={() => {
+          stopSpeaking();
+          onNext();
+        }}
+        aria-label="Next"
+      >
+        ➜
+      </button>
     </div>
   );
 }
@@ -106,80 +115,94 @@ interface QuestionProps {
   /** The answer's outcome, and how many wrong taps came before the right one. */
   onDone: (outcome: Outcome, wrongTaps: number) => void;
   /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
-  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean) => void };
+  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean) => void; onTap?: () => void };
+  /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
+  muted?: boolean;
 }
 
 /**
  * Shared tap-the-answer logic with the help ladder:
  * 1st wrong tap: choice fades and Bip repeats slowly. 2nd wrong tap: answer glows.
+ * A tap counts at any time, even while Bip talks: it cuts his line short.
  */
 function useLadder(
   prompt: () => Promise<void>,
-  hint: () => Promise<void>,
+  /** `stale()` turns true once a later tap has replaced this hint. */
+  hint: (stale: () => boolean) => Promise<void>,
   onDone: QuestionProps['onDone'],
   battle?: QuestionProps['battle'],
+  muted?: boolean,
 ) {
   const [wrong, setWrong] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
   const [mood, setMood] = useState<Mood>('talk');
-  const [locked, setLocked] = useState(true);
-  const start = useRef(0);
+  const wrongRef = useRef<string[]>([]);
+  /** The right answer was tapped: the question is over, so it takes no second answer. */
+  const answered = useRef(false);
+  const tapped = useRef(false);
+  /** Counts taps, so a line cut short by the next tap does not go on to its next line. */
+  const gen = useRef(0);
+  const start = useRef(performance.now());
   const onMood = battle?.onMood;
   useEffect(() => {
     onMood?.(mood);
   }, [mood, onMood]);
 
   useEffect(() => {
+    if (muted || tapped.current) return;
     let live = true;
-    setLocked(true);
     prompt().then(() => {
-      if (!live) return;
+      // A tap that cut the prompt short has already set the mood.
+      if (!live || tapped.current) return;
       setMood('think');
-      setLocked(false);
       start.current = performance.now();
     });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [muted]);
 
   const pick = async (choice: string, correct: string) => {
-    if (locked || wrong.includes(choice)) return;
+    if (answered.current || wrongRef.current.includes(choice)) return;
+    tapped.current = true;
+    battle?.onTap?.();
+    const mine = ++gen.current;
+    const stale = () => gen.current !== mine;
     if (choice === correct) {
-      setLocked(true);
+      answered.current = true;
       beep.yes();
       setMood('cheer');
       battle?.onRight(shown);
-      const outcome = shown ? 'shown' : classify(wrong.length, performance.now() - start.current);
-      const praise = L.praise(shown ? 'shown' : wrong.length ? 'tried' : 'clean');
+      const wrongTaps = wrongRef.current.length;
+      const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current);
+      const praise = L.praise(shown ? 'shown' : wrongTaps ? 'tried' : 'clean');
       await say(praise);
       // A slow right answer is a hint for the boxes, but only a wrong tap brings the card back.
-      onDone(outcome, wrong.length);
+      onDone(outcome, wrongTaps);
       return;
     }
     beep.oops();
     battle?.onMiss();
-    const next = [...wrong, choice];
+    const next = [...wrongRef.current, choice];
+    wrongRef.current = next;
     setWrong(next);
-    setLocked(true);
     setMood('talk');
+    if (next.length >= 2) setShown(true);
+    await hint(stale);
+    if (stale()) return;
     if (next.length >= 2) {
-      setShown(true);
-      await hint();
       await say(L.showIt());
-    } else {
-      await hint();
+      if (stale()) return;
     }
     setMood('think');
-    setLocked(false);
   };
 
-  return { wrong, shown, mood, locked, pick };
+  return { wrong, shown, mood, pick };
 }
 
 /** Sound hunt: hear a sound, tap the matching letter. */
-export function SoundHunt({ card, introduced, onDone, battle }: QuestionProps) {
+export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionProps) {
   const target = card.target;
   // Short and long vowels are practised side by side: when both are known, the
   // other one is always a choice, so the child has to listen for the difference.
@@ -192,6 +215,7 @@ export function SoundHunt({ card, introduced, onDone, battle }: QuestionProps) {
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
     battle,
+    muted,
   );
   return (
     <div className="activity">
@@ -216,20 +240,21 @@ export function SoundHunt({ card, introduced, onDone, battle }: QuestionProps) {
 }
 
 /** Blend it: hear a word, tap the written word that says it. Help sounds it out. */
-export function BlendIt({ card, introduced, onDone, battle }: QuestionProps) {
+export function BlendIt({ card, introduced, onDone, battle, muted }: QuestionProps) {
   const word = card.target;
   const [choices] = useState(() => shuffle([word, ...blendDistractors(word, introduced)]));
   const [lit, setLit] = useState(-1);
-  const soundOut = async () => {
+  const soundOut = async (stale: () => boolean) => {
     const parts = graphemes(word);
     for (let i = 0; i < parts.length; i++) {
       setLit(i);
       await say(L.pure(parts[i], blendClip(word, parts[i])));
+      if (stale()) return setLit(-1);
     }
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle);
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, muted);
   return (
     <div className="activity">
       {!battle && <Bip mood={ladder.mood} size={170} />}

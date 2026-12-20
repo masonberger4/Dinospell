@@ -6,7 +6,7 @@ import { BipFlat } from '../components/BipFlat';
 import { stickerById } from '../components/Stickers';
 import type { Card, Outcome } from '../engine/scheduler';
 import type { NinjaHandle, NinjaPlace } from '../three/ninja';
-import { beep, say, sfx } from '../audio';
+import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { BIP_HEARTS } from './battle';
 import type { NinjaState } from './ninja';
@@ -45,12 +45,25 @@ export function NinjaShell(p: Props) {
   const stage = useRef<NinjaHandle | null>(null);
   const [flat, setFlat] = useState(false);
   const [ready, setReady] = useState(p.entered);
-  // A scene is playing (Captain Grumble arriving): no question until it ends.
+  // Captain Grumble is arriving: Bip waits to ask the question until he is done. A tap ends it.
   const [scene, setScene] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The prize's buttons come as soon as the mission is won; its picture waits for Grumble to leave.
   const [showPrize, setShowPrize] = useState(false);
+  const [prizeShown, setPrizeShown] = useState(false);
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
+  const gone = useRef(false);
+  /** A tap ended the opening or Grumble's arrival talk. */
+  const introCut = useRef(false);
+  const sceneCut = useRef(false);
+  const entered = useRef(p.entered);
+  const finishIntro = () => {
+    if (entered.current) return;
+    entered.current = true;
+    setReady(true);
+    p.onEntered();
+  };
   const retryLine = useRef(false);
   const live = useRef(true);
   const s = p.state;
@@ -77,28 +90,25 @@ export function NinjaShell(p: Props) {
           return;
         }
         await say(L.ninjaIntro());
-        if (!live.current) return;
+        if (!live.current || introCut.current) return;
         sfx.whoosh();
         await h.botIn(moreRef.current);
-        if (!live.current) return;
+        if (!live.current || introCut.current) return;
         await say(L.ninjaGo());
-        if (live.current) {
-          setReady(true);
-          p.onEntered();
-        }
+        if (live.current && !introCut.current) finishIntro();
       })
       .catch(async () => {
         if (!live.current) return;
         setFlat(true);
         if (!p.entered) {
           await say(L.ninjaIntro());
-          if (!live.current) return;
-          setReady(true);
-          p.onEntered();
+          if (live.current && !introCut.current) finishIntro();
         }
       });
     return () => {
       live.current = false;
+      gone.current = true;
+      stopSpeaking();
       stage.current?.unmount();
       stage.current = null;
     };
@@ -124,14 +134,16 @@ export function NinjaShell(p: Props) {
     if (s.phase === phase.current) return;
     phase.current = s.phase;
     if (s.phase !== 'boss') return;
+    sceneCut.current = false;
     setScene(true);
     (async () => {
       sfx.stomp();
       await stage.current?.grumbleIn();
+      if (!live.current || sceneCut.current) return;
       await say(L.grumbleIn());
-      if (!live.current) return;
+      if (!live.current || sceneCut.current) return;
       await say(L.grumbleGo(s.bossMax));
-      if (live.current) setScene(false);
+      if (live.current && !sceneCut.current) setScene(false);
     })();
   }, [s.phase, s.bossMax]);
 
@@ -150,17 +162,20 @@ export function NinjaShell(p: Props) {
   useEffect(() => {
     if (!s.won || !p.reward || ended.current) return;
     ended.current = true;
+    setShowPrize(true);
     (async () => {
       await attack.current;
       sfx.hit();
       const away = stage.current?.grumbleAway();
       await say(L.grumbleBye());
       await away;
+      if (gone.current) return;
       beep.win();
       stage.current?.cheer();
-      setShowPrize(true);
+      setPrizeShown(true);
       sfx.sparkle();
       await say(L.ninjaWin());
+      if (gone.current) return;
       await say(L.finish(p.reward!.stars));
     })();
   }, [s.won, p.reward]);
@@ -168,6 +183,12 @@ export function NinjaShell(p: Props) {
   const onMood = useCallback((m: Mood) => stage.current?.setMood(m), []);
   const battle = {
     onMood,
+    onTap: () => {
+      introCut.current = true;
+      sceneCut.current = true;
+      setScene(false);
+      finishIntro();
+    },
     onMiss: () => {
       sfx.boing();
       if (shieldRef.current) setTimeout(sfx.shield, 300);
@@ -218,16 +239,16 @@ export function NinjaShell(p: Props) {
         </div>
       </div>
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
-        {ready && !scene && card && !s.won && (
+        {card && !s.won && (
           card.kind === 'sound' ? (
-            <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+            <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready || scene} />
           ) : (
-            <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} />
+            <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready || scene} />
           )
         )}
       </div>
       {showPrize && p.reward && (
-        <div className="prize" role="dialog" aria-label="You won">
+        <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
           <div className="prize-sticker">{sticker?.art ?? '🎁'}</div>
           <div className="prize-stars">+{p.reward.stars} ⭐</div>
           <div className="home-buttons">
