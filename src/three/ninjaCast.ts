@@ -320,7 +320,7 @@ export function stego(): Dino {
       tail.rotation.z = Math.sin(t * 1.1) * 0.05 - fx.arms * 0.2;
       maskTails.forEach((g, i) => (g.rotation.y = Math.sin(t * 6 + i * 1.3) * 0.35));
       // A front leg waves goodbye.
-      legs[0].rotation.z += -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
+      legs[0].rotation.z = -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
       body.scale.y = 1 - fx.jaw * 0.04;
     },
   });
@@ -448,10 +448,8 @@ export function chomp(): Dino {
   ball(body, 0.78, M.plate, 0, 0, 0, 0.95, 1.2, 0.95);
   rbox(body, 1.5, 0.2, 1.3, 0.09, red, 0.0, -0.1, 0).scale.set(0.82, 1, 0.82);
   for (const s of [1, -1]) box(body, 0.65, 0.12, 0.06, red, 0.85, -0.3, s * 0.12).rotation.z = -0.5 + s * 0.15;
-  const legs: T.Group[] = [];
   for (const z of [0.38, -0.38]) {
     const l = grp(body, 0.05, -0.75, z);
-    legs.push(l);
     const lm = z > 0 ? M.plate : M.shade;
     limb(l, [0, 0], [0, -0.7], 0.27, lm);
     box(l, 0.8, 0.22, 0.46, lm, -0.18, -1.0, 0);
@@ -568,7 +566,7 @@ export function bonk(): Dino {
       tail.rotation.y = Math.sin(t * 1.5) * 0.15 + Math.sin(t * 12) * 0.25 * Math.max(fx.wave, fx.arms);
       drum.rotation.z = Math.sin(t * 2.2) * 0.1;
       maskTails.forEach((g, i) => (g.rotation.y = Math.sin(t * 6 + i * 1.3) * 0.35));
-      legs[0].rotation.z += -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
+      legs[0].rotation.z = -fx.wave * (1.2 + Math.sin(t * 13) * 0.4) - fx.arms * 0.6;
     },
   });
 }

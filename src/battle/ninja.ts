@@ -49,7 +49,7 @@ function bossRound(s: NinjaState, hearts: number): NinjaState {
  * A right answer throws a star. `left` is the questions still to ask in the
  * round after this one. A minion pops; once the questions left are no more
  * than the minions popped, the boss comes with one heart for each.
- * Against him a star takes one heart. The mission is won on the round's last
+ * Against the boss a star takes one heart. The mission is won on the round's last
  * question whatever happens, so it always ends.
  */
 export function ninjaHit(s: NinjaState, left: number): NinjaState {
@@ -73,7 +73,7 @@ export function ninjaBump(s: NinjaState): { state: NinjaState; retry: boolean } 
   }
   const bip = s.bip - 1;
   if (bip > 0) return { state: { ...s, bip }, retry: false };
-  // "Let's try again!": Bip's hearts fill up. the boss keeps the hearts
-  // he has, so he still falls on the round's last question.
+  // "Let's try again!": Bip's hearts fill up. The boss keeps the hearts
+  // it has, so it still falls on the round's last question.
   return { state: { ...s, bip: BIP_HEARTS, retries: s.retries + 1 }, retry: true };
 }
