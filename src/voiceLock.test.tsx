@@ -266,6 +266,27 @@ describe('Ninja Bip', () => {
     expect(tiles().length).toBeGreaterThan(0);
   });
 
+  // Intent (a bug fix: the question that came with Captain Grumble started under his
+  // arrival, was cut by his first line and was asked again after his lines): it is
+  // asked once, after his lines.
+  it('Captain Grumble arrives: the next question is asked once, after his lines', async () => {
+    const grumble = NINJA_BOSSES[0];
+    const bots = startNinja();
+    await show(<NinjaShell {...ninjaProps} state={bots} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    await finishLine();
+    voice.log.length = 0;
+    const boss = { ...bots, phase: 'boss' as const, popped: 5, boss: 5, bossMax: 5 };
+    await show(<NinjaShell {...ninjaProps} state={boss} entered card={card('read', 'sat')} qKey={1} reward={null} />);
+    await finishLine();
+    await finishLine();
+    await finishLine();
+    expect(voice.log).toEqual([
+      `say: ${label(L.bossIn(grumble))}`,
+      `say: ${label(L.bossGo(grumble, 5))}`,
+      `say: ${label(L.blendPrompt('sat'))}`,
+    ]);
+  });
+
   it('while Bip talks: Done and My picture are there while Captain Grumble says "I\'ll be back!"', async () => {
     const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
     await show(<NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);

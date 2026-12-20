@@ -130,14 +130,21 @@ export function NinjaShell(p: Props) {
     if (s.phase === 'bots') stage.current?.botIn(moreRef.current);
   }, [s.popped, s.phase]);
 
-  // The last minion popped: the boss comes in.
+  // The last minion popped: the boss comes in. The scene starts while rendering,
+  // not in the effect below: the question that comes with the boss mounts in this
+  // same render, and its own effect runs before this one, so it must already be
+  // muted, or it starts its prompt under the boss's lines and asks again after them.
+  const [phaseShown, setPhaseShown] = useState(s.phase);
+  if (s.phase !== phaseShown) {
+    setPhaseShown(s.phase);
+    if (s.phase === 'boss') setScene(true);
+  }
   const phase = useRef(s.phase);
   useEffect(() => {
     if (s.phase === phase.current) return;
     phase.current = s.phase;
     if (s.phase !== 'boss') return;
     sceneCut.current = false;
-    setScene(true);
     (async () => {
       sfx.stomp();
       await stage.current?.bossIn();
