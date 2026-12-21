@@ -5,7 +5,7 @@ import { Baby } from '../components/Babies';
 import { NestIcon } from '../components/Icons';
 import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
-import { L } from '../lines';
+import { L, nextPraise } from '../lines';
 import { fitsSlot, type Crate } from '../train/train';
 import { useSpelling } from '../train/useSpelling';
 import { kindName } from './babies';
@@ -44,7 +44,6 @@ interface Props {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const praiseKind = (o: Outcome) => (o === 'clean' ? 'clean' : o === 'shown' ? 'shown' : 'tried');
 const babyLine = (b: Hatched) => (b.isNew ? L.newBaby(kindName(b.id)) : L.baby(kindName(b.id)));
 
 /**
@@ -150,7 +149,7 @@ function EggQuestion({
       setStage('open');
       sfx.cheep();
       setNext(true);
-      await say([L.praise(praiseKind(res.outcome)), babyLine(b)]);
+      await say([nextPraise(res.wrongTaps, res.outcome === 'shown'), babyLine(b)]);
     },
   });
   const { word, train: nest, cars, placed, faded, bounce, lit, mood, slot, glowing, shed } = s;

@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newCard } from '../engine/scheduler';
 import { ALL_SOUNDS } from '../content';
+import { PRAISE } from '../lines';
 import { EggShell, type EggReward } from './EggShell';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -91,7 +92,8 @@ describe('spelling ship into the egg', () => {
     expect(onHatch).toHaveBeenCalledTimes(1);
     expect(host.querySelector('.egg-baby')?.textContent).toContain('New!');
     expect(voice.log.filter((l) => l.startsWith('/'))).toContain('/sh/');
-    expect(voice.log.at(-1)).toBe('Yes! Great job! New baby! A baby T. rex!');
+    // The praise comes from main's rotating bag; only the baby line after it is this game's.
+    expect(PRAISE.clean.map((l) => `${l} New baby! A baby T. rex!`)).toContain(voice.log.at(-1));
     expect(onAnswer).not.toHaveBeenCalled();
     tap(host.querySelector<HTMLButtonElement>('button[aria-label="Next egg"]')!);
     expect(onAnswer).toHaveBeenCalledWith('clean', 0);
