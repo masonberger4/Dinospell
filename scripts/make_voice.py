@@ -46,6 +46,7 @@ def main() -> None:
 
     manifest = {}
     made = 0
+    silent = []
     for line in lines:
         name = file_for(line["key"])
         manifest[line["key"]] = name
@@ -55,10 +56,12 @@ def main() -> None:
         pure = line.get("pure", False)
         speed = PURE_SPEED if pure else SLOW_SPEED if line["slow"] else SPEED
         chunks = [a for _, _, a in pipe(line["text"], voice=VOICE, speed=speed) if a is not None]
-        if not chunks:
-            print(f"WARN no audio for {line['key']!r}", file=sys.stderr)
+        audio = np.concatenate([np.asarray(c, dtype=np.float32) for c in chunks]) if chunks else np.zeros(0, dtype=np.float32)
+        # Kokoro sometimes returns nothing for a line (a short one such as "Teamwork! That's it!"): never ship it as a missing clip.
+        if audio.size == 0 or float(np.max(np.abs(audio))) < 0.01:
+            silent.append(line["key"])
+            del manifest[line["key"]]
             continue
-        audio = np.concatenate([np.asarray(c, dtype=np.float32) for c in chunks])
         pad = np.zeros(int(RATE * 0.08), dtype=np.float32)
         audio = np.concatenate([pad, audio, pad])
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
@@ -69,6 +72,10 @@ def main() -> None:
                 check=True,
             )
         made += 1
+
+    if silent:
+        names = "\n".join(f"  {k!r}" for k in silent)
+        sys.exit(f"ERROR {len(silent)} clip(s) came out silent; reword these lines in src/lines.ts:\n{names}")
 
     keep = set(manifest.values())
     removed = 0

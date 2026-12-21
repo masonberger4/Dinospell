@@ -8,7 +8,7 @@ import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
 import type { NinjaHandle, NinjaPlace } from '../three/ninja';
 import { beep, say, sfx, stopSpeaking } from '../audio';
-import { L } from '../lines';
+import { L, SHORT_OPENING_AFTER, nextReaction, type Line } from '../lines';
 import { BIP_HEARTS } from './battle';
 import type { NinjaState } from './ninja';
 import type { NinjaBoss } from './ninjaBosses';
@@ -24,6 +24,8 @@ interface Props {
   state: NinjaState;
   /** Questions still waiting after the one on screen. */
   left: number;
+  /** Times this boss was beaten before: from the 4th mission the opening is short. */
+  beaten?: number;
   /** The mission already started (coming back from a bonus sound). */
   entered: boolean;
   onEntered: () => void;
@@ -68,6 +70,9 @@ export function NinjaShell(p: Props) {
   const introCut = useRef(false);
   const sceneCut = useRef(false);
   const entered = useRef(p.entered);
+  const returning = (p.beaten ?? 0) >= SHORT_OPENING_AFTER;
+  /** The boss's reaction to the last hit, said at the start of the next question. */
+  const reaction = useRef<Line | null>(null);
   const finishIntro = () => {
     if (entered.current) return;
     entered.current = true;
@@ -128,7 +133,7 @@ export function NinjaShell(p: Props) {
         sfx.whoosh();
         await h.botIn(moreRef.current);
         if (!mine || introCut.current) return;
-        await say(L.ninjaGo());
+        if (!returning) await say(L.ninjaGo());
         if (mine && !introCut.current) finishIntro();
       })
       .catch(async () => {
@@ -182,12 +187,13 @@ export function NinjaShell(p: Props) {
       sfx.stomp();
       await stage.current?.bossIn();
       if (!live.current || sceneCut.current) return;
-      await say(L.bossIn(p.boss));
+      // Captain Grumble's words stay the same however often he has been met.
+      await say(returning && p.boss.id !== 'grumble' ? L.bossBack(p.boss) : L.bossIn(p.boss));
       if (!live.current || sceneCut.current) return;
-      await say(L.bossGo(p.boss, s.bossMax));
+      if (!returning) await say(L.bossGo(p.boss, s.bossMax));
       if (live.current && !sceneCut.current) setScene(false);
     })();
-  }, [s.phase, s.bossMax, p.boss]);
+  }, [s.phase, s.bossMax, p.boss, returning]);
 
   // Bip ran out of hearts: the boss bounces about, Bip's hearts fill up
   // again, and the round goes on. "Let's try again!" waits for this
@@ -226,6 +232,11 @@ export function NinjaShell(p: Props) {
   const onMood = useCallback((m: Mood) => stage.current?.setMood(m), []);
   const battle = {
     onMood,
+    takeReaction: () => {
+      const r = reaction.current;
+      reaction.current = null;
+      return r;
+    },
     onTap: () => {
       introCut.current = true;
       sceneCut.current = true;
@@ -239,6 +250,8 @@ export function NinjaShell(p: Props) {
       p.onMiss();
     },
     onRight: (shown: boolean, _tile: unknown, wrongTaps: number) => {
+      // Minions stay silent; a hit that wins leaves no next question, so its reaction is never said.
+      reaction.current = s.phase === 'boss' ? nextReaction(p.boss.id) : null;
       // The same rule the app applies when the answer is reported.
       const c = charge(powerRef.current, wrongTaps);
       if (c.super) {

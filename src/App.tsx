@@ -22,7 +22,7 @@ import type { Outcome } from './engine/scheduler';
 import { answerRound, introducedLetters, planSession, questionsLeft, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
-import { L } from './lines';
+import { L, startRoundLines } from './lines';
 import { enterFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
@@ -106,6 +106,7 @@ export default function App() {
     enterFullscreen();
     beep.tap();
     const p = planSession(progress, Math.random, g === 'train' ? 'train' : 'mixed');
+    startRoundLines();
     setRound(startRound(p));
     startedAt.current = Date.now();
     setMeetIdx(0);
@@ -321,6 +322,7 @@ export default function App() {
         <NinjaShell
           key={plan.session}
           boss={ninjaBoss}
+          beaten={progress.ninja?.beaten[ninjaBoss.id] ?? 0}
           place={bossArena(ninjaBoss, progress.ninja ?? emptyNinja())}
           state={ninja}
           left={round?.queue.length ?? 0}
@@ -424,6 +426,7 @@ export default function App() {
         <BattleShell
           key={plan.session}
           opponent={opponent}
+          beaten={progress.battles.beaten[opponent.id] ?? 0}
           state={battle}
           entered={entered}
           onEntered={() => setEntered(true)}
