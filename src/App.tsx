@@ -192,7 +192,7 @@ export default function App() {
   const card = plan && round?.current ? plan.cards[round.current.cardId] : null;
 
   return (
-    <div className="app">
+    <div className={`app ${screen === 'home' ? 'app-home' : ''}`}>
       <header>
         <span className="logo">Dinospell</span>
         <span className="stars">⭐ {progress.stars}</span>
@@ -215,11 +215,10 @@ export default function App() {
 
       {screen === 'home' && (
         <main className="home">
-          <Bip mood="happy" size={300} />
-          <div className="home-buttons">
-            <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
-              <ShopIcon />
-            </button>
+          <div className="home-bip">
+            <Bip mood="happy" size={300} fill />
+          </div>
+          <div className="home-games">
             <button className="play" onClick={() => startSession('dino')} aria-label="Play Dino Battle">
               <DinoIcon />
             </button>
@@ -231,6 +230,11 @@ export default function App() {
             </button>
             <button className="play play-volcano" onClick={() => startSession('volcano')} aria-label="Play volcano run">
               <VolcanoIcon />
+            </button>
+          </div>
+          <div className="home-places">
+            <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
+              <ShopIcon />
             </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               <PictureIcon />

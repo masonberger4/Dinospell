@@ -9,7 +9,8 @@ export type { Mood };
 export const load3d = () => import('../three/views');
 
 /** Bip in 3D. Falls back to the flat drawing where the device has no WebGL. */
-export function Bip({ mood = 'happy', size = 220 }: { mood?: Mood; size?: number }) {
+/** With `fill`, CSS sizes Bip (the 3D stage follows its box); otherwise `size` is its width in px. */
+export function Bip({ mood = 'happy', size = 220, fill = false }: { mood?: Mood; size?: number; fill?: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const handle = useRef<BipHandle | null>(null);
   const moodNow = useRef(mood);
@@ -36,6 +37,7 @@ export function Bip({ mood = 'happy', size = 220 }: { mood?: Mood; size?: number
     handle.current?.setMood(mood);
   }, [mood]);
 
-  if (flat) return <BipFlat mood={mood} size={size} />;
-  return <div ref={el} className="bip3d" style={{ width: size, height: (size * 240) / 260 }} role="img" aria-label="Bip the robot dinosaur" />;
+  if (flat) return <BipFlat mood={mood} size={size} fill={fill} />;
+  return <div ref={el} className={fill ? 'bip3d bip-fill' : 'bip3d'}
+      style={fill ? undefined : { width: size, height: (size * 240) / 260 }} role="img" aria-label="Bip the robot dinosaur" />;
 }
