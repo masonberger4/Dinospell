@@ -97,9 +97,9 @@ const SHAPES: Record<Kind, (c: Palette) => ReactNode> = {
   ),
   ankylosaurus: (c) => (
     <>
-      <path d="M20 72C10 70 6 74 4 80" stroke={INK} strokeWidth="9" fill="none" strokeLinecap="round" />
-      <path d="M20 72C10 70 6 74 4 80" stroke={c.main} strokeWidth="5" fill="none" strokeLinecap="round" />
-      <circle cx="6" cy="80" r="8" fill={c.dark} stroke={INK} strokeWidth="2.5" />
+      <path d="M20 72C12 70 10 74 9 80" stroke={INK} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M20 72C12 70 10 74 9 80" stroke={c.main} strokeWidth="5" fill="none" strokeLinecap="round" />
+      <circle cx="10" cy="80" r="7.5" fill={c.dark} stroke={INK} strokeWidth="2.5" />
       <rect x="28" y="76" width="12" height="16" rx="5" fill={c.main} stroke={INK} strokeWidth="2.5" />
       <rect x="56" y="76" width="12" height="16" rx="5" fill={c.main} stroke={INK} strokeWidth="2.5" />
       <path d="M18 74c0-24 14-34 32-34s32 10 32 34z" fill={c.dark} stroke={INK} strokeWidth="2.5" />
