@@ -72,6 +72,7 @@ cod kˈɑd
 corn kˈɔɹn
 crab kɹˈæb
 crash kɹˈæʃ
+cub kˈʌb
 cube kjˈub
 cup kˈʌp
 cute kjˈut
