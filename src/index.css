@@ -2161,9 +2161,17 @@ header {
 .tile.egg-tile.egg-3 {
   background: #d8f5a2;
 }
+.tile.egg-tile.glow {
+  border-color: var(--sun);
+  box-shadow:
+    0 0 0 10px rgba(255, 201, 77, 0.5),
+    0 8px 0 rgba(0, 0, 0, 0.18);
+}
 .tile.egg-tile.dragging {
   z-index: 5;
   transition: none;
+  /* The glow's pulse animates transform, which would override the drag's inline translate. */
+  animation: none;
   box-shadow: 0 16px 0 rgba(0, 0, 0, 0.12);
 }
 .tile.egg-tile.bounce {
