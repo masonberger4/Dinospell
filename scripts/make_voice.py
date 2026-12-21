@@ -1,11 +1,16 @@
 """Make Bip's voice clips with the free, open-source Kokoro voice model.
 
 Usage: python scripts/make_voice.py lines.json public/voice
+       python scripts/make_voice.py --check lines.json public/voice
 
 Reads the lines from scripts/list-lines.ts, makes one MP3 per line (skipping
 clips that already exist), removes clips no longer
 used, and writes public/voice/manifest.json (line key -> file name).
 Runs in GitHub Actions (.github/workflows/voice.yml); no API keys or accounts.
+
+--check makes nothing and needs no voice model: it prints needed=true when a
+line has no clip, a clip was made with other settings, or a clip is no longer
+used, and needed=false otherwise.
 """
 
 import hashlib
@@ -14,10 +19,6 @@ import os
 import subprocess
 import sys
 import tempfile
-
-import numpy as np
-import soundfile as sf
-from kokoro import KPipeline
 
 VOICE = os.environ.get("BIP_VOICE", "af_heart")
 SPEED = float(os.environ.get("BIP_SPEED", "0.92"))
@@ -38,7 +39,28 @@ def file_for(key: str) -> str:
     return hashlib.sha1(f"{settings}|{key}".encode()).hexdigest()[:12] + ".mp3"
 
 
+def check(lines: list, out_dir: str) -> None:
+    try:
+        manifest = json.load(open(os.path.join(out_dir, "manifest.json"), encoding="utf-8"))
+    except FileNotFoundError:
+        manifest = {}
+    keys = {line["key"] for line in lines}
+    to_make = [k for k in keys if manifest.get(k) != file_for(k) or not os.path.exists(os.path.join(out_dir, file_for(k)))]
+    unused = [k for k in manifest if k not in keys]
+    print(f"{len(to_make)} clips to make, {len(unused)} no longer used", file=sys.stderr)
+    print(f"needed={'true' if to_make or unused else 'false'}")
+
+
 def main() -> None:
+    if sys.argv[1] == "--check":
+        lines_path, out_dir = sys.argv[2], sys.argv[3]
+        check(json.load(open(lines_path, encoding="utf-8")), out_dir)
+        return
+    # The voice model and its audio libraries load only when clips are made, so --check runs without them.
+    import numpy as np
+    import soundfile as sf
+    from kokoro import KPipeline
+
     lines_path, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
     lines = json.load(open(lines_path, encoding="utf-8"))
