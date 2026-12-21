@@ -127,7 +127,7 @@ export function useSpelling({
     slot,
     glowing: helpFor(wrongBySlot[slot] ?? 0) === 'glow',
     shed: shedCars(cars),
-    /** The crates the child sees: those not yet placed or faded, a shed crate only when its slot is next. */
+    /** The crates the child sees: every one not yet placed (a faded one stays, drawn faded), a shed crate only when its slot is next. */
     crates: visibleCrates(train, new Set(placed.map((c) => c.id)), slot),
     outcome: () => trainOutcome(wrongRef.current),
     readOut,
