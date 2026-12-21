@@ -11,12 +11,15 @@ export function MeetSound({
   letter,
   bonus,
   training,
+  volcano,
   onNext,
 }: {
   letter: string;
   bonus?: boolean;
   /** The first new sound before a battle: "Training time!" */
   training?: boolean;
+  /** The training line is Volcano run's, not the battle's. */
+  volcano?: boolean;
   onNext: () => void;
 }) {
   const s = soundOf(letter);
@@ -33,7 +36,7 @@ export function MeetSound({
     let live = true;
     (async () => {
       if (bonus) await say(L.bonus());
-      else if (training) await say(L.training());
+      else if (training) await say(volcano ? L.volcanoTraining() : L.training());
       if (!live || cut.current) return;
       await say(L.meetIntro(letter));
       if (!live || cut.current) return;
@@ -115,7 +118,7 @@ interface QuestionProps {
   /** The answer's outcome, and how many wrong taps came before the right one. */
   onDone: (outcome: Outcome, wrongTaps: number) => void;
   /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
-  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean) => void; onTap?: () => void };
+  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean, tile: { choice: string; index: number }) => void; onTap?: () => void };
   /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
   muted?: boolean;
 }
@@ -165,9 +168,10 @@ function useLadder(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [muted]);
 
-  const pick = async (choice: string, correct: string) => {
+  const pick = async (choice: string, correct: string, index: number) => {
     if (answered.current || wrongRef.current.includes(choice)) return;
     tapped.current = true;
+    const tile = { choice, index };
     battle?.onTap?.();
     const mine = ++gen.current;
     const stale = () => gen.current !== mine;
@@ -175,7 +179,7 @@ function useLadder(
       answered.current = true;
       beep.yes();
       setMood('cheer');
-      battle?.onRight(shown);
+      battle?.onRight(shown, tile);
       const wrongTaps = wrongRef.current.length;
       const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current, slowIsHint);
       const praise = L.praise(shown ? 'shown' : wrongTaps ? 'tried' : 'clean');
@@ -226,12 +230,12 @@ export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionP
         🔊
       </button>
       <div className="choices">
-        {choices.map((c) => (
+        {choices.map((c, i) => (
           <button
             key={c}
             className={`tile ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === target ? 'glow' : ''}`}
             data-right={import.meta.env.DEV && c === target ? '' : undefined}
-            onClick={() => ladder.pick(c, target)}
+            onClick={() => ladder.pick(c, target, i)}
           >
             {showLetter(c)}
           </button>
@@ -264,12 +268,12 @@ export function BlendIt({ card, introduced, onDone, battle, muted }: QuestionPro
         🔊
       </button>
       <div className="choices words">
-        {choices.map((c) => (
+        {choices.map((c, i) => (
           <button
             key={c}
             className={`tile word ${ladder.wrong.includes(c) ? 'faded' : ''} ${ladder.shown && c === word ? 'glow' : ''}`}
             data-right={import.meta.env.DEV && c === word ? '' : undefined}
-            onClick={() => ladder.pick(c, word)}
+            onClick={() => ladder.pick(c, word, i)}
           >
             {[...c].map((ch, k) => (
               <span key={k} className={c === word && lit === letterParts(c).letterSound[k] ? 'lit' : ''}>

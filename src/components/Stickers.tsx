@@ -4,6 +4,7 @@ import type { Placed, Progress } from '../engine/session';
 import { beep, say } from '../audio';
 import { L } from '../lines';
 import { Bip } from './Bip';
+import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
 import { BonkSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
 
 export interface Sticker {
@@ -61,7 +62,17 @@ export const BOSS_STICKERS: Sticker[] = [
   s(<BonkSticker />, 'Bonk sticker', 0),
 ];
 
-export const stickerById = (id: string) => STICKERS.find((x) => x.id === id) ?? BOSS_STICKERS.find((x) => x.id === id);
+/** Volcano run's treasures: never in the shop, only found by finishing a run. */
+export const TREASURE_STICKERS: Sticker[] = [
+  s(<SmileyVolcanoSticker />, 'smiley volcano', 0),
+  s(<FireGemSticker />, 'fire gem', 0),
+  s(<LavaRockBuddySticker />, 'lava rock buddy', 0),
+  s(<FlameBootsSticker />, 'flame boots', 0),
+  s(<GoldenFootprintSticker />, 'golden footprint', 0),
+];
+
+export const stickerById = (id: string) =>
+  STICKERS.find((x) => x.id === id) ?? BOSS_STICKERS.find((x) => x.id === id) ?? TREASURE_STICKERS.find((x) => x.id === id);
 
 /** The shop: tap a sticker to buy it with stars. Bought stickers wait in the tray on the scene. */
 export function Shop({

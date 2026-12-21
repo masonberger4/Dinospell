@@ -2,6 +2,7 @@
 // scripts/list-lines.ts lists them all so the voice clips can be made ahead of time.
 import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
 import { OPPONENTS } from './battle/dinoBattle';
+import { TREASURES } from './battle/volcano';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 
 export interface Line {
@@ -105,6 +106,11 @@ export const L = {
     text: hearts === 5 ? `Five stars will beat ${b.name}!` : `Throw your stars to beat ${b.name}!`,
   }),
   bossBye: (b: NinjaBoss): Line => ({ text: b.id === 'grumble' ? "Grr! I'll be back!" : "Hi-yah! I'll be back!" }),
+  // Volcano run
+  volcanoGo: (): Line => ({ text: "Let's run to the volcano! Tap the right stone, and I'll jump!" }),
+  volcanoTraining: (): Line => ({ text: "Training time! Let's learn a new sound before we run." }),
+  volcanoWin: (): Line => ({ text: 'We made it to the volcano!' }),
+  treasure: (name: string): Line => ({ text: `You found the ${name}!` }),
   ninjaWin: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? 'You beat Captain Grumble! You won his special sticker!' : `You beat ${b.name}! You won the ${b.name} sticker!`,
   }),
@@ -128,6 +134,8 @@ export function allLines(): Line[] {
   out.push(L.ninjaGo(), L.tryAgain());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
+  out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
+  for (const t of TREASURES) out.push(L.treasure(t.name));
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.

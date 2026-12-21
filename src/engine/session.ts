@@ -2,6 +2,7 @@ import { SOUND_ORDER, STAGES, WORDS_NEWEST_FIRST, stageOf, stageOpen, wordReady 
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
 import { loadNinja } from '../battle/ninjaBosses';
+import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import {
   applyOutcome,
   buildQueue,
@@ -47,6 +48,8 @@ export interface Progress {
   battles: BattleRecord;
   /** Ninja Bip missions won. Missing until the first mission. */
   ninja?: NinjaRecord;
+  /** Volcano runs finished and treasures found. Missing until the first finished run. */
+  volcano?: VolcanoRecord;
 }
 
 export function emptyProgress(): Progress {
@@ -55,10 +58,16 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja'> & { version: number; battles?: BattleRecord; ninja?: unknown },
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano'> & { version: number; battles?: BattleRecord; ninja?: unknown; volcano?: unknown },
 ): Progress {
-  const { ninja, ...rest } = p;
-  return { ...rest, version: 2, battles: p.battles ?? emptyRecord(), ...(ninja ? { ninja: loadNinja(ninja) } : {}) };
+  const { ninja, volcano, ...rest } = p;
+  return {
+    ...rest,
+    version: 2,
+    battles: p.battles ?? emptyRecord(),
+    ...(ninja ? { ninja: loadNinja(ninja) } : {}),
+    ...(volcano ? { volcano: loadVolcano(volcano) } : {}),
+  };
 }
 
 export interface SessionPlan {
