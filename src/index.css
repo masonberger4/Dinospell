@@ -636,9 +636,11 @@ header {
     container-type: inline-size;
   }
   /* Sized by the picture's width, not the screen's, so a picture shrunk to fit a short screen
-     keeps its stickers in proportion. 7.7cqw is 80px on the widest picture, 1040px inside its border. */
+     keeps its stickers in proportion. 7.7cqw is 80px on the widest picture, 1040px inside its border.
+     The 40px floor keeps stickers easy to tap; on a picture under 333px wide (a phone on its side)
+     it gives way to 12% of the width, as on an upright phone, so big stickers stay inside the picture. */
   .placed {
-    font-size: clamp(40px, 7.7cqw, 80px);
+    font-size: clamp(min(40px, 12cqw), 7.7cqw, 80px);
   }
 }
 
