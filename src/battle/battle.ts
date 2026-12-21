@@ -6,7 +6,7 @@ export interface Opponent {
   id: string;
   name: string;
   /** What kind of robot dinosaur it is, for the 3D model. */
-  kind: 'rex' | 'triceratops' | 'raptor' | 'duckbill' | 'longneck' | 'spino';
+  kind: 'rex' | 'triceratops' | 'raptor' | 'duckbill' | 'longneck' | 'spino' | 'tumbler';
   hearts: number;
   /** Battles won before this opponent can turn up. */
   unlockAt: number;

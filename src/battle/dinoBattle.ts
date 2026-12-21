@@ -11,6 +11,9 @@ export const OPPONENTS: Opponent[] = [
   { id: 'boomer', name: 'Big Boss Boomer', kind: 'spino', hearts: 8, unlockAt: 0, trophy: trophyOf('boomer'), boss: true },
 ];
 
+/** Who Bip meets in the level check. Not an opponent: no battle picks it, and it never bumps Bip. */
+export const TRAINING_BOT: Opponent = { id: 'tumbles', name: 'Tumbles', kind: 'tumbler', hearts: 8, unlockAt: 0 };
+
 /** The sticker Big Boss Boomer gives, every time he falls. */
 export const BOOMER_STICKER = 'Big Boss Boomer sticker';
 

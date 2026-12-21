@@ -69,6 +69,14 @@ export const L = {
     ];
   },
   bonus: (): Line => ({ text: 'Wow, you are so fast! You earned a bonus sound!' }),
+  /** Asked before a new sound's lesson: a right first tap skips it. */
+  tryFirst: (letter: string): Speech => [{ text: 'Do you know this one?' }, ...[L.huntPrompt(letter)].flat()],
+  tryKnown: (): Line => ({ text: 'Wow, you know that one!' }),
+  tryTeach: (): Line => ({ text: "Let's learn this one together!" }),
+  // Level check
+  checkIntro: (): Line => ({ text: "I'm Tumbles, the training bot! Show me what you know!" }),
+  checkGo: (): Line => ({ text: "Tap the right answer. It's okay if you don't know one!" }),
+  checkWin: (): Line => ({ text: 'Wow! You showed Tumbles so much!' }),
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
   huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter), likeWord(letter)],
   huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
@@ -300,6 +308,7 @@ export function allLines(): Line[] {
     if (pair) out.push(L.magicDemo(letter), L.shortLong(letter), L.word(pair[0]), L.word(pair[1]));
   }
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
+  out.push({ text: 'Do you know this one?' }, L.tryKnown(), L.tryTeach(), L.checkIntro(), L.checkGo(), L.checkWin());
   out.push(L.bonus(), L.meetTap(), L.showIt(), L.start());
   for (const texts of [...Object.values(PRAISE), ...Object.values(STREAK_LINES), ...Object.values(REACTIONS), ...Object.values(OPP_RETURN)]) {
     for (const text of texts) out.push({ text });

@@ -109,6 +109,90 @@ export function MeetSound({
   );
 }
 
+/**
+ * "Do you know this one?": Bip asks a new sound once before its lesson. A right first tap skips
+ * the lesson; any other tap, or the arrow, goes on to it. Nothing here is scored.
+ */
+export function TryFirst({
+  letter,
+  introduced,
+  bonus,
+  onKnown,
+  onTeach,
+}: {
+  letter: string;
+  /** The letters its wrong tiles come from. */
+  introduced: string[];
+  bonus?: boolean;
+  onKnown: () => void;
+  onTeach: () => void;
+}) {
+  const [choices] = useState(() => huntChoices(letter, introduced));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [mood, setMood] = useState<Mood>('talk');
+  const live = useRef(true);
+  const tapped = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    (async () => {
+      if (bonus) await say(L.bonus());
+      if (!live.current || tapped.current) return;
+      await say(L.tryFirst(letter));
+      if (live.current && !tapped.current) setMood('think');
+    })();
+    return () => {
+      live.current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const pick = async (c: string) => {
+    if (tapped.current) return;
+    tapped.current = true;
+    setPicked(c);
+    const right = c === letter;
+    if (right) beep.yes();
+    else beep.tap();
+    setMood(right ? 'cheer' : 'happy');
+    await say(right ? L.tryKnown() : L.tryTeach());
+    if (!live.current) return;
+    if (right) onKnown();
+    else onTeach();
+  };
+  return (
+    <div className="activity">
+      <Bip mood={mood} size={170} />
+      <button className="replay" onClick={() => say(L.sound(letter))} aria-label="Hear the sound again">
+        🔊
+      </button>
+      <div className="choices">
+        {choices.map((c) => (
+          <button
+            key={c}
+            className={`tile ${picked && c !== letter ? 'faded' : ''}`}
+            data-try={import.meta.env.DEV ? (c === letter ? 'right' : 'wrong') : undefined}
+            onClick={() => pick(c)}
+          >
+            {showLetter(c)}
+          </button>
+        ))}
+      </div>
+      <button
+        className="go"
+        aria-label="Next"
+        title="Teach me this one"
+        onClick={() => {
+          if (tapped.current) return;
+          tapped.current = true;
+          stopSpeaking();
+          onTeach();
+        }}
+      >
+        ➜
+      </button>
+    </div>
+  );
+}
+
 interface QuestionProps {
   card: Card;
   introduced: string[];

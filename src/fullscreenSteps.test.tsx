@@ -19,7 +19,7 @@ function render(ua: string, standalone: boolean): HTMLElement {
   vi.stubGlobal('navigator', { userAgent: ua, standalone });
   const host = document.createElement('div');
   document.body.append(host);
-  act(() => createRoot(host).render(<Parent progress={emptyProgress()} onChange={() => {}} onClose={() => {}} />));
+  act(() => createRoot(host).render(<Parent progress={emptyProgress()} onChange={() => {}} onClose={() => {}} onCheck={() => {}} onUndoCheck={() => {}} />));
   return host;
 }
 

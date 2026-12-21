@@ -43,6 +43,8 @@ interface Props {
   /** Pips full in the power meter, and the super moves made this round. */
   power?: number;
   supers?: number;
+  /** The level check against the training bot: its own lines, no bumps, no hearts to lose and no power meter. */
+  check?: boolean;
   reward: Reward | null;
   onHome: () => void;
   onScene: () => void;
@@ -78,7 +80,7 @@ export function BattleShell(p: Props) {
   /** The opponent's reaction to the last hit, said at the start of the next question. */
   const reaction = useRef<Line | null>(null);
   /** What the opponent says on arriving: its return line, Boomer's own opening, or the usual one. */
-  const opening = () => (returning ? L.oppBack(p.opponent.id, beaten) : p.opponent.boss ? L.boomerIntro() : L.oppIntro(p.opponent.name));
+  const opening = () => (p.check ? L.checkIntro() : returning ? L.oppBack(p.opponent.id, beaten) : p.opponent.boss ? L.boomerIntro() : L.oppIntro(p.opponent.name));
   /** Boomer's roar: three steps. */
   const roar = async () => {
     for (let i = 0; i < 3; i++) {
@@ -133,7 +135,7 @@ export function BattleShell(p: Props) {
         if (!live || introCut.current) return;
         if (p.newPlace && p.place && p.place !== 'grass') await say(L.newPlace(p.place));
         if (!live || introCut.current) return;
-        if (!returning) await say(L.battleGo());
+        if (!returning) await say(p.check ? L.checkGo() : L.battleGo());
         if (live && !introCut.current) finishIntro();
       })
       .catch(async () => {
@@ -141,6 +143,7 @@ export function BattleShell(p: Props) {
         setFlat(true);
         if (!p.entered) {
           await say(opening());
+          if (p.check && live && !introCut.current) await say(L.checkGo());
           if (live && !introCut.current) finishIntro();
         }
       });
@@ -171,7 +174,7 @@ export function BattleShell(p: Props) {
       beep.win();
       arena.current?.cheer();
       setBadge(true);
-      await say(L.victory(p.opponent.name));
+      await say(p.check ? L.checkWin() : L.victory(p.opponent.name));
       if (gone.current) return;
       setPrizeShown(true);
       await gift.ask(() => gone.current);
@@ -196,6 +199,7 @@ export function BattleShell(p: Props) {
       finishIntro();
     },
     onMiss: () => {
+      if (p.check) return;
       sfx.boing();
       if (shieldRef.current) setTimeout(sfx.shield, 300);
       arena.current?.bump(shieldRef.current);
@@ -204,7 +208,7 @@ export function BattleShell(p: Props) {
     onRight: (shown: boolean, _tile: unknown, wrongTaps: number) => {
       if (!card) return;
       // The same rule the app applies when the answer is reported.
-      const c = charge(powerRef.current, wrongTaps);
+      const c = p.check ? { power: 0, super: false } : charge(powerRef.current, wrongTaps);
       // A super is not drawn from the bag, so it does not use up an attack.
       // A hit that wins leaves no next question, so its reaction is never said.
       reaction.current = nextReaction(p.opponent.id);
@@ -212,7 +216,7 @@ export function BattleShell(p: Props) {
       if (c.super) {
         glowRef.current = true;
         setGlow(true);
-      } else if (wrongTaps === 0) {
+      } else if (wrongTaps === 0 && !p.check) {
         setFill(c.power);
         sfx.pip(c.power);
       }
@@ -244,13 +248,13 @@ export function BattleShell(p: Props) {
           <span className="hud-name">{p.opponent.name}</span>
           <Hearts n={s.opp} max={s.oppMax} />
         </div>
-        <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
+        {!p.check && <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
           <span className="hud-name">Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
           <div className="hud-row">
             <Hearts n={s.bip} max={BIP_HEARTS} lagMs={bumpLagMs()} />
             <PowerMeter power={fill ?? power} glow={glow} />
           </div>
-        </div>
+        </div>}
         {badge && p.reward && <div className="star-badge">+{p.reward.stars} ⭐</div>}
       </div>
       {flyStar && (
