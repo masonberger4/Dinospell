@@ -1578,6 +1578,229 @@ header {
   .home {
     justify-content: center;
   }
+
+/* ---------- Fossil dig ---------- */
+.play-dig {
+  background: #d9a35f;
+  box-shadow: 0 10px 0 #a86f35;
+  animation-delay: 0.8s;
+}
+.play-dig:active {
+  box-shadow: 0 4px 0 #a86f35;
+}
+.museum-round {
+  background: #e7c58f;
+}
+.dig-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: min(34dvh, 250px);
+  min-height: 150px;
+}
+.dig-wall {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border-radius: 24px;
+  background: linear-gradient(#b98a5a, #9c6f43);
+  box-shadow: inset 0 6px 0 rgba(0, 0, 0, 0.12), 0 6px 0 rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.dig-skeleton {
+  position: relative;
+  height: 86%;
+  aspect-ratio: 5 / 3;
+  font-size: min(18dvh, 150px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dig-skeleton > svg {
+  position: relative;
+  height: 100%;
+  width: auto;
+}
+.dig-ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+}
+.dig-ghost svg {
+  height: 100%;
+  width: auto;
+}
+.dig-count {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bone-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bone-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes bone-pop {
+  from {
+    transform: scale(0);
+  }
+}
+.dig-skeleton.celebrate {
+  animation: dig-hop 0.9s ease-in-out 2;
+  filter: drop-shadow(0 0 14px #ffe58a);
+}
+@keyframes dig-hop {
+  40% {
+    transform: translateY(-22px) scale(1.08);
+  }
+}
+.bone-fly {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  font-size: 40px;
+  line-height: 1;
+  pointer-events: none;
+}
+.sandbox {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.sandbox > .activity {
+  flex: 1;
+}
+.sandbox.buried {
+  touch-action: none;
+  user-select: none;
+}
+.sand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.6s, transform 0.7s ease-in;
+}
+.sand.blown {
+  opacity: 0;
+  transform: translateX(60px) scale(1.05);
+}
+.sand-hand {
+  position: absolute;
+  font-size: 56px;
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(-50%, -30%);
+  animation: sand-hand 1.4s ease-in-out infinite;
+}
+@keyframes sand-hand {
+  50% {
+    transform: translate(-10%, -30%) rotate(-12deg);
+  }
+}
+.dig .tile.faded {
+  background: #9aa0a6;
+  color: #6d7378;
+  border-color: #7b8187;
+  border-radius: 36% 44% 38% 46%;
+  opacity: 1;
+  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.18);
+}
+.prize-skeleton {
+  font-size: min(32vw, 150px);
+  line-height: 0;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.12));
+  animation: pop-in 0.8s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.prize-name {
+  font-size: 36px;
+  font-weight: 800;
+}
+
+/* ---------- Museum ---------- */
+.museum {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 12px 20px;
+  min-height: 0;
+}
+.museum-title {
+  margin: 0;
+  font-size: 34px;
+  color: var(--ink);
+}
+.museum-count {
+  font-size: 20px;
+  margin-left: 12px;
+  opacity: 0.75;
+}
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 16px 0;
+  border-radius: 18px;
+  background: #f3e3c3;
+  border-bottom: 14px solid #b98a5a;
+  max-width: 900px;
+  width: 100%;
+}
+.exhibit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(21%, 190px);
+  min-width: 120px;
+  padding: 6px 4px 8px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+}
+.exhibit-art {
+  font-size: min(10dvh, 96px);
+  line-height: 0;
+}
+.exhibit-art svg {
+  width: 1.6em;
+  max-width: 100%;
+}
+.exhibit.buried .exhibit-art {
+  opacity: 0.55;
+}
+.plate {
+  min-width: 80%;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #fffaf0;
+  border: 2px solid #b98a5a;
+  font-size: 15px;
+  font-weight: 800;
+}
+.exhibit.gold .plate {
+  background: #ffe58a;
+  border-color: #c98a00;
+}
+.exhibit:active {
+  transform: scale(0.96);
 }
 
 /* The power meter: three pips after Bip's hearts. Empty looks like an empty heart; full is sun yellow with a white bolt. */

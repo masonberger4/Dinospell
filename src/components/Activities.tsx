@@ -121,6 +121,11 @@ interface QuestionProps {
   battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean, tile: { choice: string; index: number }, wrongTaps: number) => Speech | void; onTap?: () => void };
   /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
   muted?: boolean;
+  /**
+   * Fossil dig: the choices are still under sand. A tap answers nothing, and the
+   * clock starts when this turns false.
+   */
+  buried?: boolean;
 }
 
 /**
@@ -135,9 +140,9 @@ function useLadder(
   onDone: QuestionProps['onDone'],
   battle?: QuestionProps['battle'],
   /** `slowIsHint: false` lets a slow right first tap count as clean (Blend it). */
-  opts: { muted?: boolean; slowIsHint?: boolean } = {},
+  opts: { muted?: boolean; slowIsHint?: boolean; buried?: boolean } = {},
 ) {
-  const { muted, slowIsHint = true } = opts;
+  const { muted, slowIsHint = true, buried } = opts;
   const [wrong, setWrong] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
   const [mood, setMood] = useState<Mood>('talk');
@@ -169,6 +174,7 @@ function useLadder(
   }, [muted]);
 
   const pick = async (choice: string, correct: string, index: number) => {
+    if (buried) return;
     if (answered.current || wrongRef.current.includes(choice)) return;
     tapped.current = true;
     const tile = { choice, index };
@@ -209,7 +215,7 @@ function useLadder(
 }
 
 /** Sound hunt: hear a sound, tap the matching letter. */
-export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionProps) {
+export function SoundHunt({ card, introduced, onDone, battle, muted, buried }: QuestionProps) {
   const target = card.target;
   // Short and long vowels are practised side by side: when both are known, the
   // other one is always a choice, so the child has to listen for the difference.
@@ -222,7 +228,7 @@ export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionP
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
     battle,
-    { muted },
+    { muted, buried },
   );
   return (
     <div className="activity">
@@ -247,7 +253,7 @@ export function SoundHunt({ card, introduced, onDone, battle, muted }: QuestionP
 }
 
 /** Blend it: hear a word, tap the written word that says it. Help sounds it out. */
-export function BlendIt({ card, introduced, onDone, battle, muted }: QuestionProps) {
+export function BlendIt({ card, introduced, onDone, battle, muted, buried }: QuestionProps) {
   const word = card.target;
   const [choices] = useState(() => shuffle([word, ...blendDistractors(word, introduced)]));
   const [lit, setLit] = useState(-1);
@@ -261,7 +267,7 @@ export function BlendIt({ card, introduced, onDone, battle, muted }: QuestionPro
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false });
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false, buried });
   return (
     <div className="activity">
       {!battle && <Bip mood={ladder.mood} size={170} />}

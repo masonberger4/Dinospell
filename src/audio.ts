@@ -159,6 +159,28 @@ function slide(from: number, to: number, start: number, dur: number, type: Oscil
   o.stop(t0 + dur);
 }
 
+/** A burst of noise through a filter: sand brushing and rock crumbling. */
+function noise(freq: number, start: number, dur: number, type: BiquadFilterType, vol: number) {
+  ctx ??= new AudioContext();
+  const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  const g = ctx.createGain();
+  const t0 = ctx.currentTime + start;
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(ctx.destination);
+  src.start(t0);
+}
+
+let lastBrush = 0;
+
 /** Battle sound effects: short and friendly, never scary. */
 export const sfx = {
   zap: () => {
@@ -216,6 +238,23 @@ export const sfx = {
   whistle: () => {
     slide(900, 1200, 0, 0.18, 'sine', 0.08);
     slide(1200, 1000, 0.18, 0.5, 'sine', 0.08);
+  },
+  /** Fossil dig: sand brushing, at most once every 90 ms however fast the finger moves. */
+  brush: () => {
+    const now = performance.now();
+    if (now - lastBrush < 90) return;
+    lastBrush = now;
+    noise(3200, 0, 0.09, 'bandpass', 0.05);
+  },
+  /** A buried tile comes clear. */
+  tink: () => {
+    tone(2093, 0, 0.12, 'triangle', 0.07);
+    tone(3136, 0.06, 0.16, 'sine', 0.05);
+  },
+  /** A wrong tile turns to rock. */
+  crumble: () => {
+    noise(500, 0, 0.3, 'lowpass', 0.18);
+    slide(160, 70, 0, 0.25, 'triangle', 0.08);
   },
   thunder: () => {
     slide(900, 200, 0, 0.12, 'sawtooth', 0.05);

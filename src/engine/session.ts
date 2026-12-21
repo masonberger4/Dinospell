@@ -2,6 +2,7 @@ import { SOUND_ORDER, STAGES, WORDS_NEWEST_FIRST, stageOf, stageOpen, wordReady 
 import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
 import { loadNinja } from '../battle/ninjaBosses';
+import { loadDig, type DigRecord } from '../battle/dig';
 import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import {
   applyOutcome,
@@ -50,6 +51,8 @@ export interface Progress {
   ninja?: NinjaRecord;
   /** Volcano runs finished and treasures found. Missing until the first finished run. */
   volcano?: VolcanoRecord;
+  /** Fossil digs finished and the skeletons found. Missing until the first dig. */
+  digs?: DigRecord;
 }
 
 export function emptyProgress(): Progress {
@@ -58,15 +61,16 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano'> & { version: number; battles?: BattleRecord; ninja?: unknown; volcano?: unknown },
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs'> & { version: number; battles?: BattleRecord; ninja?: unknown; volcano?: unknown; digs?: unknown },
 ): Progress {
-  const { ninja, volcano, ...rest } = p;
+  const { ninja, volcano, digs, ...rest } = p;
   return {
     ...rest,
     version: 2,
     battles: p.battles ?? emptyRecord(),
     ...(ninja ? { ninja: loadNinja(ninja) } : {}),
     ...(volcano ? { volcano: loadVolcano(volcano) } : {}),
+    ...(digs ? { digs: loadDig(digs) } : {}),
   };
 }
 
