@@ -7,6 +7,7 @@ import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 import { keptBag } from './bag';
 import { KINDS } from './egg/babies';
+import { ROOM_PLACE_NAMES } from './components/roomTiles';
 import { ROAD_LIST, TROPHY_COUNT, TROPHY_MARKS, type RoadUnlock, type TrophyMoment } from './engine/road';
 
 export interface Line {
@@ -130,6 +131,15 @@ export const L = {
         ? `Someone new is coming to Dino Battle: ${u.name}!`
         : `A new place to play: ${u.name}!`,
   }),
+  // Trophy room
+  room: (): Line => ({ text: 'Welcome to your trophy room! Tap one to hear about it.' }),
+  roomBeaten: (name: string): Line => ({ text: `${name}! You beat ${name}!` }),
+  roomWaiting: (name: string): Line => ({ text: `${name} is waiting to play with you!` }),
+  roomPlace: (name: string): Line => ({ text: `${name}! A place to play!` }),
+  roomSecretWins: (): Line => ({ text: 'A secret friend! Win more battles to meet them!' }),
+  roomSecretTrophy: (): Line => ({ text: 'A secret! Earn more reading trophies to find it!' }),
+  roomCupWaiting: (): Line => ({ text: 'That trophy is waiting. Keep reading sounds and words!' }),
+  roomTreasureHiding: (): Line => ({ text: 'A treasure is still hiding in the volcano!' }),
   nursery: (): Line => ({ text: 'Welcome to the nursery! Tap a baby to hear its name.' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
@@ -304,6 +314,10 @@ export function allLines(): Line[] {
   out.push(L.trophyAll());
   for (let n = 2; n <= TROPHY_COUNT; n++) out.push(L.trophiesHave(n));
   for (const u of ROAD_LIST) out.push(L.reveal(u));
+  out.push(L.room(), L.roomSecretWins(), L.roomSecretTrophy(), L.roomCupWaiting(), L.roomTreasureHiding());
+  for (const name of ROOM_PLACE_NAMES) out.push(L.roomPlace(name));
+  for (const o of OPPONENTS) out.push(L.roomBeaten(o.name), L.roomWaiting(o.name));
+  for (const b of NINJA_BOSSES) out.push(L.roomBeaten(b.name), L.roomWaiting(b.name));
   out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));

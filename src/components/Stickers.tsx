@@ -7,6 +7,7 @@ import { Bip } from './Bip';
 import { BipShelf } from './BipShop';
 import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
 import { FOSSILS } from '../battle/dig';
+import { BOOMER_STICKER } from '../battle/dinoBattle';
 import { FossilSticker } from './Fossils';
 import { BonkSticker, BoomerSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
 
@@ -57,7 +58,7 @@ export const STICKERS: Sticker[] = [
 ];
 
 /** The sticker Big Boss Boomer gives, every time he falls. */
-export const BOOMER_STICKER = 'Big Boss Boomer sticker';
+export { BOOMER_STICKER };
 
 /** Boss stickers: never in the shop, only won by beating that boss. */
 export const BOSS_STICKERS: Sticker[] = [

@@ -25,7 +25,7 @@ function Cup() {
 }
 
 /** The cup grows in with confetti, Bip says the line, and each new character or place the trophies bring lights up from dark. */
-export function TrophyMoment({ moment, onDone }: { moment: Moment; onDone: () => void }) {
+export function TrophyMoment({ moment, onDone, onRoom }: { moment: Moment; onDone: () => void; onRoom: () => void }) {
   const unlocks = moment.reveal.map((n) => ROAD_UNLOCKS[n]).filter((u): u is RoadUnlock => !!u);
   useEffect(() => {
     // One call, so the reveal follows the trophy line instead of cutting it off. A catch-up can bring several:
@@ -63,6 +63,15 @@ export function TrophyMoment({ moment, onDone }: { moment: Moment; onDone: () =>
         }}
       >
         Done
+      </button>
+      <button
+        className="trophy-room-btn"
+        onClick={() => {
+          stopSpeaking();
+          onRoom();
+        }}
+      >
+        Trophy room
       </button>
     </main>
   );
