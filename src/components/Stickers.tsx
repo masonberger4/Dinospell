@@ -220,37 +220,39 @@ export function Scene({
           </button>
         ))}
       </div>
-      <div
-        ref={board}
-        className={`scene ${held !== null ? 'placing' : ''}`}
-        onPointerDown={stickHere}
-        onPointerMove={(e) => held !== null && e.pointerType === 'mouse' && setHover(pos(e))}
-        onPointerLeave={() => setHover(null)}
-      >
-        <Background />
-        {placed.map((p) => (
-          <div
-            key={p.uid}
-            className={`placed ${p.uid === selected ? 'sel' : ''}`}
-            style={{ left: `${p.x}%`, top: `${p.y}%`, transform: stickerTransform(p.scale, p.flip) }}
-            onPointerDown={(e) => {
-              if (held !== null) return; // let the tap stick the held sticker on top
-              e.stopPropagation();
-              beep.tap();
-              setSelected(p.uid === selected ? null : p.uid);
-            }}
-          >
-            {stickerById(p.sticker)?.art}
-          </div>
-        ))}
-        {held && hover && heldArt && (
-          <div
-            className="placed ghost"
-            style={{ left: `${hover.x}%`, top: `${hover.y}%`, transform: stickerTransform(held.scale, held.flip) }}
-          >
-            {heldArt}
-          </div>
-        )}
+      <div className="scene-fit">
+        <div
+          ref={board}
+          className={`scene ${held !== null ? 'placing' : ''}`}
+          onPointerDown={stickHere}
+          onPointerMove={(e) => held !== null && e.pointerType === 'mouse' && setHover(pos(e))}
+          onPointerLeave={() => setHover(null)}
+        >
+          <Background />
+          {placed.map((p) => (
+            <div
+              key={p.uid}
+              className={`placed ${p.uid === selected ? 'sel' : ''}`}
+              style={{ left: `${p.x}%`, top: `${p.y}%`, transform: stickerTransform(p.scale, p.flip) }}
+              onPointerDown={(e) => {
+                if (held !== null) return; // let the tap stick the held sticker on top
+                e.stopPropagation();
+                beep.tap();
+                setSelected(p.uid === selected ? null : p.uid);
+              }}
+            >
+              {stickerById(p.sticker)?.art}
+            </div>
+          ))}
+          {held && hover && heldArt && (
+            <div
+              className="placed ghost"
+              style={{ left: `${hover.x}%`, top: `${hover.y}%`, transform: stickerTransform(held.scale, held.flip) }}
+            >
+              {heldArt}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="scene-tools">
