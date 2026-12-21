@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SOUND_ORDER } from '../content';
 import { classify, newCard } from '../engine/scheduler';
-import { emptyProgress, planSession, startRound, type Progress } from '../engine/session';
+import { answerRound, emptyProgress, planSession, startRound, type Progress } from '../engine/session';
 import { bump, startBattle } from './battle';
 import { BONES, startDig } from './dig';
 import { OPPONENTS } from './dinoBattle';
@@ -15,6 +15,7 @@ import { startVolcano } from './volcano';
 // as it is; the third pip is a super move and starts the meter again. A round pays one star per
 // question plus one per super, so 10 questions and 3 supers make 13. Fossil dig has the same meter
 // (its plan, meter-fossil-dig): a super sends that answer's bones to the wall and the bones stay as planned.
+// Egg hatch has it too (meter-egg-hatch): its rounds are answerRound's, with no hearts, and a super hatch is a bonus star.
 
 const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -37,7 +38,7 @@ function eightRoundsIn(): Progress {
  * answer's wrong taps, beside the game's own turn. `taps(i)` is the wrong taps before the
  * right one on question i (from 0), and `ms` how long the child took.
  */
-function play(game: 'dino' | 'ninja' | 'dig' | 'volcano', taps: (i: number) => number, ms = 2000) {
+function play(game: 'dino' | 'ninja' | 'dig' | 'volcano' | 'egg', taps: (i: number) => number, ms = 2000) {
   let round = startRound(planSession(eightRoundsIn(), seeded(3)));
   let dino = startBattle(OPPONENTS[0]);
   let ninja = startNinja();
@@ -63,6 +64,9 @@ function play(game: 'dino' | 'ninja' | 'dig' | 'volcano', taps: (i: number) => n
       const t = dinoTurn(round, dino, outcome, wrongTaps);
       ({ round, state: dino } = t);
       won = dino.won;
+    } else if (game === 'egg') {
+      ({ round } = answerRound(round, outcome, wrongTaps));
+      won = !round.current;
     } else if (game === 'dig') {
       const t = digTurn(round, dig, outcome, wrongTaps);
       ({ round, state: dig } = t);
@@ -96,7 +100,7 @@ describe('charge', () => {
   });
 });
 
-describe.each(['dino', 'ninja', 'dig', 'volcano'] as const)('the meter through a %s round', (game) => {
+describe.each(['dino', 'ninja', 'dig', 'volcano', 'egg'] as const)('the meter through a %s round', (game) => {
   it('fills with each first-tap answer, holds through wrong taps, and the third pip is a super that empties it', () => {
     // Questions 1-2 right, 3 after a wrong tap, 4 after two, then right, right, right.
     const taps = [0, 0, 1, 2, 0, 0, 0, 0, 0, 0];

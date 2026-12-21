@@ -100,6 +100,7 @@ export const L = {
   superTrain: (): Line => ({ text: 'Super train!' }),
   superDig: (): Line => ({ text: 'Super dig!' }),
   superJump: (): Line => ({ text: 'Super jump!' }),
+  superHatch: (): Line => ({ text: 'Super hatch!' }),
   // Letter train
   trainGo: (): Line => ({ text: 'All aboard the Letter Train! Load the letters to spell each word.' }),
   trainSpell: (): Line => ({ text: "Let's spell..." }),
@@ -272,7 +273,7 @@ export function allLines(): Line[] {
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize(), L.pickGift('present'), L.pickGift('chest'));
   out.push(L.ninjaGo(), L.tryAgain());
-  out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig(), L.superJump());
+  out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig(), L.superJump(), L.superHatch());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   for (let n = 1; n < TROPHY_COUNT; n++) out.push(L.trophy(n));
   out.push(L.trophyAll());

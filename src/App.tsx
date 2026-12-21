@@ -147,7 +147,7 @@ export default function App() {
     let bonus: string | null;
     let won: boolean;
     // A right answer on the first tap fills a pip; the third is a super move that saves one bonus star at once.
-    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig' || game === 'volcano';
+    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig' || game === 'volcano' || game === 'egg';
     const charged = metered ? chargeMeter(meterRef.current, wrongTaps) : null;
     let base = progress;
     if (charged) {
@@ -256,7 +256,7 @@ export default function App() {
     await saveProgress(p);
     setProgress(p);
     // The bonus stars are already in the count; the win screen adds them to the questions.
-    if (golden) setEggReward({ stars: earned, hatched: r.asked + 1, golden: { id: golden.id, isNew: golden.isNew } });
+    if (golden) setEggReward({ stars: earned + supers, hatched: r.asked + 1, golden: { id: golden.id, isNew: golden.isNew } });
     else setReward({ stars: earned + supers, sticker });
   };
 
@@ -492,6 +492,8 @@ export default function App() {
           onEntered={() => setEntered(true)}
           onHatch={hatch}
           onAnswer={answer}
+          power={meter.power}
+          supers={meter.supers}
           reward={eggReward}
           onHome={goHome}
           onNursery={goNursery}
