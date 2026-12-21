@@ -68,7 +68,8 @@ describe('saved outfits', () => {
   it('loads outfits through migrate and keeps them in a backup', () => {
     const p = migrate({ ...today, outfits: { owned: ['trail:hearts', 'bogus'], worn: { trail: 'trail:hearts' } } });
     expect(p.outfits).toEqual({ owned: ['trail:hearts'], worn: { trail: 'trail:hearts' } });
-    expect(JSON.parse(JSON.stringify(p)).outfits.owned).toEqual(['trail:hearts']);
+    // A backup file is the saved JSON, and importing it goes through migrate again.
+    expect(migrate(JSON.parse(JSON.stringify(p))).outfits).toEqual(p.outfits);
   });
 });
 

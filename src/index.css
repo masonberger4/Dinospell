@@ -494,6 +494,11 @@ header {
   background: #fff;
   box-shadow: 0 4px 0 var(--teal-dark);
 }
+.shop-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .shop-tabs button.on {
   background: var(--sun);
 }
@@ -579,6 +584,24 @@ header {
   display: block;
   height: 100%;
   background: var(--sun);
+}
+/* A saving goal makes the header too wide for a phone held upright: the logo makes room. */
+@media (max-width: 640px) {
+  header:has(.goal-chip) .logo {
+    display: none;
+  }
+  .goal-chip {
+    margin-left: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .goal-chip svg {
+    width: 22px;
+    height: 22px;
+  }
+  .goal-bar {
+    width: 40px;
+  }
 }
 .trail-bit {
   animation: trail-fly 0.85s ease-out forwards;

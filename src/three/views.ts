@@ -33,6 +33,7 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle
   const actor = new Actor(rig, new T.Vector3(0, 0, 0), Math.PI - 0.95, new T.Vector3(1, 0, 0));
   rig.mood!(mood);
   const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
+  const trail = makeTrail(scene, camera, worn.trail);
   // A hat and the bulb on it reach higher than his head: step back and look up.
   const lift = Math.max(0, (HAT_TOP[keyOf(worn.hat, '')] ?? 0) - 0.8);
   camera.position.set(0.15, 2.35 + lift * 0.4, 7.2 + lift * 2.3);
@@ -44,6 +45,7 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle
     update(_t, dt) {
       now += dt;
       actor.update(now);
+      trail?.update(dt);
     },
     resize(w, h) {
       camera.aspect = w / h;
@@ -51,12 +53,21 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle
     },
     setShadows() {},
     dispose() {
+      trail?.dispose();
       actor.stop();
       disposeScene(scene);
     },
   };
   const off = mount(el, view);
-  return { setMood: (m) => rig.mood!(m), play: (a) => actor.play(a), unmount: off };
+  return {
+    setMood(m) {
+      rig.mood!(m);
+      // Cheering after a purchase shows off the bought trail.
+      if (m === 'cheer') trail?.burst(rig.root.localToWorld(rig.chest.clone()), 8);
+    },
+    play: (a) => actor.play(a),
+    unmount: off,
+  };
 }
 
 // ---------------------------------------------------------------- the arena

@@ -355,9 +355,9 @@ function starGeometry(): T.BufferGeometry {
   return g;
 }
 
-/** Ninja Bip's red headband: a band around his screen head, with a knot and two tails behind. */
+/** Ninja Bip's headband, in the worn color (red unless another is worn): a band around his screen head, with a knot and two tails behind. */
 function headband(head: T.Group, color: string): T.Group[] {
-  const red = mat(color);
+  const cloth = mat(color);
   const loop = (w: number, d: number, r: number, into: T.Shape | T.Path) => {
     into.moveTo(-w / 2 + r, -d / 2);
     into.lineTo(w / 2 - r, -d / 2);
@@ -374,12 +374,12 @@ function headband(head: T.Group, color: string): T.Group[] {
   const hole = new T.Path();
   loop(0.9, 1.3, 0.24, hole);
   ring.holes.push(hole);
-  const band = put(head, new T.ExtrudeGeometry(ring, { depth: 0.15, bevelEnabled: false, curveSegments: 5 }), red, 0, 0.31, 0);
+  const band = put(head, new T.ExtrudeGeometry(ring, { depth: 0.15, bevelEnabled: false, curveSegments: 5 }), cloth, 0, 0.31, 0);
   band.rotation.x = -Math.PI / 2;
-  ball(head, 0.12, red, 0.56, 0.38, 0);
+  ball(head, 0.12, cloth, 0.56, 0.38, 0);
   return [1, -1].map((s) => {
     const g = grp(head, 0.58, 0.38, s * 0.06);
-    rbox(g, 0.6, 0.14, 0.04, 0.018, red, 0.3, 0, 0);
+    rbox(g, 0.6, 0.14, 0.04, 0.018, cloth, 0.3, 0, 0);
     g.rotation.z = -0.5 - s * 0.15;
     return g;
   });

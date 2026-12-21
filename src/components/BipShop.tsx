@@ -25,7 +25,7 @@ export function OutfitArt({ item, size = 62 }: { item: Outfit; size?: number }) 
   switch (item.slot) {
     case 'hat':
       return (
-        <svg width={size} height={size} viewBox="112 -26 108 76" aria-hidden>
+        <svg width={size} height={size} viewBox="112 -26 124 80" aria-hidden>
           <Hat id={key} />
         </svg>
       );
@@ -47,7 +47,7 @@ export function OutfitArt({ item, size = 62 }: { item: Outfit; size?: number }) 
     }
     case 'band':
       return (
-        <svg width={size} height={size} viewBox="-30 -30 60 60" aria-hidden>
+        <svg width={size} height={size} viewBox="-30 -30 68 60" aria-hidden>
           <rect x="-26" y="-9" width="52" height="18" rx="5" fill={BANDS[key]} stroke="#0003" strokeWidth="2" />
           <path d="M20 -2 L34 -14 M20 2 L34 14" stroke={BANDS[key]} strokeWidth="6" strokeLinecap="round" />
         </svg>
