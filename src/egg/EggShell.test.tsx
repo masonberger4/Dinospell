@@ -59,7 +59,7 @@ const render = (target: string, kind: 'spell' | 'sound' = 'spell', reward: EggRe
         qKey={1}
         introduced={introduced}
         asked={0}
-        limit={10}
+        total={10}
         babies={[]}
         entered
         onEntered={() => {}}

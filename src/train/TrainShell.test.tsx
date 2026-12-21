@@ -56,7 +56,7 @@ const render = (target: string, kind: 'spell' | 'sound' = 'spell', power = 0) =>
         qKey={1}
         introduced={introduced}
         asked={0}
-        limit={10}
+        total={10}
         power={power}
         entered
         onEntered={() => {}}
@@ -155,7 +155,7 @@ describe('the sticker station', () => {
   it('a tap on a present opens it, shows the sticker and stars, and says the prize lines', async () => {
     act(() =>
       root.render(
-        <TrainShell card={null} qKey={2} introduced={introduced} asked={10} limit={10} entered onEntered={() => {}} onAnswer={onAnswer}
+        <TrainShell card={null} qKey={2} introduced={introduced} asked={10} total={10} entered onEntered={() => {}} onAnswer={onAnswer}
           reward={{ stars: 7, sticker: 'none' }} onHome={() => {}} onScene={() => {}} />,
       ),
     );
@@ -179,7 +179,7 @@ describe('the sticker station, with no tap', () => {
     try {
       act(() =>
         root.render(
-          <TrainShell card={null} qKey={2} introduced={introduced} asked={10} limit={10} entered onEntered={() => {}} onAnswer={onAnswer}
+          <TrainShell card={null} qKey={2} introduced={introduced} asked={10} total={10} entered onEntered={() => {}} onAnswer={onAnswer}
             reward={{ stars: 7, sticker: 'none' }} onHome={() => {}} onScene={() => {}} />,
         ),
       );
