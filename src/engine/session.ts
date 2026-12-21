@@ -6,6 +6,7 @@ import { loadDig, type DigRecord } from '../battle/dig';
 import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import { loadBabies, type Babies } from '../egg/babies';
 import { loadOutfits, type Outfits } from '../outfits';
+import { TROPHY_COUNT } from './road';
 import {
   applyOutcome,
   buildQueue,
@@ -59,6 +60,8 @@ export interface Progress {
   babies?: Babies;
   /** Bip's bought and worn outfits and the one being saved for. Missing until the first tap in the Bip shop. */
   outfits?: Outfits;
+  /** Reading trophies already celebrated. Missing in a save from before the road, which then celebrates what it has earned once. */
+  trophies?: number;
 }
 
 export function emptyProgress(): Progress {
@@ -67,7 +70,7 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits'> & {
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits' | 'trophies'> & {
     version: number;
     battles?: BattleRecord;
     ninja?: unknown;
@@ -75,9 +78,10 @@ export function migrate(
     digs?: unknown;
     babies?: unknown;
     outfits?: unknown;
+    trophies?: unknown;
   },
 ): Progress {
-  const { ninja, volcano, digs, babies, outfits, ...rest } = p;
+  const { ninja, volcano, digs, babies, outfits, trophies, ...rest } = p;
   return {
     ...rest,
     version: 2,
@@ -87,6 +91,8 @@ export function migrate(
     ...(digs ? { digs: loadDig(digs) } : {}),
     ...(babies !== undefined ? { babies: loadBabies(babies) } : {}),
     ...(outfits ? { outfits: loadOutfits(outfits) } : {}),
+    // A backup is restored unchecked: a bad count is dropped, so the road celebrates again from the start.
+    ...(typeof trophies === 'number' && trophies >= 0 ? { trophies: Math.min(Math.floor(trophies), TROPHY_COUNT) } : {}),
   };
 }
 

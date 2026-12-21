@@ -7,6 +7,7 @@ import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 import { keptBag } from './bag';
 import { KINDS } from './egg/babies';
+import { TROPHY_COUNT, TROPHY_MARKS, type TrophyMoment } from './engine/road';
 
 export interface Line {
   text: string;
@@ -111,6 +112,12 @@ export const L = {
   baby: (kind: string): Line => ({ text: `A baby ${kind}!` }),
   goldenEgg: (): Line => ({ text: 'A golden egg! Tap it three times!' }),
   hatched: (n: number): Line => ({ text: `You hatched ${n} ${n === 1 ? 'baby' : 'babies'}!` }),
+  // Reading trophies: one per 20 sounds and words met.
+  /** Trophy number `n` (1 to 9) reached at its mark. The last trophy has its own line. */
+  trophy: (n: number): Line => ({ text: `A reading trophy! You know ${TROPHY_MARKS[n - 1]} sounds and words!` }),
+  trophyAll: (): Line => ({ text: 'Every sound and every word! You did it!' }),
+  /** Several trophies at once: the total, 2 to 10. */
+  trophiesHave: (n: number): Line => ({ text: `You already have ${n} reading trophies!` }),
   nursery: (): Line => ({ text: 'Welcome to the nursery! Tap a baby to hear its name.' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
@@ -151,6 +158,12 @@ export const L = {
   museumShadow: (): Line => ({ text: 'That one is still buried. Dig again to find it!' }),
   fossilFact: (f: Fossil): Line => ({ text: `${f.name}! ${f.fact}` }),
 };
+
+/** What Bip says first in a trophy moment: one trophy names its mark, a catch-up names the total, and the last has its own line. */
+export function trophyLine(m: TrophyMoment): Line {
+  if (m.fresh.includes(TROPHY_COUNT)) return L.trophyAll();
+  return m.fresh.length === 1 ? L.trophy(m.total) : L.trophiesHave(m.total);
+}
 
 /** Right on the first tap, right after one wrong tap, and right after the glow. */
 export const PRAISE = {
@@ -261,6 +274,9 @@ export function allLines(): Line[] {
   out.push(L.ninjaGo(), L.tryAgain());
   out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig(), L.superJump());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
+  for (let n = 1; n < TROPHY_COUNT; n++) out.push(L.trophy(n));
+  out.push(L.trophyAll());
+  for (let n = 2; n <= TROPHY_COUNT; n++) out.push(L.trophiesHave(n));
   out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));

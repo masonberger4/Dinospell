@@ -2450,3 +2450,68 @@ header {
     height: 72px;
   }
 }
+
+/* Reading trophy moment */
+.trophy-moment {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 14px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(232, 251, 247, 0.95);
+  animation: fade-in 0.4s;
+}
+.trophy-stage {
+  position: relative;
+  width: clamp(120px, 28vh, 220px);
+  aspect-ratio: 1;
+}
+.trophy-cup {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.12));
+  animation: trophy-grow 0.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes trophy-grow {
+  from {
+    transform: scale(0.05) rotate(-20deg);
+  }
+  to {
+    transform: scale(1) rotate(0);
+  }
+}
+.trophy-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.trophy-confetti span {
+  position: absolute;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  animation: confetti 1.8s ease-out 0.5s both;
+}
+.trophy-title {
+  margin: 0;
+  font-size: clamp(22px, 4.5vw, 36px);
+}
+.trophy-done {
+  font: inherit;
+  font-size: 26px;
+  font-weight: 800;
+  padding: 10px 40px;
+  border-radius: 999px;
+  border: 4px solid #2b2b3a;
+  background: #ffc83d;
+  cursor: pointer;
+}
