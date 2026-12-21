@@ -104,7 +104,7 @@ export const L = {
   trainNext: (): Line => ({ text: 'Next sound:' }),
   trainStation: (): Line => ({ text: 'Next stop, Sticker Station!' }),
   // Egg hatch
-  eggGo: (): Line => ({ text: "Let's hatch some eggs! Drop a letter in for every sound to crack the egg." }),
+  eggGo: (): Line => ({ text: "Let's hatch some eggs! Drop in the letters to spell each word and crack the egg!" }),
   eggTraining: (): Line => ({ text: "Training time! Let's learn a new sound before we hatch eggs." }),
   newBaby: (kind: string): Line => ({ text: `New baby! A baby ${kind}!` }),
   baby: (kind: string): Line => ({ text: `A baby ${kind}!` }),

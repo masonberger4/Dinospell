@@ -172,7 +172,9 @@ export default function App() {
       ({ round: r, bonus } = t);
       won = t.state.won;
     }
-    if (r.plan.cards !== before.plan.cards || base !== progress) saveProgress({ ...base, cards: r.plan.cards });
+    // An egg round's book of babies is newer than the round-start progress: carry it, or this save would erase it.
+    if (r.plan.cards !== before.plan.cards || base !== progress)
+      saveProgress({ ...base, cards: r.plan.cards, ...(game === 'egg' ? { babies: bookRef.current } : {}) });
     setRound(r);
     setQKey((k) => k + 1);
     // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.

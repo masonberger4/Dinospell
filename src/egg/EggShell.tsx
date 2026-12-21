@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { showLetter } from '../content';
-import type { Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
 import { Baby } from '../components/Babies';
 import { NestIcon } from '../components/Icons';
 import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
-import { buildTrain, fitsSlot, helpFor, shedCars, trainOutcome, visibleCrates, type Crate } from '../train/train';
+import { fitsSlot, type Crate } from '../train/train';
+import { useSpelling } from '../train/useSpelling';
 import { kindName } from './babies';
 
 export interface EggReward {
@@ -82,7 +82,7 @@ export function EggShell(p: Props) {
       <div className="egg-strip" role="img" aria-label={`Egg ${Math.min(p.asked + 1, p.limit)} of ${p.limit}, then the golden egg`}>
         {Array.from({ length: p.limit }, (_, i) => (
           <span key={i} className={`mini-egg ${p.babies[i] ? 'hatched' : i === p.asked && !p.reward ? 'here' : ''}`}>
-            {p.babies[i] && <Baby id={p.babies[i]} size={34} />}
+            {p.babies[i] && <Baby id={p.babies[i]} size={34} shell />}
           </span>
         ))}
         <span className="mini-egg golden-mini" />
@@ -122,116 +122,40 @@ function EggQuestion({
   onHatch: () => Hatched;
   onDone: (o: Outcome, wrongTaps: number) => void;
 }) {
-  const word = card.kind === 'sound' ? null : card.target;
-  const [nest] = useState(() => buildTrain(card, introduced));
-  const { cars } = nest;
-  const [placed, setPlaced] = useState<Crate[]>([]);
-  const [faded, setFaded] = useState<string[]>([]);
-  const [bounce, setBounce] = useState<string | null>(null);
-  const [wrongBySlot, setWrongBySlot] = useState<number[]>(() => cars.map(() => 0));
-  const [lit, setLit] = useState(-1);
-  const [mood, setMood] = useState<Mood>('talk');
   const [stage, setStage] = useState<'spell' | 'shake' | 'open'>('spell');
   const [baby, setBaby] = useState<Hatched | null>(null);
   const [next, setNext] = useState(false);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
-  const wrongRef = useRef(wrongBySlot);
-  const placedRef = useRef<Crate[]>([]);
   const result = useRef<{ outcome: Outcome; wrongTaps: number } | null>(null);
-  const busy = useRef(false);
-  const tapped = useRef(false);
-  const alive = useRef(true);
   const nestEl = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const afterDrag = useRef(false);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (muted || tapped.current) return;
-    let live = true;
-    say(word ? [L.trainSpell(), L.word(word)] : L.huntPrompt(card.target)).then(() => {
-      if (live && !tapped.current) setMood('think');
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [muted]);
-
-  const slot = placed.length;
-  const glowing = stage === 'spell' && helpFor(wrongBySlot[slot] ?? 0) === 'glow';
-  const shed = shedCars(cars);
-  const tray = stage === 'spell' ? visibleCrates(nest, new Set(placed.map((c) => c.id)), slot) : [];
-
-  const hatch = async () => {
-    const res = trainOutcome(wrongRef.current);
-    result.current = res;
-    setMood('cheer');
-    beep.yes();
-    // A word's letters light in turn, each saying its sound; a sound card already said its own.
-    if (word) {
-      for (let i = 0; i < cars.length; i++) {
-        setLit(i);
-        if (cars[i].plays) await say(L.pure(cars[i].sound, cars[i].clip));
-        else await wait(350);
-        if (!alive.current) return;
-      }
-      setLit(-1);
-      await say(L.word(word));
-      if (!alive.current) return;
-    } else await wait(600);
-    setStage('shake');
-    sfx.crack();
-    await wait(700);
-    if (!alive.current) return;
-    const b = onHatch();
-    setBaby(b);
-    setStage('open');
-    sfx.cheep();
-    setNext(true);
-    await say([L.praise(praiseKind(res.outcome)), babyLine(b)]);
-  };
-
-  const pick = async (crate: Crate) => {
-    if (busy.current || faded.includes(crate.id)) return;
-    tapped.current = true;
-    onTap();
-    const at = placedRef.current.length;
-    if (fitsSlot(nest, crate, at)) {
-      sfx.clank();
-      const after = [...placedRef.current, crate];
-      placedRef.current = after;
-      setPlaced(after);
-      const car = cars[at];
-      if (car.plays) say(L.pure(car.sound, car.clip));
-      if (after.length === cars.length) {
-        busy.current = true;
-        await hatch();
-      }
-      return;
-    }
-    beep.oops();
-    const wrong = wrongRef.current.map((w, i) => (i === at ? w + 1 : w));
-    wrongRef.current = wrong;
-    setWrongBySlot(wrong);
-    // A spare, or a wrong sound egg, wobbles away and stays out; an egg for a later space wobbles back.
-    if (crate.slot === undefined) setFaded((f) => [...f, crate.id]);
-    else {
-      setBounce(crate.id);
-      setTimeout(() => alive.current && setBounce(null), 500);
-    }
-    setMood('talk');
-    const car = cars[at];
-    if (helpFor(wrong[at]) === 'glow') await say(L.showIt());
-    else await say(word ? [L.wordSlow(word), L.trainNext(), L.pure(car.sound, car.clip)] : L.huntHint(card.target));
-    if (alive.current) setMood('think');
-  };
+  const s = useSpelling({
+    card,
+    introduced,
+    muted,
+    onTap,
+    onFull: async () => {
+      const res = s.outcome();
+      result.current = res;
+      s.setMood('cheer');
+      beep.yes();
+      if (!(await s.readOut())) return;
+      setStage('shake');
+      sfx.crack();
+      await wait(700);
+      if (!s.alive.current) return;
+      const b = onHatch();
+      setBaby(b);
+      setStage('open');
+      sfx.cheep();
+      setNext(true);
+      await say([L.praise(praiseKind(res.outcome)), babyLine(b)]);
+    },
+  });
+  const { word, train: nest, cars, placed, faded, bounce, lit, mood, slot, glowing, shed } = s;
+  const pick = s.pick;
+  const tray = stage === 'spell' ? s.crates : [];
 
   const down = (e: ReactPointerEvent<HTMLButtonElement>, c: Crate) => {
     dragRef.current = { id: c.id, x: e.clientX, y: e.clientY, moved: false };
@@ -290,10 +214,7 @@ function EggQuestion({
         </div>
         <button
           className="replay egg-replay"
-          onClick={() => {
-            tapped.current = true;
-            say(word ? L.word(word) : L.sound(card.target));
-          }}
+          onClick={s.replay}
           aria-label={word ? 'Hear the word again' : 'Hear the sound again'}
         >
           🔊
@@ -426,7 +347,7 @@ function GoldenEgg({ reward, onHome, onNursery }: { reward: EggReward; onHome: (
       ) : (
         <>
           <div className="prize-sticker egg-gold-baby">
-            <Baby id={reward.golden.id} size={190} />
+            <Baby id={reward.golden.id} size={190} shell />
             {reward.golden.isNew && <span className="new-badge">New!</span>}
           </div>
           <div className="prize-stars">+{reward.stars} ⭐</div>

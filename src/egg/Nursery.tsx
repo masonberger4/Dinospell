@@ -19,7 +19,7 @@ export function Nursery({ babies }: { babies: Babies }) {
             onClick={() => say(L.baby(kindName(id)))}
             aria-label={`A baby ${kindName(id)}`}
           >
-            <Baby id={id} size={76} />
+            <Baby id={id} size={76} shell />
           </button>
         ))}
       </div>
@@ -38,7 +38,7 @@ export function Nursery({ babies }: { babies: Babies }) {
                 onClick={() => n && say(L.baby(k.name))}
                 aria-label={n ? `A baby ${k.name}, ${color}, hatched ${n}` : 'Not found yet'}
               >
-                <Baby id={id} size={64} silhouette={!n} />
+                <Baby id={id} size={64} silhouette={!n} shell />
                 {n > 0 && <span className="book-n">×{n}</span>}
               </button>
             );

@@ -139,8 +139,11 @@ const SHAPES: Record<Kind, (c: Palette) => ReactNode> = {
   ),
 };
 
-/** One baby by id ("trex-teal"). */
-export function Baby({ id, size = 100, silhouette = false }: { id: string; size?: number; silhouette?: boolean }) {
+/** The eggshell a baby peeks out of: the bottom of the egg with a zigzag top edge. */
+const SHELL = 'M10 74L22 62 34 76 46 62 58 76 70 62 82 76 94 64C96 92 76 99 52 99 28 99 8 92 10 74Z';
+
+/** One baby by id ("trex-teal"). With `shell` it peeks out of its eggshell; inside the cracked egg it has none. */
+export function Baby({ id, size = 100, silhouette = false, shell = false }: { id: string; size?: number; silhouette?: boolean; shell?: boolean }) {
   const { kind, color } = parseBaby(id);
   return (
     <svg
@@ -152,8 +155,9 @@ export function Baby({ id, size = 100, silhouette = false }: { id: string; size?
       style={{ display: 'block', ...(silhouette ? { filter: 'brightness(0) opacity(0.18)' } : {}) }}
       strokeLinejoin="round"
     >
-      <ellipse cx="50" cy="93" rx="30" ry="4" fill="rgba(0,0,0,0.12)" />
+      {!shell && <ellipse cx="50" cy="93" rx="30" ry="4" fill="rgba(0,0,0,0.12)" />}
       {SHAPES[kind](PALETTES[color])}
+      {shell && <path d={SHELL} fill="#fff4d6" stroke={INK} strokeWidth="2.5" />}
     </svg>
   );
 }

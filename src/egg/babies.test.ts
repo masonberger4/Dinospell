@@ -22,7 +22,7 @@ describe('the book of 24', () => {
   });
 });
 
-describe('which baby an egg brings, on the golden pace', () => {
+describe('which baby an egg brings, ', () => {
   it('hatches the teal T. rex, yellow triceratops and purple long-neck for the first three eggs ever', () => {
     let babies: Babies = {};
     const ids: string[] = [];
@@ -62,21 +62,6 @@ describe('which baby an egg brings, on the golden pace', () => {
     const h = hatchBaby(full, true, rand(3));
     expect(h.isNew).toBe(false);
     expect(h.babies[h.id]).toBe(2);
-  });
-});
-
-describe('which baby an egg brings, on the any pace', () => {
-  it('lets an ordinary egg bring any of the 24, and the golden egg one not found', () => {
-    const seen = new Set<string>();
-    const random = rand(7);
-    let babies: Babies = {};
-    for (let i = 0; i < 400; i++) {
-      const h = hatchBaby(babies, false, random, 'any');
-      seen.add(h.id);
-      babies = h.babies;
-    }
-    expect(seen.size).toBe(24);
-    expect(hatchBaby({ 'trex-teal': 2 }, true, rand(1), 'any').isNew).toBe(true);
   });
 });
 

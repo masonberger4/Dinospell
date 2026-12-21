@@ -30,10 +30,6 @@ export const STARTERS = ['trex-teal', 'triceratops-yellow', 'longneck-purple'];
 /** The meadow shows this many of the newest babies. */
 export const MEADOW = 12;
 
-/** How often a new baby comes: only from the golden egg, or from any egg. Set by the captain's answer on the plan. */
-export type Pace = 'golden' | 'any';
-export const PACE: Pace = 'golden';
-
 export function parseBaby(id: string): { kind: Kind; color: BabyColor } {
   const [kind, color] = id.split('-');
   return { kind: kind as Kind, color: color as BabyColor };
@@ -69,16 +65,15 @@ export interface Hatch {
 }
 
 /**
- * The baby an egg brings. The golden egg brings one not found yet (any, once the book is
- * full). On the golden pace an ordinary egg brings one already found, the first three ever
- * the starters; on the any pace it is random among all 24.
+ * The baby an egg brings. A new baby comes only from the golden egg, which brings one not
+ * found yet (any, once the book is full). An ordinary egg brings one already found, the
+ * first three ever the starters.
  */
-export function hatchBaby(babies: Babies, golden: boolean, random: Random = Math.random, pace: Pace = PACE): Hatch {
+export function hatchBaby(babies: Babies, golden: boolean, random: Random = Math.random): Hatch {
   const unfound = BABY_IDS.filter((id) => !babies[id]);
   const found = BABY_IDS.filter((id) => babies[id]);
   let id: string;
   if (golden) id = pick(unfound.length ? unfound : BABY_IDS, random);
-  else if (pace === 'any') id = pick(BABY_IDS, random);
   else {
     const total = totalHatched(babies);
     id = total < STARTERS.length ? STARTERS[total] : pick(found.length ? found : BABY_IDS, random);
