@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon } from './components/Icons';
+import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
@@ -7,13 +7,15 @@ import { Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
 import { TrainShell } from './train/TrainShell';
+import { VolcanoShell } from './battle/VolcanoShell';
+import { emptyVolcano, nextTreasure, recordVolcano, startVolcano, type VolcanoState } from './battle/volcano';
 import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
-import { dinoTurn, ninjaTurn } from './battle/turns';
+import { dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
 import type { Outcome } from './engine/scheduler';
-import { answerRound, introducedLetters, planSession, startRound, type Progress, type Round } from './engine/session';
+import { answerRound, introducedLetters, planSession, questionsLeft, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L } from './lines';
@@ -22,7 +24,7 @@ import './index.css';
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
 /** The battle game a session is played as. */
-type Game = 'dino' | 'ninja' | 'train';
+type Game = 'dino' | 'ninja' | 'train' | 'volcano';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -50,6 +52,13 @@ export default function App() {
     ninjaRef.current = n;
     setNinjaState(n);
   };
+  // Or one Volcano run.
+  const [volcano, setVolcanoState] = useState<VolcanoState>(startVolcano);
+  const volcanoRef = useRef(volcano);
+  const setVolcano = (v: VolcanoState) => {
+    volcanoRef.current = v;
+    setVolcanoState(v);
+  };
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
   const startedAt = useRef(0);
@@ -65,6 +74,7 @@ export default function App() {
     if (!progress) return;
     setGame(g);
     setNinja(startNinja());
+    setVolcano(startVolcano());
     setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
@@ -90,6 +100,11 @@ export default function App() {
       // A train that leaves is the round's next question: it has no hearts to lose.
       ({ round: r, bonus } = answerRound(before, outcome, wrongTaps));
       won = !r.current;
+    } else if (game === 'volcano') {
+      const t = volcanoTurn(before, volcanoRef.current, outcome, wrongTaps);
+      setVolcano(t.state);
+      ({ round: r, bonus } = t);
+      won = t.state.won;
     } else if (game === 'ninja') {
       const t = ninjaTurn(before, ninjaRef.current, outcome, wrongTaps);
       setNinja(t.state);
@@ -104,7 +119,7 @@ export default function App() {
     if (r.plan.cards !== before.plan.cards) saveProgress({ ...progress, cards: r.plan.cards });
     setRound(r);
     setQKey((k) => k + 1);
-    // The opponent falls, or the ninja boss leaves, on the round's last question.
+    // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.
     if (won || !r.current) return finish(r);
     if (bonus) {
       setMeetIdx(r.plan.meet.length - 1);
@@ -121,13 +136,20 @@ export default function App() {
     // a boss gives its own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
     const trainWin = game === 'train';
-    const sticker = ninjaWin ? ninjaBoss.sticker : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
+    const volcanoWin = game === 'volcano';
+    const treasure = volcanoWin ? nextTreasure(progress.volcano?.found ?? []) : null;
+    const sticker = treasure
+      ? treasure.id
+      : ninjaWin
+        ? ninjaBoss.sticker
+        : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards: plan.cards,
       tray: [...(progress.tray ?? []), sticker],
-      battles: ninjaWin || trainWin ? progress.battles : recordWin(progress.battles, opponent),
+      battles: ninjaWin || trainWin || volcanoWin ? progress.battles : recordWin(progress.battles, opponent),
       ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
+      ...(treasure ? { volcano: recordVolcano(progress.volcano ?? emptyVolcano(), treasure) } : {}),
       sessions: plan.session,
       // Only sound trains say how well sounds are known; with none, a slower spelling round leaves it as it was.
       lastAccuracy: trainWin ? (r.soundScored ? r.soundClean / r.soundScored : progress.lastAccuracy) : clean / scored,
@@ -207,6 +229,9 @@ export default function App() {
             <button className="play play-train" onClick={() => startSession('train')} aria-label="Play Letter train">
               <TrainIcon />
             </button>
+            <button className="play play-volcano" onClick={() => startSession('volcano')} aria-label="Play volcano run">
+              <VolcanoIcon />
+            </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               <PictureIcon />
             </button>
@@ -220,6 +245,7 @@ export default function App() {
           letter={plan.meet[meetIdx]}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
           training={game !== 'train' && meetIdx === 0 && !entered}
+          volcano={game === 'volcano'}
           onNext={() => {
             beep.tap();
             if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
@@ -264,6 +290,30 @@ export default function App() {
           limit={round?.limit ?? 10}
           entered={entered}
           onEntered={() => setEntered(true)}
+          onAnswer={answer}
+          reward={reward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onScene={() => {
+            enterFullscreen();
+            goScene();
+          }}
+        />
+      )}
+
+      {screen === 'play' && plan && game === 'volcano' && (
+        <VolcanoShell
+          key={plan.session}
+          state={volcano}
+          left={round ? questionsLeft(round) : 0}
+          found={progress.volcano?.found ?? []}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
           onAnswer={answer}
           reward={reward}
           onHome={() => {

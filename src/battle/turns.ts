@@ -5,6 +5,7 @@ import type { Outcome } from '../engine/scheduler';
 import { answerRound, closeRound, questionsLeft, type Round } from '../engine/session';
 import { hit, type BattleState } from './battle';
 import { ninjaHit, type NinjaState } from './ninja';
+import { volcanoCross, type VolcanoState } from './volcano';
 
 export interface Turn<S> {
   round: Round;
@@ -28,4 +29,10 @@ export function ninjaTurn(r: Round, s: NinjaState, outcome: Outcome, wrongTaps: 
   const { round, bonus } = answerRound(r, outcome, wrongTaps);
   const state = ninjaHit(s, questionsLeft(round));
   return { round: state.phase === 'boss' ? closeRound(round) : round, state, bonus };
+}
+
+/** Volcano run: Bip crosses the stream, and reaches the volcano on the round's last question. A wrong tap never takes a stream back. */
+export function volcanoTurn(r: Round, s: VolcanoState, outcome: Outcome, wrongTaps: number): Turn<VolcanoState> {
+  const { round, bonus } = answerRound(r, outcome, wrongTaps);
+  return { round, state: volcanoCross(s, questionsLeft(round), wrongTaps === 0), bonus };
 }

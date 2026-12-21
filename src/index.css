@@ -1080,3 +1080,229 @@ header {
     opacity: 0;
   }
 }
+
+/* ---------- Volcano run ---------- */
+.play-volcano {
+  background: #e8590c;
+  box-shadow: 0 10px 0 #b03f06;
+  animation-delay: 0.8s;
+}
+.play-volcano:active {
+  box-shadow: 0 4px 0 #b03f06;
+}
+.vol {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.08);
+  background: #ffe3b8;
+}
+.vol-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vol-volcano {
+  position: absolute;
+  right: 2%;
+  bottom: 38%;
+  width: clamp(110px, 20vw, 230px);
+  transform: scale(var(--grow));
+  transform-origin: 50% 100%;
+  transition: transform 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.hud-stars {
+  top: 10px;
+  right: 12px;
+}
+.vol-lava {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 38%;
+  display: flex;
+  background:
+    repeating-linear-gradient(100deg, rgba(255, 214, 102, 0.35) 0 14px, transparent 14px 46px),
+    linear-gradient(#ff8a3d, #e03a14);
+  background-size: 92px 100%, 100% 100%;
+  animation: lava-flow 3s linear infinite;
+}
+@keyframes lava-flow {
+  to {
+    background-position: 92px 0, 0 0;
+  }
+}
+.vol-bank {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  z-index: 1;
+  background: linear-gradient(#a98c6e, #6f5842);
+  border-top: 8px solid #7bb857;
+}
+.vol-bank-l {
+  left: 0;
+  width: clamp(70px, 11vw, 130px);
+  border-radius: 0 28px 0 0;
+}
+.vol-bank-r {
+  right: 0;
+  width: clamp(100px, 17vw, 210px);
+  border-radius: 28px 0 0 0;
+}
+.vol-lava .battle-panel {
+  position: absolute;
+  left: clamp(70px, 11vw, 130px);
+  right: clamp(100px, 17vw, 210px);
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+}
+.vol-lava .battle-panel .replay {
+  left: -4px;
+  top: 12px;
+  transform: none;
+  font-size: 28px;
+}
+.vol-lava .battle-panel .activity {
+  width: 100%;
+  justify-content: center;
+}
+.vol-lava .choices {
+  flex-wrap: nowrap;
+  gap: clamp(8px, 2vw, 24px);
+}
+/* A stone: the answer tile as a rock over the lava. It rises when Bip stops at the edge. */
+.vol .tile {
+  min-width: 0;
+  height: clamp(72px, 14vh, 110px);
+  padding: 0 clamp(10px, 1.6vw, 22px);
+  font-size: clamp(40px, 7vw, 76px);
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  background: radial-gradient(circle at 35% 25%, #a8a0a8, #6b6370 70%);
+  border: 5px solid #4a4458;
+  border-radius: 46% 54% 42% 58% / 58% 46% 54% 42%;
+  box-shadow: 0 8px 0 #2f2a3a;
+  animation: stone-rise 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transition:
+    opacity 0.3s,
+    transform 0.5s;
+}
+.vol .tile.word {
+  font-size: clamp(26px, 5.2vw, 56px);
+  letter-spacing: 2px;
+}
+.vol .tile.faded {
+  opacity: 0.25;
+  transform: translateY(18px);
+}
+.vol .tile.glow {
+  border-color: var(--sun);
+}
+@keyframes stone-rise {
+  from {
+    transform: translateY(70px);
+    opacity: 0;
+  }
+}
+.vol-bip {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -92%);
+  transition-property: left, top;
+  transition-timing-function: linear;
+  pointer-events: none;
+}
+.vol-bip-in {
+  transform-origin: 50% 100%;
+}
+.vol-bip-in.hop {
+  animation: vol-hop 0.9s ease-in-out;
+}
+.vol-bip-in.super {
+  animation: vol-super 0.9s ease-in-out;
+}
+.vol-bip-in.wobble {
+  animation: vol-wobble 0.6s ease-in-out;
+}
+@keyframes vol-hop {
+  25%,
+  75% {
+    transform: translateY(-60px);
+  }
+}
+@keyframes vol-super {
+  50% {
+    transform: translateY(-110px) rotate(360deg);
+  }
+  100% {
+    transform: translateY(0) rotate(720deg);
+  }
+}
+@keyframes vol-wobble {
+  20% {
+    transform: rotate(-12deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
+}
+.vol-fly {
+  position: absolute;
+  z-index: 4;
+  font-size: 34px;
+  transform: translate(-50%, -50%);
+  transition:
+    left 0.8s ease-in,
+    top 0.8s ease-in;
+  pointer-events: none;
+}
+.vol-confetti {
+  position: absolute;
+  right: calc(2% + clamp(55px, 10vw, 115px));
+  bottom: calc(38% + 80px);
+  width: 0;
+  height: 0;
+  z-index: 4;
+}
+.vol-confetti span {
+  position: absolute;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  animation: confetti 1.6s ease-out both;
+}
+@keyframes confetti {
+  35% {
+    transform: translate(calc(var(--dx) * 0.6), var(--dy)) rotate(200deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), calc(var(--dy) * -0.4)) rotate(540deg);
+    opacity: 0;
+  }
+}
+.treasure-slots {
+  display: flex;
+  gap: 14px;
+  font-size: 56px;
+  line-height: 1;
+}
+.treasure-slots .missing {
+  opacity: 0.35;
+  font-size: 44px;
+  align-self: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vol-lava {
+    animation: none;
+  }
+}

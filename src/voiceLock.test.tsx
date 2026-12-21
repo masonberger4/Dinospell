@@ -69,6 +69,8 @@ const { beep } = await import('./audio');
 const { MeetSound, SoundHunt, BlendIt } = await import('./components/Activities');
 const { BattleShell } = await import('./battle/BattleShell');
 const { NinjaShell } = await import('./battle/NinjaShell');
+const { VolcanoShell } = await import('./battle/VolcanoShell');
+const { startVolcano } = await import('./battle/volcano');
 const { OPPONENTS } = await import('./battle/dinoBattle');
 const { startBattle } = await import('./battle/battle');
 const { startNinja } = await import('./battle/ninja');
@@ -289,6 +291,51 @@ describe('Dino Battle', () => {
     await finishLine();
     expect(prize()?.classList.contains('prize-wait'), 'shown once the opponent has gone').toBe(false);
     expect(saying()).toBe(label(L.prize()));
+  });
+});
+
+describe('Volcano run', () => {
+  const volcanoProps = {
+    state: startVolcano(), left: 5, found: [], onEntered: vi.fn(), introduced, onAnswer: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
+  };
+  // Bip runs in to the edge (about 0.7 s) before he asks: wait for that, as long as a slow machine takes.
+  const arrive = async (until: () => boolean) => {
+    for (let i = 0; i < 200 && !until(); i++) await act(async () => new Promise((r) => setTimeout(r, 25)));
+  };
+
+  it('while Bip talks: a stone can be tapped during "Let\'s run to the volcano!"', async () => {
+    await show(<VolcanoShell {...volcanoProps} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
+    expect(saying()).toBe(label(L.volcanoGo()));
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+    expect(saying()).toBe(label(L.praise('clean')));
+  });
+
+  it('while Bip talks: a stone tapped while he asks counts and cuts his question short', async () => {
+    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    await arrive(() => saying() === label(L.huntPrompt('s')));
+    expect(saying()).toBe(label(L.huntPrompt('s')));
+    await press(tile(showLetter('s')));
+    expect(beep.yes).toHaveBeenCalled();
+    expect(voice.log).toContain(`cut short: ${label(L.huntPrompt('s'))}`);
+    expect(saying()).toBe(label(L.praise('clean')));
+  });
+
+  // Intent (the plan's finish: "We made it to the volcano!", then the prize and its treasure line).
+  it('the last stream: Bip says "We made it to the volcano!", then the prize shows and names the treasure', async () => {
+    const won = { crossed: 10, streak: 0, won: true };
+    await show(
+      <StrictMode>
+        <VolcanoShell {...volcanoProps} state={won} left={0} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'fire gem' }} />
+      </StrictMode>,
+    );
+    await arrive(() => saying() === label(L.volcanoWin()));
+    const prize = () => host.querySelector('.prize');
+    expect(saying()).toBe(label(L.volcanoWin()));
+    expect(prize()?.classList.contains('prize-wait'), 'hidden while Bip reaches the volcano').toBe(true);
+    await finishLine();
+    expect(prize()?.classList.contains('prize-wait'), 'shown after "We made it"').toBe(false);
+    expect(saying()).toBe(label(L.treasure('fire gem')));
   });
 });
 

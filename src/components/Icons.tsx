@@ -105,6 +105,17 @@ export function NinjaIcon(p: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function VolcanoIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M26 20 18 8M38 20l8-12M32 18V5" stroke="#ffd43b" strokeWidth="5" fill="none" />
+      <path d="M4 56 22 22h20l18 34z" fill="#a0613a" stroke={INK} strokeWidth="4.5" />
+      <path d="M22 22h20l-2 7H24z" fill="#ff6b3d" stroke={INK} strokeWidth="3.5" />
+      <path d="M32 33v23M26 44l-5 12M38 42l6 14" stroke="#ff6b3d" strokeWidth="3.5" fill="none" />
+    </Svg>
+  );
+}
+
 export function PictureIcon(p: SVGProps<SVGSVGElement>) {
   return (
     <Svg {...p}>
