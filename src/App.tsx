@@ -124,7 +124,7 @@ export default function App() {
     let bonus: string | null;
     let won: boolean;
     // A right answer on the first tap fills a pip; the third is a super move that saves one bonus star at once.
-    const metered = game === 'dino' || game === 'ninja' || game === 'train';
+    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig';
     const charged = metered ? chargeMeter(meterRef.current, wrongTaps) : null;
     let base = progress;
     if (charged) {
@@ -406,6 +406,8 @@ export default function App() {
           qKey={qKey}
           introduced={introduced}
           onAnswer={answer}
+          power={meter.power}
+          supers={meter.supers}
           reward={reward}
           onHome={() => {
             stopSpeaking();

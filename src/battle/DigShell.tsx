@@ -8,6 +8,8 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { BONES, DIG_FEEL, type DigState, type Fossil as FossilInfo } from './dig';
 import type { Reward } from './BattleShell';
+import { PowerMeter } from './PowerMeter';
+import { charge } from './power';
 
 interface Props {
   /** The skeleton in the wall, and whether finishing it makes it gold. */
@@ -21,6 +23,9 @@ interface Props {
   qKey: number;
   introduced: string[];
   onAnswer: (o: Outcome, wrongTaps: number) => void;
+  /** Pips full in the power meter, and the super moves made this round. */
+  power?: number;
+  supers?: number;
   reward: Reward | null;
   onHome: () => void;
   onMuseum: () => void;
@@ -285,11 +290,11 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
 }
 
 /** Flies a bone from one place to another and resolves when it lands. */
-function flyBone(from: DOMRect, to: DOMRect): Promise<void> {
+function flyBone(from: DOMRect, to: DOMRect, gold = false): Promise<void> {
   return new Promise((resolve) => {
     const el = document.createElement('span');
     el.textContent = '🦴';
-    el.className = 'bone-fly';
+    el.className = gold ? 'bone-fly gold' : 'bone-fly';
     document.body.appendChild(el);
     if (!el.animate) {
       el.remove();
@@ -320,6 +325,24 @@ function flyBone(from: DOMRect, to: DOMRect): Promise<void> {
  * learning engine still picks every question; this only turns answers into bones.
  */
 export function DigShell(p: Props) {
+  const { power = 0, supers = 0 } = p;
+  // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
+  const powerRef = useRef(power);
+  powerRef.current = power;
+  const [fill, setFill] = useState<number | null>(null);
+  const [glow, setGlow] = useState(false);
+  const [flyStar, setFlyStar] = useState(false);
+  const glowRef = useRef(false);
+  useEffect(() => {
+    setFill(null);
+  }, [power]);
+  // The app saved the bonus star: the meter empties one pip at a time and the star flies to the count.
+  useEffect(() => {
+    if (!glowRef.current) return;
+    glowRef.current = false;
+    setGlow(false);
+    setFlyStar(true);
+  }, [supers]);
   const [mood, setMood] = useState<Mood>('happy');
   const [ready, setReady] = useState(p.entered);
   const [showPrize, setShowPrize] = useState(false);
@@ -386,13 +409,24 @@ export function DigShell(p: Props) {
       finishIntro();
     },
     onMiss: () => sfx.crumble(),
-    onRight: () => {
+    onRight: (_shown: boolean, _tile: unknown, wrongTaps: number) => {
+      // The same rule the app applies when the answer is reported.
+      const c = charge(powerRef.current, wrongTaps);
+      if (c.super) {
+        glowRef.current = true;
+        setGlow(true);
+        sfx.sparkle();
+      } else if (wrongTaps === 0) {
+        setFill(c.power);
+        sfx.pip(c.power);
+      }
       setBusy(true);
       sfx.tink();
       const tile = lastTile.current;
       const target = wall.current;
       tile?.animate?.([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-14px) scale(1.12)' }], { duration: 300, fill: 'forwards' });
-      attack.current = tile && target ? flyBone(tile.getBoundingClientRect(), target.getBoundingClientRect()) : Promise.resolve();
+      attack.current = tile && target ? flyBone(tile.getBoundingClientRect(), target.getBoundingClientRect(), c.super) : Promise.resolve();
+      return c.super ? L.superDig() : undefined;
     },
   };
   const onDone = async (o: Outcome, wrongTaps: number) => {
@@ -410,8 +444,11 @@ export function DigShell(p: Props) {
       }}
     >
       <div className="dig-top">
-        <Bip mood={mood} size={150} />
-        <div className="dig-wall" ref={wall} aria-label={`${p.fossil.name} skeleton: ${s.bones} of ${BONES} bones`}>
+        <div className="dig-bip">
+          <Bip mood={mood} size={150} />
+          <PowerMeter power={fill ?? power} glow={glow} />
+        </div>
+        <div className={`dig-wall ${glow ? 'shine' : ''}`} ref={wall} aria-label={`${p.fossil.name} skeleton: ${s.bones} of ${BONES} bones`}>
           <div className={`dig-skeleton ${celebrate ? 'celebrate' : ''} ${celebrate && p.gold ? 'gold' : ''}`}>
             <span className="dig-ghost">
               <Fossil id={p.fossil.id} form="shadow" label="" />
@@ -423,6 +460,11 @@ export function DigShell(p: Props) {
           </span>
         </div>
       </div>
+      {flyStar && (
+        <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
+          ⭐ +1
+        </span>
+      )}
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
         {card && !s.won && <Sandbox key={p.qKey} card={card} introduced={p.introduced} ready={ready} onDone={onDone} battle={battle} />}
       </div>
