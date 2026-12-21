@@ -613,6 +613,36 @@ header {
   border-radius: 16px;
   line-height: 1.1;
 }
+/* The picture takes the height the picker and the tray leave, so all three fit on one screen.
+   Browsers without container queries keep the full-width picture set above. */
+@supports (container-type: size) {
+  .scene-wrap {
+    min-height: 0;
+    container-type: inline-size;
+  }
+  /* Size containment keeps this box's height from depending on the picture inside it. Its
+     max-height, 3/5 of .scene-wrap's width, is the full-width picture's height, so on a tall
+     screen the box stops there and the tray stays right under the picture. */
+  .scene-fit {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: calc(100cqw * 3 / 5);
+    container-type: size;
+    display: flex;
+    justify-content: center;
+  }
+  .scene {
+    width: min(100cqw, 100cqh * 5 / 3);
+    container-type: inline-size;
+  }
+  /* Sized by the picture's width, not the screen's, so a picture shrunk to fit a short screen
+     keeps its stickers in proportion. 7.7cqw is 80px on the widest picture, 1040px inside its border.
+     The 40px floor keeps stickers easy to tap; on a picture under 333px wide (a phone on its side)
+     it gives way to 12% of the width, as on an upright phone, so big stickers stay inside the picture. */
+  .placed {
+    font-size: clamp(min(40px, 12cqw), 7.7cqw, 80px);
+  }
+}
 
 @media print {
   header,
