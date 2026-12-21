@@ -261,7 +261,7 @@ describe('Dino Battle', () => {
     );
     expect(full(1)).toBe(true);
     await press(tile(showLetter('s')));
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
     expect(full(2)).toBe(true);
     await show(
       <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', 't')} qKey={1} power={2}
@@ -282,7 +282,7 @@ describe('Dino Battle', () => {
     await press(otherTile(showLetter('s')));
     await press(tile(showLetter('s')));
     expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 2 of 3');
-    expect(saying()).toBe(label(L.praise('tried')));
+    expect(PRAISE.tried).toContain(saying());
   });
 
   it('control: the question is asked once the hello ends', async () => {
