@@ -165,6 +165,20 @@ export function DigIcon(p: SVGProps<SVGSVGElement>) {
   );
 }
 
+const EGG = 'M32 6C20 6 11 26 11 40c0 11 9 18 21 18s21-7 21-18C53 26 44 6 32 6z';
+
+export function EggIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d={EGG} fill="#fff4d6" stroke={INK} strokeWidth="4" />
+      <circle cx="24" cy="30" r="4.5" fill="#ff6b6b" />
+      <circle cx="40" cy="38" r="4.5" fill="#5b4ba8" />
+      <circle cx="29" cy="46" r="3.5" fill="#2bb5b5" />
+      <path d="M30 6l4 8-6 6 6 6" stroke={INK} strokeWidth="3" fill="none" />
+    </Svg>
+  );
+}
+
 
 /** The museum: a roof on columns. */
 export function MuseumIcon(p: SVGProps<SVGSVGElement>) {
@@ -174,6 +188,16 @@ export function MuseumIcon(p: SVGProps<SVGSVGElement>) {
       <path d="M16 28v22M28 28v22M40 28v22M52 28v22" stroke={INK} strokeWidth="8" strokeLinecap="round" />
       <path d="M16 28v22M28 28v22M40 28v22M52 28v22" stroke="#fff4e0" strokeWidth="3" strokeLinecap="round" />
       <path d="M6 56h52" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function NestIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M32 12c-8 0-13 11-13 20 0 4 5 7 13 7s13-3 13-7c0-9-5-20-13-20z" fill="#fff4d6" stroke={INK} strokeWidth="3.5" />
+      <path d="M6 38c2 14 12 20 26 20s24-6 26-20c-8 6-16 8-26 8S14 44 6 38z" fill="#c98a3c" stroke={INK} strokeWidth="4" />
+      <path d="M14 48l12 4M50 48l-12 4M24 54l16-2" stroke={INK} strokeWidth="3" fill="none" />
     </Svg>
   );
 }

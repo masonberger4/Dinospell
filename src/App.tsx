@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DigIcon, DinoIcon, FullscreenIcon, HomeIcon, MuseumIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
+import { DigIcon, DinoIcon, EggIcon, FullscreenIcon, HomeIcon, MuseumIcon, NestIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
@@ -12,6 +12,9 @@ import { emptyDig, isGold, pickFossil, recordDig, startDig, type DigState, type 
 import { TrainShell } from './train/TrainShell';
 import { VolcanoShell } from './battle/VolcanoShell';
 import { emptyVolcano, nextTreasure, recordVolcano, startVolcano, type VolcanoState } from './battle/volcano';
+import { EggShell, type EggReward } from './egg/EggShell';
+import { Nursery } from './egg/Nursery';
+import { hatchBaby, type Babies } from './egg/babies';
 import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
@@ -26,9 +29,9 @@ import { L, startRoundLines } from './lines';
 import { enterFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery';
 /** The battle game a session is played as. */
-type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig';
+type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig' | 'egg';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -83,6 +86,11 @@ export default function App() {
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
   const startedAt = useRef(0);
+  // Egg hatch: the babies this round brought, and the book as it stands. The ref is the latest book:
+  // an egg can hatch from a question rendered before the last change.
+  const [eggReward, setEggReward] = useState<EggReward | null>(null);
+  const [roundBabies, setRoundBabies] = useState<string[]>([]);
+  const bookRef = useRef<Babies>({});
 
   useEffect(() => {
     loadProgress().then((p) => {
@@ -105,8 +113,12 @@ export default function App() {
     setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
-    const p = planSession(progress, Math.random, g === 'train' ? 'train' : 'mixed');
+    // Letter train and Egg hatch ask spelling cards, never reading cards.
+    const p = planSession(progress, Math.random, g === 'train' || g === 'egg' ? 'train' : 'mixed');
     startRoundLines();
+    bookRef.current = progress.babies ?? {};
+    setRoundBabies([]);
+    setEggReward(null);
     setRound(startRound(p));
     startedAt.current = Date.now();
     setMeetIdx(0);
@@ -135,8 +147,8 @@ export default function App() {
         setProgress(base);
       }
     }
-    if (game === 'train') {
-      // A train that leaves is the round's next question: it has no hearts to lose.
+    if (game === 'train' || game === 'egg') {
+      // A train that leaves, or an egg that hatches, is the round's next question: it has no hearts to lose.
       ({ round: r, bonus } = answerRound(before, outcome, wrongTaps));
       won = !r.current;
     } else if (game === 'dig') {
@@ -160,7 +172,9 @@ export default function App() {
       ({ round: r, bonus } = t);
       won = t.state.won;
     }
-    if (r.plan.cards !== before.plan.cards || base !== progress) saveProgress({ ...base, cards: r.plan.cards });
+    // An egg round's book of babies is newer than the round-start progress: carry it, or this save would erase it.
+    if (r.plan.cards !== before.plan.cards || base !== progress)
+      saveProgress({ ...base, cards: r.plan.cards, ...(game === 'egg' ? { babies: bookRef.current } : {}) });
     setRound(r);
     setQKey((k) => k + 1);
     // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.
@@ -171,6 +185,16 @@ export default function App() {
     }
   };
 
+  /** A full word hatches a baby: the book is saved at once, so leaving home keeps it. */
+  const hatch = () => {
+    const h = hatchBaby(bookRef.current, false);
+    bookRef.current = h.babies;
+    setRoundBabies((b) => [...b, h.id]);
+    const r = roundRef.current;
+    if (progress && r) saveProgress({ ...progress, cards: r.plan.cards, babies: h.babies });
+    return { id: h.id, isNew: h.isNew };
+  };
+
   /** `progress` with this round's bonus stars already saved, and the super moves made. */
   const finish = async (r: Round, progress: Progress, supers: number) => {
     const { plan, clean } = r;
@@ -179,10 +203,14 @@ export default function App() {
     // A win: a random sticker for the tray, plus stars for the shop. Beating
     // a boss gives its own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
-    const trainWin = game === 'train';
+    const trainWin = game === 'train' || game === 'egg';
+    const eggWin = game === 'egg';
     const volcanoWin = game === 'volcano';
     const digWin = game === 'dig';
     const treasure = volcanoWin ? nextTreasure(progress.volcano?.found ?? []) : null;
+    // An Egg hatch round ends with the golden egg's baby, not a sticker.
+    const golden = eggWin ? hatchBaby(bookRef.current, true) : null;
+    if (golden) bookRef.current = golden.babies;
     // A dig gives its skeleton as the sticker, and no random one.
     const sticker = digWin
       ? fossilStickerId(fossil.id)
@@ -194,7 +222,8 @@ export default function App() {
     const p: Progress = {
       ...progress,
       cards: plan.cards,
-      tray: [...(progress.tray ?? []), sticker],
+      tray: eggWin ? progress.tray : [...(progress.tray ?? []), sticker],
+      ...(eggWin ? { babies: bookRef.current } : {}),
       battles: ninjaWin || trainWin || volcanoWin || digWin ? progress.battles : recordWin(progress.battles, opponent),
       ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
       ...(digWin ? { digs: recordDig(progress.digs ?? emptyDig(), fossil.id) } : {}),
@@ -217,7 +246,8 @@ export default function App() {
     await saveProgress(p);
     setProgress(p);
     // The bonus stars are already in the count; the win screen adds them to the questions.
-    setReward({ stars: earned + supers, sticker });
+    if (golden) setEggReward({ stars: earned, hatched: r.asked + 1, golden: { id: golden.id, isNew: golden.isNew } });
+    else setReward({ stars: earned + supers, sticker });
   };
 
   const changeProgress = (p: Progress) => {
@@ -239,6 +269,12 @@ export default function App() {
     say(L.scene());
   };
 
+  const goNursery = () => {
+    stopSpeaking();
+    setScreen('nursery');
+    say(L.nursery());
+  };
+
   if (screen === 'loading' || !progress) return <div className="app" />;
 
   // A sound met this session is in both lists: count it once.
@@ -252,7 +288,7 @@ export default function App() {
         <span className="stars">⭐ {progress.stars}</span>
         <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
-        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum') && (
+        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery') && (
           <button
             className="home-btn"
             aria-label="Home"
@@ -288,6 +324,9 @@ export default function App() {
             <button className="play play-dig" onClick={() => startSession('dig')} aria-label="Play Fossil dig">
               <DigIcon />
             </button>
+            <button className="play play-egg" onClick={() => startSession('egg')} aria-label="Play Egg hatch">
+              <EggIcon />
+            </button>
           </div>
           <div className="home-places">
             <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
@@ -299,6 +338,9 @@ export default function App() {
             <button className="round museum-round" onClick={() => { enterFullscreen(); goMuseum(); }} aria-label="Museum">
               <MuseumIcon />
             </button>
+            <button className="round nursery-round" onClick={() => { enterFullscreen(); goNursery(); }} aria-label="My babies">
+              <NestIcon />
+            </button>
           </div>
         </main>
       )}
@@ -308,8 +350,7 @@ export default function App() {
           key={plan.meet[meetIdx]}
           letter={plan.meet[meetIdx]}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
-          training={game !== 'train' && game !== 'dig' && meetIdx === 0 && !entered}
-          volcano={game === 'volcano'}
+          training={meetIdx === 0 && !entered ? (game === 'volcano' ? 'volcano' : game === 'egg' ? 'eggs' : game !== 'train' && game !== 'dig') : false}
           onNext={() => {
             beep.tap();
             if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
@@ -422,6 +463,28 @@ export default function App() {
         />
       )}
 
+      {screen === 'play' && plan && game === 'egg' && (
+        <EggShell
+          key={plan.session}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
+          asked={round?.asked ?? 0}
+          limit={round?.limit ?? 10}
+          babies={roundBabies}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          onHatch={hatch}
+          onAnswer={answer}
+          reward={eggReward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onNursery={goNursery}
+        />
+      )}
+
       {screen === 'play' && plan && game === 'dino' && (
         <BattleShell
           key={plan.session}
@@ -451,6 +514,7 @@ export default function App() {
 
       {screen === 'museum' && <Museum digs={progress.digs ?? emptyDig()} />}
       {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
+      {screen === 'nursery' && <Nursery babies={progress.babies ?? {}} />}
       {screen === 'scene' && <Scene progress={progress} onChange={changeProgress} onShop={goShop} />}
 
       {screen === 'parent' && (

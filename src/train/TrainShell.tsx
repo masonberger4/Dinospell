@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { showLetter } from '../content';
-import type { Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
 import { StationIcon } from '../components/Icons';
 import { stickerById } from '../components/Stickers';
@@ -10,7 +9,8 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { PowerMeter } from '../battle/PowerMeter';
 import { charge } from '../battle/power';
-import { buildTrain, fitsSlot, helpFor, shedCars, trainOutcome, visibleCrates, type Crate } from './train';
+import { fitsSlot } from './train';
+import { useSpelling } from './useSpelling';
 
 export interface TrainReward {
   stars: number;
@@ -189,112 +189,35 @@ function TrainQuestion({
   /** The train is full; true when it is a super train. */
   onLoaded: (wrongTaps: number) => boolean;
 }) {
-  const word = card.kind === 'sound' ? null : card.target;
-  const [train] = useState(() => buildTrain(card, introduced));
-  const { cars } = train;
-  const [coupled, setCoupled] = useState<Crate[]>([]);
-  const [faded, setFaded] = useState<string[]>([]);
-  const [bounce, setBounce] = useState<string | null>(null);
-  const [wrongBySlot, setWrongBySlot] = useState<number[]>(() => cars.map(() => 0));
-  const [lit, setLit] = useState(-1);
   const [leaving, setLeaving] = useState(false);
   const [gold, setGold] = useState(false);
-  const [mood, setMood] = useState<Mood>('talk');
-  const wrongRef = useRef(wrongBySlot);
-  const coupledRef = useRef<Crate[]>([]);
-  const busy = useRef(false);
-  const tapped = useRef(false);
-  const alive = useRef(true);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (muted || tapped.current) return;
-    let live = true;
-    say(word ? [L.trainSpell(), L.word(word)] : L.huntPrompt(card.target)).then(() => {
-      if (live && !tapped.current) setMood('think');
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [muted]);
-
-  const slot = coupled.length;
-  const glowing = helpFor(wrongBySlot[slot] ?? 0) === 'glow';
-  const shed = shedCars(cars);
-  const yard = visibleCrates(train, new Set(coupled.map((c) => c.id)), slot);
-
-  const leave = async () => {
-    const { outcome, wrongTaps } = trainOutcome(wrongRef.current);
-    const superTrain = onLoaded(wrongTaps);
-    if (superTrain) setGold(true);
-    setMood('cheer');
-    beep.yes();
-    // A word's cars light in turn, each saying its sound; a sound card already said its own.
-    if (word) {
-      for (let i = 0; i < cars.length; i++) {
-        setLit(i);
-        if (cars[i].plays) await say(L.pure(cars[i].sound, cars[i].clip));
-        else await wait(350);
-        if (!alive.current) return;
+  const s = useSpelling({
+    card,
+    introduced,
+    muted,
+    onTap,
+    onFull: async () => {
+      const { outcome, wrongTaps } = s.outcome();
+      const superTrain = onLoaded(wrongTaps);
+      if (superTrain) setGold(true);
+      s.setMood('cheer');
+      beep.yes();
+      if (!(await s.readOut())) return;
+      if (superTrain) {
+        sfx.charge();
+        sfx.sparkle();
+        await say(L.superTrain());
+        if (!s.alive.current) return;
       }
-      setLit(-1);
-      await say(L.word(word));
-      if (!alive.current) return;
-    } else await wait(600);
-    if (superTrain) {
-      sfx.charge();
-      sfx.sparkle();
-      await say(L.superTrain());
-      if (!alive.current) return;
-    }
-    sfx.whistle();
-    setLeaving(true);
-    sfx.chug();
-    await wait(1500);
-    if (alive.current) onDone(outcome, wrongTaps);
-  };
-
-  const pick = async (crate: Crate) => {
-    if (busy.current || faded.includes(crate.id)) return;
-    tapped.current = true;
-    onTap();
-    const at = coupledRef.current.length;
-    if (fitsSlot(train, crate, at)) {
-      sfx.clank();
-      const next = [...coupledRef.current, crate];
-      coupledRef.current = next;
-      setCoupled(next);
-      const car = cars[at];
-      if (car.plays) say(L.pure(car.sound, car.clip));
-      if (next.length === cars.length) {
-        busy.current = true;
-        await leave();
-      }
-      return;
-    }
-    beep.oops();
-    const wrong = wrongRef.current.map((w, i) => (i === at ? w + 1 : w));
-    wrongRef.current = wrong;
-    setWrongBySlot(wrong);
-    // A spare, or a wrong sound tile, fades and stays out; a car for a later slot bounces back.
-    if (crate.slot === undefined) setFaded((f) => [...f, crate.id]);
-    else {
-      setBounce(crate.id);
-      setTimeout(() => alive.current && setBounce(null), 500);
-    }
-    setMood('talk');
-    const car = cars[at];
-    if (helpFor(wrong[at]) === 'glow') await say(L.showIt());
-    else await say(word ? [L.wordSlow(word), L.trainNext(), L.pure(car.sound, car.clip)] : L.huntHint(card.target));
-    if (alive.current) setMood('think');
-  };
+      sfx.whistle();
+      setLeaving(true);
+      sfx.chug();
+      await wait(1500);
+      if (s.alive.current) onDone(outcome, wrongTaps);
+    },
+  });
+  const { word, train, cars, placed: coupled, faded, bounce, lit, mood, slot, glowing, shed, crates: yard } = s;
+  const pick = s.pick;
 
   const slotGroups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
   return (
@@ -317,10 +240,7 @@ function TrainQuestion({
       <div className="yard">
         <button
           className="replay"
-          onClick={() => {
-            tapped.current = true;
-            say(word ? L.word(word) : L.sound(card.target));
-          }}
+          onClick={s.replay}
           aria-label={word ? 'Hear the word again' : 'Hear the sound again'}
         >
           🔊

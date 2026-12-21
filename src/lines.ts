@@ -6,6 +6,7 @@ import { TREASURES } from './battle/volcano';
 import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 import { keptBag } from './bag';
+import { KINDS } from './egg/babies';
 
 export interface Line {
   text: string;
@@ -102,6 +103,14 @@ export const L = {
   trainSpell: (): Line => ({ text: "Let's spell..." }),
   trainNext: (): Line => ({ text: 'Next sound:' }),
   trainStation: (): Line => ({ text: 'Next stop, Sticker Station!' }),
+  // Egg hatch
+  eggGo: (): Line => ({ text: "Let's hatch some eggs! Drop in the letters to spell each word and crack the egg!" }),
+  eggTraining: (): Line => ({ text: "Training time! Let's learn a new sound before we hatch eggs." }),
+  newBaby: (kind: string): Line => ({ text: `New baby! A baby ${kind}!` }),
+  baby: (kind: string): Line => ({ text: `A baby ${kind}!` }),
+  goldenEgg: (): Line => ({ text: 'A golden egg! Tap it three times!' }),
+  hatched: (n: number): Line => ({ text: `You hatched ${n} ${n === 1 ? 'baby' : 'babies'}!` }),
+  nursery: (): Line => ({ text: 'Welcome to the nursery! Tap a baby to hear its name.' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? "Gloom Bots are rolling in! Ninja Bip, let's stop them!" : `${b.minions} are coming! Ninja Bip, let's stop them!`,
@@ -220,6 +229,9 @@ export function nextReaction(id: string, rand = Math.random): Line | null {
 /** From this many wins against a character on, its opening is short. */
 export const SHORT_OPENING_AFTER = 3;
 
+/** Most babies one round hatches: 10 questions and the golden egg. */
+export const MAX_HATCHED_LINE = 11;
+
 /** Max stars in one session that get a recorded finish line. */
 export const MAX_STARS_LINE = 40;
 
@@ -242,6 +254,9 @@ export function allLines(): Line[] {
   out.push(L.ninjaGo(), L.tryAgain());
   out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
+  out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
+  for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
+  for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
   for (const t of TREASURES) out.push(L.treasure(t.name));
