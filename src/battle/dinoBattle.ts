@@ -11,6 +11,9 @@ export const OPPONENTS: Opponent[] = [
   { id: 'boomer', name: 'Big Boss Boomer', kind: 'spino', hearts: 8, unlockAt: 0, trophy: trophyOf('boomer'), boss: true },
 ];
 
+/** The sticker Big Boss Boomer gives, every time he falls. */
+export const BOOMER_STICKER = 'Big Boss Boomer sticker';
+
 export type DinoPlace = 'grass' | 'beach' | 'snow' | 'crater';
 
 /** Dino Battle's arenas in unlock order. Grass is always open. */

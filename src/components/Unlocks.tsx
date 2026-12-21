@@ -6,10 +6,45 @@ import { load3d } from './Bip';
 const INK = '#2b2b3a';
 
 /** A postcard of each new place, drawn in the arena's own colors. */
-function Postcard({ id }: { id: string }) {
+export function Postcard({ id }: { id: string }) {
   const frame = { fill: 'none', stroke: INK, strokeWidth: 4 } as const;
   return (
     <svg className="unlock-art" viewBox="0 0 200 130" role="img" aria-label={`Postcard of the ${id}`}>
+      {id === 'grass' && (
+        <>
+          <rect width="200" height="130" fill="#bfe9ff" />
+          <circle cx="160" cy="26" r="14" fill="#ffd23f" />
+          <ellipse cx="60" cy="124" rx="130" ry="50" fill="#7fd36a" />
+          <ellipse cx="170" cy="128" rx="70" ry="34" fill="#5fbf55" />
+          {[40, 100, 150].map((x) => (
+            <circle key={x} cx={x} cy={96 + (x % 3) * 8} r="4" fill="#fff" />
+          ))}
+        </>
+      )}
+      {id === 'roof' && (
+        <>
+          <rect width="200" height="130" fill="#26305f" />
+          <circle cx="150" cy="30" r="14" fill="#fff8dc" />
+          <path d="M0 96 L100 56 L200 96 L200 130 L0 130 Z" fill="#8a4b3a" />
+          <path d="M0 96 L100 56 L200 96" fill="none" stroke={INK} strokeWidth="4" />
+          {[30, 70, 110, 150].map((x) => (
+            <path key={x} d={`M${x} 110 q10 -8 20 0`} fill="none" stroke="#6a3a2c" strokeWidth="3" />
+          ))}
+        </>
+      )}
+      {id === 'bamboo' && (
+        <>
+          <rect width="200" height="130" fill="#cdeccf" />
+          {[24, 66, 110, 150, 184].map((x) => (
+            <g key={x}>
+              <rect x={x - 6} y="0" width="12" height="130" fill="#58b560" stroke={INK} strokeWidth="2.5" />
+              {[28, 64, 100].map((y) => (
+                <rect key={y} x={x - 8} y={y} width="16" height="4" fill="#3c8f46" />
+              ))}
+            </g>
+          ))}
+        </>
+      )}
       {id === 'beach' && (
         <>
           <rect width="200" height="130" fill="#a8e6ff" />
@@ -79,8 +114,8 @@ function Postcard({ id }: { id: string }) {
 }
 
 /** Where a drawing stands in for a model when 3D is missing: the character's colors on a round face. */
-function FlatPortrait({ id }: { id: string }) {
-  const c = { puff: ['#7fe0c0', '#ffd36b'], glimmer: ['#c3a4f2', '#8ff3ff'], boomer: ['#f08a4b', '#ffb04d'] }[id] ?? ['#ccc', '#999'];
+export function FlatPortrait({ id }: { id: string }) {
+  const c = { puff: ['#7fe0c0', '#ffd36b'], glimmer: ['#c3a4f2', '#8ff3ff'], boomer: ['#f08a4b', '#ffb04d'], rusty: ['#e0793f', '#ffc83d'], clank: ['#6fb0e8', '#ffc83d'], zippy: ['#7fd36a', '#ffc83d'] }[id] ?? ['#ccc', '#999'];
   return (
     <svg className="unlock-art" viewBox="0 0 160 130" role="img" aria-label={`Drawing of ${id}`}>
       <ellipse cx="80" cy="76" rx="56" ry="46" fill={c[0]} stroke={INK} strokeWidth="4" />

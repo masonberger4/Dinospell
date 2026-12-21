@@ -51,7 +51,7 @@ const shown = () => [...host.querySelectorAll('.trophy-unlocks li')].map((li) =>
 /** `revealed` defaults to `celebrated`: a save that has seen every unlock it celebrated. */
 const render = async (met: number, celebrated: number, revealed = celebrated) => {
   const moment = pendingTrophy(cardsMet(met), celebrated, revealed)!;
-  await act(async () => root.render(<TrophyMoment moment={moment} onDone={() => {}} />));
+  await act(async () => root.render(<TrophyMoment moment={moment} onDone={() => {}} onRoom={() => {}} />));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 30));
   });
@@ -85,5 +85,15 @@ describe('the trophy moment reveals what a trophy brings', () => {
   it('a trophy that brings the cup alone shows no unlocks', async () => {
     await render(40, 1);
     expect(host.querySelector('.trophy-unlocks')).toBeNull();
+  });
+
+  // Source: the approved "Trophy room plan", part 3: the moment's Trophy room button opens the room.
+  it('has a Trophy room button that opens the room instead of going home', async () => {
+    const moment = pendingTrophy(cardsMet(40), 1, 1)!;
+    const calls: string[] = [];
+    await act(async () => root.render(<TrophyMoment moment={moment} onDone={() => calls.push('done')} onRoom={() => calls.push('room')} />));
+    const btn = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Trophy room')!;
+    act(() => btn.click());
+    expect(calls).toEqual(['room']);
   });
 });

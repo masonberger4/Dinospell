@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DigIcon, DinoIcon, EggIcon, FullscreenIcon, HomeIcon, MuseumIcon, NestIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
+import { CupIcon, DigIcon, DinoIcon, EggIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { GoalChip } from './components/BipShop';
 import { outfitById } from './outfits';
@@ -12,6 +12,7 @@ import { NinjaShell } from './battle/NinjaShell';
 import { DigShell } from './battle/DigShell';
 import { Museum } from './components/Museum';
 import { TrophyMoment } from './components/TrophyMoment';
+import { TrophyRoom } from './components/TrophyRoom';
 import { pendingTrophy, type TrophyMoment as Moment } from './engine/road';
 import { emptyDig, isGold, pickFossil, recordDig, startDig, type DigState, type Fossil } from './battle/dig';
 import { TrainShell } from './train/TrainShell';
@@ -39,7 +40,7 @@ import './index.css';
 /** What Bip wears when nothing has been bought. */
 const NOT_WEARING = {};
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy' | 'trophies';
 /** The battle game a session is played as. */
 type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig' | 'egg';
 
@@ -288,6 +289,10 @@ export default function App() {
       setScreen('trophy');
     } else setScreen('home');
   };
+  const goRoom = () => {
+    stopSpeaking();
+    setScreen('trophies');
+  };
   const goMuseum = () => {
     stopSpeaking();
     setScreen('museum');
@@ -325,7 +330,7 @@ export default function App() {
         <GoalChip progress={progress} />
         <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
-        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery') && (
+        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery' || screen === 'trophies') && (
           <button
             className="home-btn"
             aria-label="Home"
@@ -374,11 +379,8 @@ export default function App() {
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               <PictureIcon />
             </button>
-            <button className="round museum-round" onClick={() => { enterFullscreen(); goMuseum(); }} aria-label="Museum">
-              <MuseumIcon />
-            </button>
-            <button className="round nursery-round" onClick={() => { enterFullscreen(); goNursery(); }} aria-label="My babies">
-              <NestIcon />
+            <button className="round trophy-round" onClick={() => { enterFullscreen(); goRoom(); }} aria-label="Trophy room">
+              <CupIcon />
             </button>
           </div>
         </main>
@@ -547,8 +549,13 @@ export default function App() {
             setTrophyMoment(null);
             setScreen('home');
           }}
+          onRoom={() => {
+            setTrophyMoment(null);
+            goRoom();
+          }}
         />
       )}
+      {screen === 'trophies' && <TrophyRoom progress={progress} onNursery={goNursery} onMuseum={goMuseum} />}
       {screen === 'museum' && <Museum digs={progress.digs ?? emptyDig()} />}
       {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
       {screen === 'nursery' && <Nursery babies={progress.babies ?? {}} />}

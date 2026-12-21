@@ -2589,3 +2589,167 @@ header {
     animation: none;
   }
 }
+
+/* ---------- Trophy room ---------- */
+.trophy-round {
+  background: #ffc83d;
+}
+.trophy-room-btn {
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  padding: 8px 32px;
+  border-radius: 999px;
+  border: 4px solid #2b2b3a;
+  background: #fff7d6;
+  cursor: pointer;
+}
+.trophy-room {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px 24px;
+  color: var(--ink);
+}
+.room-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 900px;
+}
+.room-bip {
+  flex: none;
+  width: 150px;
+  height: 138px;
+}
+.room-bubble {
+  margin: 0;
+  flex: 1;
+  padding: 12px 16px;
+  border: 3px solid #2b2b3a;
+  border-radius: 18px;
+  background: #fffaf0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.room-shelf {
+  width: 100%;
+  max-width: 900px;
+  padding: 8px 14px 0;
+  border-radius: 18px;
+  background: #f3e3c3;
+  border-bottom: 14px solid #b98a5a;
+}
+.room-shelf h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.room-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.room-tile,
+.room-cup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 112px;
+  padding: 6px 4px 8px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.room-tile:active,
+.room-cup:active {
+  transform: scale(0.96);
+}
+.room-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 78px;
+  font-size: 48px;
+  line-height: 0;
+}
+.room-art > svg,
+.room-art > img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 76px;
+  object-fit: contain;
+}
+.room-art.dark {
+  filter: brightness(0);
+  opacity: 0.55;
+}
+.room-sticker-art svg {
+  width: 1.5em;
+}
+.room-fossil {
+  font-size: 40px;
+}
+.room-blank {
+  display: block;
+  height: 76px;
+}
+.room-cupicon {
+  width: 38px;
+  height: 38px;
+}
+.room-cup.waiting .room-cupicon {
+  opacity: 0.7;
+}
+.room-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+.room-sub {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.room-won {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 22px;
+  line-height: 0;
+}
+@media (max-width: 640px) {
+  .room-bip {
+    width: 100px;
+    height: 92px;
+  }
+  .room-bubble {
+    font-size: 16px;
+  }
+  .room-tiles {
+    gap: 4px;
+  }
+  .room-tile,
+  .room-cup {
+    width: 84px;
+  }
+  .room-art {
+    width: 76px;
+    height: 64px;
+  }
+  .room-art > svg,
+  .room-art > img {
+    height: 62px;
+  }
+}

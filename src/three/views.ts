@@ -84,6 +84,18 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}, band = fal
 
 /** A picture of one opponent drawn from its real model with the arena's lights, or null without 3D. */
 export function portrait(kind: Kind, size = 320): string | null {
+  const key = `${kind}:${size}`;
+  const kept = portraits.get(key);
+  if (kept) return kept;
+  const url = drawPortrait(kind, size);
+  if (url) portraits.set(key, url);
+  return url;
+}
+
+/** Each portrait is drawn once per visit to the page: the Trophy room shows them again and again. */
+const portraits = new Map<string, string>();
+
+function drawPortrait(kind: Kind, size: number): string | null {
   const { scene } = baseScene();
   const rig = MODELS[kind]();
   rig.idle(0.4, { jaw: 0, walk: 0, arms: 0, head: 0, glow: 0, sit: 0, wave: 0, aim: 0 });

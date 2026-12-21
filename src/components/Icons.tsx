@@ -201,3 +201,16 @@ export function NestIcon(p: SVGProps<SVGSVGElement>) {
     </Svg>
   );
 }
+
+/** The trophy room: a golden cup on its base. */
+export function CupIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M18 8h28v18q0 14-14 16-14-2-14-16z" fill="#ffc83d" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M18 14H8q0 14 12 17M46 14h10q0 14-12 17" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      <path d="M28 42h8v8h-8z" fill="#e0a21a" stroke={INK} strokeWidth="3.5" />
+      <rect x="18" y="50" width="28" height="9" rx="3" fill="#ffc83d" stroke={INK} strokeWidth="4" />
+      <path d="M32 15l3 6 6 1-4.500 4 1.500 6-6-3.500-6 3.500 1.500-6-4.500-4 6-1z" fill="#fff7d6" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+    </Svg>
+  );
+}
