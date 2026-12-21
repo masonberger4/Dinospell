@@ -22,7 +22,7 @@ export default defineConfig({
   // three.js (the 3D battle art) is one ~560 kB chunk, loaded after the first screen.
   build: { chunkSizeWarningLimit: 700 },
   define: {
-    __AUDIO_VERSIONS__: JSON.stringify({ sounds: audioVersions('sounds'), voice: audioVersions('voice') }),
+    __AUDIO_VERSIONS__: JSON.stringify({ sounds: audioVersions('sounds'), voice: audioVersions('voice'), words: audioVersions('words') }),
   },
   // Vitest empties every stylesheet import. A test that reads the cascade imports index.css?raw;
   // the app's own plain import stays empty, so other tests still run with no styles.

@@ -110,7 +110,7 @@ export function useSpelling({
     setMood('talk');
     const car = cars[at];
     if (helpFor(wrong[at]) === 'glow') await say(L.showIt());
-    else await say(word ? [L.wordSlow(word), L.trainNext(), L.pure(car.sound, car.clip)] : L.huntHint(card.target));
+    else await say(word ? [L.word(word), L.trainNext(), L.pure(car.sound, car.clip)] : L.huntHint(card.target));
     if (alive.current) setMood('think');
   };
 

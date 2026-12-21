@@ -282,7 +282,7 @@ export function BlendIt({ card, introduced, onDone, battle, muted, buried }: Que
       if (stale()) return setLit(-1);
     }
     setLit(-1);
-    await say(L.wordSlow(word));
+    await say(L.word(word));
   };
   const ladder = useLadder(() => L.blendPrompt(word), soundOut, onDone, battle, { muted, slowIsHint: false, buried, repeat: () => say(L.word(word)) });
   return (
