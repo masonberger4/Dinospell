@@ -11,6 +11,8 @@ import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
 import { DigShell } from './battle/DigShell';
 import { Museum } from './components/Museum';
+import { TrophyMoment } from './components/TrophyMoment';
+import { pendingTrophy, type TrophyMoment as Moment } from './engine/road';
 import { emptyDig, isGold, pickFossil, recordDig, startDig, type DigState, type Fossil } from './battle/dig';
 import { TrainShell } from './train/TrainShell';
 import { VolcanoShell } from './battle/VolcanoShell';
@@ -35,7 +37,7 @@ import './index.css';
 /** What Bip wears when nothing has been bought. */
 const NOT_WEARING = {};
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy';
 /** The battle game a session is played as. */
 type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig' | 'egg';
 
@@ -89,6 +91,8 @@ export default function App() {
     digRef.current = d;
     setDigState(d);
   };
+  // The reading trophy moment Done opens before home, when a game's round brought trophies not yet celebrated.
+  const [trophyMoment, setTrophyMoment] = useState<Moment | null>(null);
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
   const startedAt = useRef(0);
@@ -260,6 +264,17 @@ export default function App() {
     setProgress(p);
     saveProgress(p);
   };
+  /** Done after a game's prize: a trophy moment first when the road reached a new trophy, otherwise home.
+   *  The count is saved as the moment opens, so a trophy is celebrated once even if the page closes during it. */
+  const goHome = () => {
+    stopSpeaking();
+    const m = progress ? pendingTrophy(progress.cards, progress.trophies) : null;
+    if (progress && m) {
+      changeProgress({ ...progress, trophies: m.total });
+      setTrophyMoment(m);
+      setScreen('trophy');
+    } else setScreen('home');
+  };
   const goMuseum = () => {
     stopSpeaking();
     setScreen('museum');
@@ -386,10 +401,7 @@ export default function App() {
           power={meter.power}
           supers={meter.supers}
           reward={reward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onScene={() => {
             enterFullscreen();
             goScene();
@@ -411,10 +423,7 @@ export default function App() {
           onEntered={() => setEntered(true)}
           onAnswer={answer}
           reward={reward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onScene={() => {
             enterFullscreen();
             goScene();
@@ -437,10 +446,7 @@ export default function App() {
           introduced={introduced}
           onAnswer={answer}
           reward={reward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onScene={() => {
             enterFullscreen();
             goScene();
@@ -463,10 +469,7 @@ export default function App() {
           power={meter.power}
           supers={meter.supers}
           reward={reward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onMuseum={() => {
             enterFullscreen();
             goMuseum();
@@ -488,10 +491,7 @@ export default function App() {
           onHatch={hatch}
           onAnswer={answer}
           reward={eggReward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onNursery={goNursery}
         />
       )}
@@ -512,10 +512,7 @@ export default function App() {
           power={meter.power}
           supers={meter.supers}
           reward={reward}
-          onHome={() => {
-            stopSpeaking();
-            setScreen('home');
-          }}
+          onHome={goHome}
           onScene={() => {
             enterFullscreen();
             goScene();
@@ -523,6 +520,15 @@ export default function App() {
         />
       )}
 
+      {screen === 'trophy' && trophyMoment && (
+        <TrophyMoment
+          moment={trophyMoment}
+          onDone={() => {
+            setTrophyMoment(null);
+            setScreen('home');
+          }}
+        />
+      )}
       {screen === 'museum' && <Museum digs={progress.digs ?? emptyDig()} />}
       {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
       {screen === 'nursery' && <Nursery babies={progress.babies ?? {}} />}

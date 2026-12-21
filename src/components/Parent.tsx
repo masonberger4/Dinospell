@@ -3,6 +3,7 @@ import { ALL_SOUNDS, STAGES, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
 import { readingStage, type Progress } from '../engine/session';
 import { needsHomeScreenSteps, SHARE_STEP, shareRoute } from '../fullscreen';
+import { learned, trophies as trophiesOf, TROPHY_COUNT } from '../engine/road';
 import { totalHatched } from '../egg/babies';
 import { exportProgress, importProgress, resetProgress } from '../storage';
 
@@ -28,6 +29,8 @@ export function Parent({
       <p>
         {progress.sessions} sessions played · {progress.battles.wins} battles won · {progress.ninja?.wins ?? 0} Ninja Bip missions won · {progress.digs?.wins ?? 0} fossil digs · {totalHatched(progress.babies ?? {})} babies hatched · last session {progress.lastAccuracy === null ? '—' : `${Math.round(progress.lastAccuracy * 100)}% with no help`}
       </p>
+
+      <p>Reading trophies: {trophiesOf(progress.cards)} of {TROPHY_COUNT} ({learned(progress.cards)} sounds and words)</p>
 
       <h2>Sounds</h2>
       <div className="grid">
