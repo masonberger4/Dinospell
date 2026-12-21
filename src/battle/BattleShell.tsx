@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { WornContext } from '../wornContext';
 import { ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
@@ -50,6 +51,8 @@ interface Props {
  */
 export function BattleShell(p: Props) {
   const { power = 0, supers = 0 } = p;
+  // Bought outfits cannot change while a round is played, so the arena reads them once.
+  const worn = useContext(WornContext);
   const el = useRef<HTMLDivElement>(null);
   const arena = useRef<ArenaHandle | null>(null);
   const [flat, setFlat] = useState(false);
@@ -105,7 +108,7 @@ export function BattleShell(p: Props) {
       .then(async (v) => {
         if (!live || !el.current) return;
         if (!v.webglOk()) throw new Error('no webgl');
-        arena.current = v.showArena(el.current, p.opponent.kind, p.entered);
+        arena.current = v.showArena(el.current, p.opponent.kind, p.entered, worn);
         arena.current.setShield(shieldRef.current);
         if (p.entered) return;
         setTimeout(sfx.stomp, 300);

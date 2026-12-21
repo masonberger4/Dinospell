@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { DigIcon, DinoIcon, EggIcon, FullscreenIcon, HomeIcon, MuseumIcon, NestIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
 import { Bip } from './components/Bip';
+import { GoalChip } from './components/BipShop';
+import { outfitById } from './outfits';
+import { WornContext } from './wornContext';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
 import { fossilStickerId, Scene, Shop, STICKERS } from './components/Stickers';
@@ -28,6 +31,9 @@ import { beep, say, stopSpeaking } from './audio';
 import { L, startRoundLines } from './lines';
 import { enterFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
+
+/** What Bip wears when nothing has been bought. */
+const NOT_WEARING = {};
 
 type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery';
 /** The battle game a session is played as. */
@@ -261,7 +267,8 @@ export default function App() {
   const goShop = () => {
     stopSpeaking();
     setScreen('shop');
-    say(L.shop());
+    const goal = progress?.outfits?.goal ? outfitById(progress.outfits.goal) : undefined;
+    say(goal && progress && progress.stars >= goal.price ? L.outfitReady() : L.shop());
   };
   const goScene = () => {
     stopSpeaking();
@@ -282,10 +289,12 @@ export default function App() {
   const card = plan && round?.current ? plan.cards[round.current.cardId] : null;
 
   return (
+    <WornContext.Provider value={progress.outfits?.worn ?? NOT_WEARING}>
     <div className={`app ${screen === 'home' ? 'app-home' : ''}`}>
       <header>
         <span className="logo">Dinospell</span>
         <span className="stars">⭐ {progress.stars}</span>
+        <GoalChip progress={progress} />
         <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
         {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery') && (
@@ -523,6 +532,7 @@ export default function App() {
         <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} />
       )}
     </div>
+    </WornContext.Provider>
   );
 }
 

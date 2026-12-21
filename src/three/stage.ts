@@ -42,6 +42,9 @@ let raf = 0;
 const stats = { level, fps: 0, frames: 0, calls: 0, triangles: 0 };
 (window as unknown as { __dino3d: typeof stats }).__dino3d = stats;
 
+/** The most trail shapes in flight: fewer at the lowest quality step. */
+export const trailCap = () => (level === LEVELS.length - 1 ? 24 : 48);
+
 export function webglOk(): boolean {
   return !!getRenderer();
 }

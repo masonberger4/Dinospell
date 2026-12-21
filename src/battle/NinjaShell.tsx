@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { WornContext } from '../wornContext';
 import { ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
@@ -52,6 +53,8 @@ const loadNinja = () => import('../three/ninja');
  */
 export function NinjaShell(p: Props) {
   const { power = 0, supers = 0 } = p;
+  // Bought outfits cannot change while a round is played, so the arena reads them once.
+  const worn = useContext(WornContext);
   const el = useRef<HTMLDivElement>(null);
   const stage = useRef<NinjaHandle | null>(null);
   const [flat, setFlat] = useState(false);
@@ -121,7 +124,7 @@ export function NinjaShell(p: Props) {
       .then(async ([v, n]) => {
         if (!mine || !el.current) return;
         if (!v.webglOk()) throw new Error('no webgl');
-        const h = n.showNinja(el.current, p.place, start, p.boss.id);
+        const h = n.showNinja(el.current, p.place, start, p.boss.id, worn);
         stage.current = h;
         h.setShield(shieldRef.current);
         if (p.entered) {

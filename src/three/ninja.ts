@@ -6,6 +6,9 @@ import { bip, eyes, type Face, type Mood, type Rig } from './models';
 import type { NinjaBossKind } from '../battle/ninjaBosses';
 import { bambooBot, bonk, chomp, goggle, lanternBot, poofBot, spinnerBot, stego, swoop, type Minion } from './ninjaCast';
 import { mount, type View } from './stage';
+import { BANDS, keyOf, type Worn } from '../outfits';
+import { makeTrail } from './trail';
+import { headband } from './wear';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, starGeo } from './show';
 
 // Ninja Bip: Bip in a headband throws ninja stars at a boss's minions, goofy
@@ -353,42 +356,12 @@ function starGeometry(): T.BufferGeometry {
   return g;
 }
 
-/** Ninja Bip's red headband: a band around his screen head, with a knot and two tails behind. */
-function headband(head: T.Group): T.Group[] {
-  const red = mat('#e23b3b');
-  const loop = (w: number, d: number, r: number, into: T.Shape | T.Path) => {
-    into.moveTo(-w / 2 + r, -d / 2);
-    into.lineTo(w / 2 - r, -d / 2);
-    into.absarc(w / 2 - r, -d / 2 + r, r, -Math.PI / 2, 0, false);
-    into.lineTo(w / 2, d / 2 - r);
-    into.absarc(w / 2 - r, d / 2 - r, r, 0, Math.PI / 2, false);
-    into.lineTo(-w / 2 + r, d / 2);
-    into.absarc(-w / 2 + r, d / 2 - r, r, Math.PI / 2, Math.PI, false);
-    into.lineTo(-w / 2, -d / 2 + r);
-    into.absarc(-w / 2 + r, -d / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-  };
-  const ring = new T.Shape();
-  loop(1.05, 1.46, 0.3, ring);
-  const hole = new T.Path();
-  loop(0.9, 1.3, 0.24, hole);
-  ring.holes.push(hole);
-  const band = put(head, new T.ExtrudeGeometry(ring, { depth: 0.15, bevelEnabled: false, curveSegments: 5 }), red, 0, 0.31, 0);
-  band.rotation.x = -Math.PI / 2;
-  ball(head, 0.12, red, 0.56, 0.38, 0);
-  return [1, -1].map((s) => {
-    const g = grp(head, 0.58, 0.38, s * 0.06);
-    rbox(g, 0.6, 0.14, 0.04, 0.018, red, 0.3, 0, 0);
-    g.rotation.z = -0.5 - s * 0.15;
-    return g;
-  });
-}
-
 /**
  * The Ninja Bip stage for a mission against the boss `kind`. `start` says who is
  * already on stage: nobody (a new mission), a minion, or the boss (coming back
  * after a bonus sound).
  */
-export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind): NinjaHandle {
+export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind, worn: Worn = {}): NinjaHandle {
   const { scene, key, floor } = baseScene();
   if (place === 'roof') roofScene(scene);
   else bambooScene(scene);
@@ -401,9 +374,9 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const toFoe = FRONT.clone().sub(BIP_AT).setY(0).normalize();
   const toBip = toFoe.clone().negate();
 
-  const bipRig = bip();
+  const bipRig = bip(worn);
   bipRig.root.scale.setScalar(0.9);
-  const tails = headband(bipRig.head!);
+  const tails = headband(bipRig.head!, BANDS[keyOf(worn.band, 'red')] ?? BANDS.red);
   scene.add(bipRig.root);
   const B = new Actor(bipRig, BIP_AT, Math.PI - 0.35, toFoe);
   const blobs = [blob(2.6)];
@@ -415,6 +388,9 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const show = makeShow(scene, camera);
   const shield = shieldBubble(scene, BIP_AT, camera);
   const { fx, sparks, wait } = show;
+  const trail = makeTrail(scene, camera, worn.trail);
+  const flying = new T.Vector3();
+  let flyingOn = false;
 
   interface Bot {
     rig: Minion;
@@ -566,14 +542,18 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     const m = new T.Mesh(starGeometry(), mat(big ? '#ffc94d' : '#eef3f8'));
     m.scale.setScalar(big ? 1.4 : team ? 0.5 : 0.7);
     const from = B.point(new T.Vector3(-0.7, 1.0, -0.75));
-    const trail = new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
-    m.add(trail);
+    // With a bought trail the star leaves that instead of the plain ring.
+    const ringTrail = trail ? null : new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
+    if (ringTrail) m.add(ringTrail);
+    flyingOn = true;
     let dropped = 0;
     return fx(big ? 0.55 : 0.38, m, (p) => {
       m.position.lerpVectors(from, to(), p);
       m.position.y += Math.sin(Math.PI * p) * 0.5;
       m.rotation.z = -p * Math.PI * 7;
-      (trail.material as T.MeshBasicMaterial).opacity = 0.6 * (1 - p);
+      if (ringTrail) (ringTrail.material as T.MeshBasicMaterial).opacity = 0.6 * (1 - p);
+      flying.copy(m.position);
+      if (p >= 1) flyingOn = false;
       // The sparkle trail: gold and white bits left along the throw.
       if (big && p >= dropped / 8) {
         dropped++;
@@ -600,6 +580,10 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
       bossShadow.visible = !floor.visible && bossRig.root.visible;
       tails.forEach((g, i) => (g.rotation.y = Math.sin(t * 7 + i * 1.3) * 0.35));
       shield.update(t);
+      if (trail) {
+        if (flyingOn) trail.follow(flying, dt);
+        trail.update(dt);
+      }
       camera.position.copy(show.camera(camHome));
     },
     resize(w, h) {
@@ -615,6 +599,7 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     setShadows: (on) => shadows(key, floor, blobs, on),
     dispose() {
       show.end();
+      trail?.dispose();
       for (const a of [B, boss, front?.actor, back?.actor]) a?.stop();
       disposeScene(scene);
       (scene.background as T.Texture).dispose();
@@ -644,6 +629,7 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
       const p = B.play('zap');
       await wait(0.18);
       await star(target, team, big);
+      trail?.burst(target(), 8);
       if (!boss.gone) {
         show.hit(boss, big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', big ? 1.6 : team ? 0.5 : 1);
       } else if (front) {

@@ -4,6 +4,7 @@ import type { Placed, Progress } from '../engine/session';
 import { beep, say } from '../audio';
 import { L } from '../lines';
 import { Bip } from './Bip';
+import { BipShelf } from './BipShop';
 import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
 import { FOSSILS } from '../battle/dig';
 import { FossilSticker } from './Fossils';
@@ -88,7 +89,29 @@ export const stickerById = (id: string) =>
   TREASURE_STICKERS.find((x) => x.id === id) ??
   FOSSIL_STICKERS.find((x) => x.id === id);
 
-/** The shop: tap a sticker to buy it with stars. Bought stickers wait in the tray on the scene. */
+/** A small picture on each tab, for a child who cannot read the word yet. */
+function TabPicture({ tab }: { tab: Tab }) {
+  return tab === 'stickers' ? (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden>
+      <rect x="3" y="3" width="24" height="24" rx="6" fill="#ffc94d" stroke="#e8a317" strokeWidth="2" />
+      <path d="M15 8 L17 13 L22 13 L18 16.5 L19.5 21.5 L15 18.5 L10.5 21.5 L12 16.5 L8 13 L13 13 Z" fill="#fff" />
+    </svg>
+  ) : (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden>
+      <rect x="4" y="7" width="22" height="18" rx="7" fill="#2bb5b5" />
+      <rect x="8" y="11" width="14" height="9" rx="4" fill="#123" />
+      <circle cx="12" cy="15.5" r="1.8" fill="#7cffcb" />
+      <circle cx="18" cy="15.5" r="1.8" fill="#7cffcb" />
+      <line x1="15" y1="7" x2="15" y2="2.5" stroke="#355" strokeWidth="2" />
+      <circle cx="15" cy="2.5" r="2" fill="#ff7a59" />
+    </svg>
+  );
+}
+
+const TAB_KEY = 'dinospell-shop-tab';
+type Tab = 'stickers' | 'bip';
+
+/** The shop: tap a sticker to buy it with stars, or an outfit for Bip. Bought stickers wait in the tray on the scene. */
 export function Shop({
   progress,
   onChange,
@@ -100,6 +123,21 @@ export function Shop({
 }) {
   const [bought, setBought] = useState<string | null>(null);
   const [mood, setMood] = useState<'happy' | 'cheer' | 'think'>('happy');
+  // The shop opens on the tab used last, and on stickers the first time.
+  const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'bip' ? 'bip' : 'stickers'));
+  // The headband shows only while a headband tile was the last one tapped.
+  const [showBand, setShowBand] = useState(false);
+  // Bip cheers for a moment, then rests, so the next outfit's cheer shows its trail again.
+  const calm = useRef<number | undefined>(undefined);
+  const outfitMood = (m: 'happy' | 'cheer' | 'think') => {
+    window.clearTimeout(calm.current);
+    setMood(m);
+    if (m === 'cheer') calm.current = window.setTimeout(() => setMood('happy'), 1500);
+  };
+  const setTab = (t: Tab) => {
+    localStorage.setItem(TAB_KEY, t);
+    setTabState(t);
+  };
 
   const buy = (st: Sticker) => {
     if (progress.stars < st.price) {
@@ -122,11 +160,21 @@ export function Shop({
   return (
     <main className="shop">
       <div className="shop-head">
-        <Bip mood={mood} size={130} />
+        <Bip mood={mood} size={130} band={showBand} />
         <button className="scene-btn" onClick={onScene} aria-label="My picture">
           🖼️
         </button>
       </div>
+      <div className="shop-tabs" role="tablist">
+        {(['stickers', 'bip'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            <TabPicture tab={t} />
+            {t === 'stickers' ? 'Stickers' : 'Bip'}
+          </button>
+        ))}
+      </div>
+      {tab === 'bip' && <BipShelf progress={progress} onChange={onChange} onMood={outfitMood} onBand={setShowBand} />}
+      {tab === 'stickers' && (
       <div className="shop-grid">
         {STICKERS.map((st) => {
           const afford = progress.stars >= st.price;
@@ -145,6 +193,7 @@ export function Shop({
           );
         })}
       </div>
+      )}
     </main>
   );
 }

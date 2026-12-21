@@ -5,6 +5,7 @@ import { loadNinja } from '../battle/ninjaBosses';
 import { loadDig, type DigRecord } from '../battle/dig';
 import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import { loadBabies, type Babies } from '../egg/babies';
+import { loadOutfits, type Outfits } from '../outfits';
 import {
   applyOutcome,
   buildQueue,
@@ -56,6 +57,8 @@ export interface Progress {
   digs?: DigRecord;
   /** Egg hatch babies hatched, by baby id. Missing until the first egg. */
   babies?: Babies;
+  /** Bip's bought and worn outfits and the one being saved for. Missing until the first tap in the Bip shop. */
+  outfits?: Outfits;
 }
 
 export function emptyProgress(): Progress {
@@ -64,16 +67,17 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies'> & {
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits'> & {
     version: number;
     battles?: BattleRecord;
     ninja?: unknown;
     volcano?: unknown;
     digs?: unknown;
     babies?: unknown;
+    outfits?: unknown;
   },
 ): Progress {
-  const { ninja, volcano, digs, babies, ...rest } = p;
+  const { ninja, volcano, digs, babies, outfits, ...rest } = p;
   return {
     ...rest,
     version: 2,
@@ -82,6 +86,7 @@ export function migrate(
     ...(volcano ? { volcano: loadVolcano(volcano) } : {}),
     ...(digs ? { digs: loadDig(digs) } : {}),
     ...(babies !== undefined ? { babies: loadBabies(babies) } : {}),
+    ...(outfits ? { outfits: loadOutfits(outfits) } : {}),
   };
 }
 

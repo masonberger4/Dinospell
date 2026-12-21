@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { keyOf, PAINTS, type Worn } from '../outfits';
+import { galaxySpecks, wearHat } from './wear';
 import { arc, bake, ball, box, cone, cyl, disc, flat, grp, limb, mat, put, rbox, robotMats, type Mat } from './kit';
 
 // The 3D cast: Bip and the Dino Battle opponents, built from a few big rounded
@@ -392,9 +394,10 @@ export function zippy(): Rig {
 
 // ---------------------------------------------------------------------- Bip
 /** Bip, the player's buddy: a small teal robot dino whose head is a screen with a glowing face. */
-export function bip(): Rig {
-  const M = robotMats('#2bb5b5', '#1e9c9c', '#1c4f57', '#bff3ec');
-  const stripe = mat('#8fd9cf');
+export function bip(worn: Worn = {}): Rig {
+  const paint = PAINTS[keyOf(worn.paint, 'teal')] ?? PAINTS.teal;
+  const M = robotMats(paint.plate, paint.shade, paint.dark, paint.belly);
+  const stripe = mat(paint.stripe);
   const sun = mat('#ffc94d', '#ffb000', 0.15);
   const screen = mat('#0d1b24');
   const bulb = mat('#ff7a59', '#ff5a2a', 0.5);
@@ -459,7 +462,10 @@ export function bip(): Rig {
     for (const x of [-0.3, 0.26]) cyl(L, 0.11, 0.44, M.steel, x, -0.45, 0, 12);
   }
   const tail = tailChain(body, 0.62, -0.3, 4, 0.3, 0.46, M.plate, -0.16);
+  if (paint.specks) galaxySpecks(body);
   finish(root, 1);
+  const hat = worn.hat ? wearHat(head, ant, keyOf(worn.hat, '')) : null;
+  const spin = hat?.getObjectByName('spin');
 
   let mood: Mood = 'happy';
   let override: Face | null = null;
@@ -523,6 +529,7 @@ export function bip(): Rig {
       eyeBox.position.y = 0.09 + (think ? 0.07 : Math.sin(t * 0.9 + 1) * 0.012);
       jaw.rotation.z = fx.jaw * 0.3 + (cheer ? 0.1 : 0);
       ant.rotation.z = Math.sin(t * 3) * 0.15;
+      if (spin) spin.rotation.y = t * 12;
       bulb.emissiveIntensity = 0.5 + fx.glow * 4;
       const up = Math.max(fx.arms, cheer ? 1 : 0);
       arms.forEach((a, i) => (a.rotation.z = -up * 2.2 + Math.sin(t * 8 + i) * 0.2 * up));

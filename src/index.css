@@ -478,6 +478,140 @@ header {
   border-color: var(--sun);
 }
 
+/* Shop tabs and the Bip shelf */
+.shop-tabs {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin: 8px 0;
+}
+.shop-tabs button {
+  font-size: 22px;
+  font-weight: 700;
+  padding: 8px 28px;
+  border-radius: 999px;
+  border: 4px solid var(--teal);
+  background: #fff;
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+.shop-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.shop-tabs button.on {
+  background: var(--sun);
+}
+.shelf-row h3 {
+  margin: 10px 0 4px;
+  font-size: 20px;
+}
+.shelf-row h3 small {
+  font-weight: 400;
+  opacity: 0.7;
+}
+.shelf-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+}
+.outfit-tile {
+  position: relative;
+  background: #fff;
+  border: 4px solid var(--teal);
+  border-radius: 20px;
+  padding: 8px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 5px 0 var(--teal-dark);
+}
+.outfit-tile .art {
+  height: 60px;
+  display: flex;
+  align-items: center;
+}
+.outfit-tile .none-art {
+  font-size: 36px;
+  opacity: 0.5;
+}
+.outfit-tile .price {
+  font-size: 18px;
+  font-weight: 700;
+}
+.outfit-tile.pricey {
+  opacity: 0.55;
+}
+.outfit-tile.worn {
+  background: #ffe28a;
+  border-color: #e8a317;
+}
+.outfit-tile .tick {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #3fb24f;
+  color: #fff;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+}
+.outfit-tile.just-bought {
+  animation: pulse 0.5s ease-in-out 2;
+}
+.goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 2px 10px 2px 4px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.goal-bar {
+  width: 56px;
+  height: 10px;
+  border-radius: 5px;
+  background: #d8e3e6;
+  overflow: hidden;
+}
+.goal-bar span {
+  display: block;
+  height: 100%;
+  background: var(--sun);
+}
+/* A saving goal makes the header too wide for a phone held upright: the logo makes room. */
+@media (max-width: 640px) {
+  header:has(.goal-chip) .logo {
+    display: none;
+  }
+  .goal-chip {
+    margin-left: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .goal-chip svg {
+    width: 22px;
+    height: 22px;
+  }
+  .goal-bar {
+    width: 40px;
+  }
+}
+.trail-bit {
+  animation: trail-fly 0.85s ease-out forwards;
+}
+@keyframes trail-fly {
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0);
+  }
+}
+
 /* Sticker scene */
 .scene-wrap {
   flex: 1;
