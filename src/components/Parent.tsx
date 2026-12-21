@@ -3,6 +3,7 @@ import { ALL_SOUNDS, STAGES, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
 import { readingStage, type Progress } from '../engine/session';
 import { needsHomeScreenSteps, SHARE_STEP, shareRoute } from '../fullscreen';
+import { totalHatched } from '../egg/babies';
 import { exportProgress, importProgress, resetProgress } from '../storage';
 
 const BOX_LABEL = ['New', 'Weak', 'Shaky', 'Getting there', 'Strong', 'Mastered'];
@@ -25,7 +26,7 @@ export function Parent({
     <main className="parent">
       <h1>Grown-ups</h1>
       <p>
-        {progress.sessions} sessions played · {progress.battles.wins} battles won · {progress.ninja?.wins ?? 0} Ninja Bip missions won · {progress.digs?.wins ?? 0} fossil digs · last session {progress.lastAccuracy === null ? '—' : `${Math.round(progress.lastAccuracy * 100)}% with no help`}
+        {progress.sessions} sessions played · {progress.battles.wins} battles won · {progress.ninja?.wins ?? 0} Ninja Bip missions won · {progress.digs?.wins ?? 0} fossil digs · {totalHatched(progress.babies ?? {})} babies hatched · last session {progress.lastAccuracy === null ? '—' : `${Math.round(progress.lastAccuracy * 100)}% with no help`}
       </p>
 
       <h2>Sounds</h2>
@@ -67,7 +68,7 @@ export function Parent({
       ))}
 
       <h2>Spelling</h2>
-      <p>Words spelled on Letter train, tracked apart from reading.</p>
+      <p>Words spelled on Letter train and Egg hatch, tracked apart from reading.</p>
       {STAGES.map((st) => (
         <div key={st.n} className="stage-words">
           <span className="stage-name">Stage {st.n}</span>

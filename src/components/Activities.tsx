@@ -11,15 +11,12 @@ export function MeetSound({
   letter,
   bonus,
   training,
-  volcano,
   onNext,
 }: {
   letter: string;
   bonus?: boolean;
-  /** The first new sound before a battle: "Training time!" */
-  training?: boolean;
-  /** The training line is Volcano run's, not the battle's. */
-  volcano?: boolean;
+  /** The first new sound before a game: "Training time!" before a battle, or the line of the game named. */
+  training?: boolean | 'volcano' | 'eggs';
   onNext: () => void;
 }) {
   const s = soundOf(letter);
@@ -36,7 +33,7 @@ export function MeetSound({
     let live = true;
     (async () => {
       if (bonus) await say(L.bonus());
-      else if (training) await say(volcano ? L.volcanoTraining() : L.training());
+      else if (training) await say(training === 'volcano' ? L.volcanoTraining() : training === 'eggs' ? L.eggTraining() : L.training());
       if (!live || cut.current) return;
       await say(L.meetIntro(letter));
       if (!live || cut.current) return;

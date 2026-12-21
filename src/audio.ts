@@ -256,6 +256,15 @@ export const sfx = {
     noise(500, 0, 0.3, 'lowpass', 0.18);
     slide(160, 70, 0, 0.25, 'triangle', 0.08);
   },
+  crack: () => {
+    tone(1800, 0, 0.03, 'square', 0.07);
+    slide(900, 300, 0.02, 0.1, 'sawtooth', 0.04);
+    tone(1400, 0.08, 0.03, 'square', 0.05);
+  },
+  cheep: () => {
+    slide(1500, 2500, 0, 0.1, 'sine', 0.1);
+    slide(1800, 2800, 0.14, 0.12, 'sine', 0.1);
+  },
   thunder: () => {
     slide(900, 200, 0, 0.12, 'sawtooth', 0.05);
     slide(1200, 150, 0.12, 0.15, 'sawtooth', 0.05);

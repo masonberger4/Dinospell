@@ -4,6 +4,7 @@ import type { NinjaRecord } from '../battle/ninja';
 import { loadNinja } from '../battle/ninjaBosses';
 import { loadDig, type DigRecord } from '../battle/dig';
 import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
+import { loadBabies, type Babies } from '../egg/babies';
 import {
   applyOutcome,
   buildQueue,
@@ -53,6 +54,8 @@ export interface Progress {
   volcano?: VolcanoRecord;
   /** Fossil digs finished and the skeletons found. Missing until the first dig. */
   digs?: DigRecord;
+  /** Egg hatch babies hatched, by baby id. Missing until the first egg. */
+  babies?: Babies;
 }
 
 export function emptyProgress(): Progress {
@@ -61,9 +64,16 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs'> & { version: number; battles?: BattleRecord; ninja?: unknown; volcano?: unknown; digs?: unknown },
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies'> & {
+    version: number;
+    battles?: BattleRecord;
+    ninja?: unknown;
+    volcano?: unknown;
+    digs?: unknown;
+    babies?: unknown;
+  },
 ): Progress {
-  const { ninja, volcano, digs, ...rest } = p;
+  const { ninja, volcano, digs, babies, ...rest } = p;
   return {
     ...rest,
     version: 2,
@@ -71,6 +81,7 @@ export function migrate(
     ...(ninja ? { ninja: loadNinja(ninja) } : {}),
     ...(volcano ? { volcano: loadVolcano(volcano) } : {}),
     ...(digs ? { digs: loadDig(digs) } : {}),
+    ...(babies !== undefined ? { babies: loadBabies(babies) } : {}),
   };
 }
 
@@ -108,7 +119,7 @@ export function readingStage(cards: Record<string, Card>): number | null {
   return stages.length ? Math.max(...stages) : null;
 }
 
-/** What a round asks: Sound hunt and Blend it (`mixed`, Dino Battle and Ninja Bip), or sound and spelling cards (`train`, Letter train). */
+/** What a round asks: Sound hunt and Blend it (`mixed`, Dino Battle and Ninja Bip), or sound and spelling cards (`train`, Letter train and Egg hatch). */
 export type RoundMode = 'mixed' | 'train';
 
 export function planSession(progress: Progress, rand: () => number = Math.random, mode: RoundMode = 'mixed'): SessionPlan {

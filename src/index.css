@@ -1907,3 +1907,394 @@ header {
   filter: drop-shadow(0 0 8px var(--sun)) drop-shadow(0 0 3px #fff);
   font-size: 56px;
 }
+
+/* ---------- Egg hatch ---------- */
+.play-egg {
+  background: #f08c3a;
+  box-shadow: 0 10px 0 #c76d1f;
+  animation-delay: 1.2s;
+}
+.play-egg:active {
+  box-shadow: 0 4px 0 #c76d1f;
+}
+.nursery-round {
+  background: #ffd8a8;
+}
+.egg {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.egg-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.08);
+}
+.mini-egg {
+  width: 30px;
+  height: 38px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  border: 3px solid #cdbf9a;
+  background: #fff4d6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s;
+}
+.mini-egg.here {
+  border-color: var(--coral);
+  background: var(--sun);
+}
+.mini-egg.hatched {
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+.mini-egg.golden-mini {
+  margin-left: 8px;
+  width: 36px;
+  height: 46px;
+  border-color: #c98a12;
+  background: #ffd43b;
+}
+.egg-play {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 0;
+}
+.egg-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 0;
+}
+.egg-bip {
+  flex: 0 0 auto;
+}
+.egg-bip.cheer {
+  animation: bob 0.5s ease-in-out 2;
+}
+.egg-nest {
+  position: relative;
+  height: clamp(230px, 44vh, 340px);
+  aspect-ratio: 300 / 270;
+  max-width: 62vw;
+}
+.egg-art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.egg-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.egg-crack {
+  transition: stroke-dashoffset 0.4s;
+}
+.egg-cap {
+  transform-origin: 50% 50%;
+}
+.stage-shake .egg-art {
+  animation: egg-shake 0.7s ease-in-out;
+}
+.stage-open .egg-cap {
+  animation: cap-fly 0.7s ease-out forwards;
+}
+.stage-open .egg-spaces {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes egg-shake {
+  10%,
+  50%,
+  90% {
+    transform: rotate(-5deg);
+  }
+  30%,
+  70% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes cap-fly {
+  to {
+    transform: translate(70px, -150px) rotate(40deg);
+    opacity: 0;
+  }
+}
+.egg-baby {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  animation: baby-rise 0.8s cubic-bezier(0.2, 1.4, 0.4, 1);
+  z-index: 1;
+}
+.new-badge {
+  position: absolute;
+  top: -6px;
+  right: -24px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--coral);
+  color: #fff;
+  font-weight: 800;
+  font-size: 22px;
+  transform: rotate(10deg);
+}
+@keyframes baby-rise {
+  from {
+    transform: translate(-50%, 70px) scale(0.4);
+    opacity: 0;
+  }
+}
+.egg-spaces {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: 48%;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.3s;
+}
+.egg-space {
+  flex: 0 0 auto;
+  width: clamp(46px, 7vw, 72px);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 4px dashed #8a7a55;
+  background: rgba(255, 255, 255, 0.85);
+}
+.egg-space.next {
+  background: var(--sun);
+  border-color: var(--coral);
+  animation: bob 1.2s ease-in-out infinite;
+}
+.egg-space.filled {
+  border-style: solid;
+  border-color: var(--teal);
+  background: #fff;
+  animation: clank 0.3s ease-out;
+}
+.egg-space.lit {
+  background: var(--sun);
+  transform: translateY(-8px);
+}
+.egg-space.together {
+  border-top-width: 8px;
+}
+.egg-space.together-0 {
+  border-top-color: var(--coral);
+}
+.egg-space.together-1 {
+  border-top-color: #5b4ba8;
+}
+.egg-space.together-2 {
+  border-top-color: #2f9e44;
+}
+.space-letter {
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: 800;
+  color: var(--ink);
+}
+.egg-replay {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.egg-tray {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 8px 100px 14px;
+}
+.tile.egg-tile {
+  width: 84px;
+  height: 104px;
+  min-width: 0;
+  padding: 0;
+  font-size: 56px;
+  font-weight: 800;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  border: 5px solid var(--ink);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
+  touch-action: none;
+  user-select: none;
+}
+.tile.egg-tile.egg-0 {
+  background: #ffc9c9;
+}
+.tile.egg-tile.egg-1 {
+  background: #c5f6fa;
+}
+.tile.egg-tile.egg-2 {
+  background: #fff3bf;
+}
+.tile.egg-tile.egg-3 {
+  background: #d8f5a2;
+}
+.tile.egg-tile.dragging {
+  z-index: 5;
+  transition: none;
+  box-shadow: 0 16px 0 rgba(0, 0, 0, 0.12);
+}
+.tile.egg-tile.bounce {
+  animation: bounce-back 0.5s ease-out;
+}
+.tile.egg-tile.from-shed {
+  animation: from-shed 0.6s ease-out;
+}
+.egg-next {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 96px;
+  height: 96px;
+  font-size: 48px;
+  animation: bob 1.2s ease-in-out infinite;
+}
+.golden-prize {
+  gap: 12px;
+}
+.golden-egg {
+  width: min(220px, 40vh);
+  border: none;
+  background: transparent;
+  padding: 0;
+  animation: bob 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 22px rgba(255, 212, 59, 0.9));
+}
+.golden-egg.crack-1 {
+  animation: egg-shake 0.4s ease-in-out;
+}
+.golden-egg svg {
+  width: 100%;
+  height: auto;
+}
+.egg-gold-baby {
+  position: relative;
+}
+.prize-hatched {
+  font-size: 36px;
+  font-weight: 800;
+}
+
+/* ---------- My babies ---------- */
+.nursery {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+.nursery-title {
+  margin: 0;
+  text-align: center;
+}
+.meadow {
+  position: relative;
+  flex: 0 0 auto;
+  height: 220px;
+  border-radius: 24px;
+  background: linear-gradient(#bfe9ff 0 45%, #9be37a 45% 100%);
+  overflow: hidden;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.1);
+}
+.meadow-baby {
+  position: absolute;
+  border: none;
+  background: transparent;
+  padding: 0;
+  animation: meadow-hop 1.6s ease-in-out infinite;
+}
+@keyframes meadow-hop {
+  40% {
+    transform: translateY(-22px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+}
+.nursery-empty {
+  text-align: center;
+  padding-top: 90px;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+.book-count {
+  text-align: center;
+  font-weight: 800;
+  margin: 0;
+}
+.book {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.book-baby {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 8px 4px;
+  border-radius: 16px;
+  border: 3px solid #e0e0e0;
+  background: #fff;
+}
+.book-baby.found {
+  border-color: var(--teal);
+}
+.book-n {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--sun);
+  font-weight: 800;
+  font-size: 16px;
+}
+@media (max-width: 640px) {
+  .book {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .egg-tray {
+    padding: 8px 8px 14px;
+  }
+  .egg-next {
+    position: static;
+    transform: none;
+    width: 72px;
+    height: 72px;
+  }
+}
