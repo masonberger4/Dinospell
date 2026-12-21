@@ -925,6 +925,157 @@ header {
   pointer-events: auto;
 }
 
+/* ---------- Pick a present ---------- */
+.present-stage {
+  --box: min(26vw, 190px);
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  height: max(var(--box), 190px);
+}
+.present-box {
+  width: var(--box);
+  height: var(--box);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.45s ease, opacity 0.45s ease;
+  animation: present-drop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 0.18s);
+  -webkit-tap-highlight-color: transparent;
+}
+.present-box:disabled {
+  opacity: 1;
+}
+.present-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.12));
+  overflow: visible;
+}
+.present-bob {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: present-bob 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.3s);
+}
+.present-box.wiggle .present-bob {
+  animation: present-wiggle 3s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.5s);
+}
+.present-box.gone {
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+.present-box.chosen {
+  transform: translateX(var(--dx));
+}
+.phase-shake .chosen .present-bob {
+  animation: present-shake 0.7s linear;
+}
+.phase-open .chosen .present-bob,
+.phase-out .chosen .present-bob {
+  animation: none;
+}
+.lid {
+  transform-box: view-box;
+  transition: transform 0.5s ease-in, opacity 0.5s ease-in;
+}
+.phase-open .lid-present,
+.phase-out .lid-present {
+  transform: translate(46px, -90px) rotate(35deg);
+  opacity: 0;
+}
+.lid-chest {
+  transform-origin: 88px 48px;
+}
+.phase-open .lid-chest,
+.phase-out .lid-chest {
+  transform: rotate(70deg);
+}
+.phase-out .chosen {
+  opacity: 0;
+  transform: translateX(var(--dx)) scale(0.6);
+}
+.present-reveal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.burst {
+  position: absolute;
+  font-size: 32px;
+  animation: burst-out 0.9s ease-out both;
+}
+.prize-wait .present-stage {
+  visibility: hidden;
+}
+@keyframes present-drop {
+  from {
+    transform: translateY(-110vh);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes present-bob {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes present-wiggle {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  3% {
+    transform: rotate(-9deg);
+  }
+  7% {
+    transform: rotate(9deg);
+  }
+  11% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes present-shake {
+  10% {
+    transform: translateX(-8px) rotate(-6deg);
+  }
+  30% {
+    transform: translateX(8px) rotate(6deg);
+  }
+  50% {
+    transform: translateX(-8px) rotate(-6deg);
+  }
+  70% {
+    transform: translateX(8px) rotate(6deg);
+  }
+  90% {
+    transform: translateX(-4px) rotate(-3deg);
+  }
+}
+@keyframes burst-out {
+  from {
+    transform: rotate(var(--a)) translateY(0) scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateY(-150px) scale(1);
+    opacity: 0;
+  }
+}
+
 /* ---------- Letter train ---------- */
 .play-train {
   background: #2bb5b5;

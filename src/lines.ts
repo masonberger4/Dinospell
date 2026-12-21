@@ -86,6 +86,8 @@ export const L = {
   battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
+  /** After a win, before the child opens a box. */
+  pickGift: (kind: 'present' | 'chest'): Line => ({ text: kind === 'chest' ? 'Pick a treasure chest!' : 'Pick a present!' }),
   // Ninja Bip
   ninjaGo: (): Line => ({ text: 'Tap the right answer to throw a star!' }),
   tryAgain: (): Line => ({ text: "Let's try again!" }),
@@ -130,7 +132,7 @@ export function allLines(): Line[] {
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
   out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
-  out.push(L.training(), L.battleGo(), L.prize());
+  out.push(L.training(), L.battleGo(), L.prize(), L.pickGift('present'), L.pickGift('chest'));
   out.push(L.ninjaGo(), L.tryAgain());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
