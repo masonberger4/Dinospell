@@ -247,7 +247,10 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
   // Bip has asked the question (his mood turns to thinking): the hand and the blow may start.
   const [asked, setAsked] = useState(false);
   // The finger that brushed the last sand clear lifts onto a tile: that lift is not an answer.
+  // The Sand listeners go when the last tile opens, but the finger often keeps moving, so the
+  // gesture is tracked here until it lifts.
   const brushedAt = useRef(0);
+  const brushing = useRef(false);
   const parentMood = p.battle!.onMood;
   const onMood = useCallback(
     (m: Mood) => {
@@ -261,6 +264,16 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
   return (
     <div
       className={`sandbox ${buried ? 'buried' : ''}`}
+      onPointerDownCapture={() => {
+        brushing.current = buried;
+      }}
+      onPointerMoveCapture={() => {
+        if (brushing.current) brushedAt.current = performance.now();
+      }}
+      onPointerUpCapture={() => {
+        if (brushing.current) brushedAt.current = performance.now();
+        brushing.current = false;
+      }}
       onClickCapture={(e) => {
         if (performance.now() - brushedAt.current < 350) e.stopPropagation();
       }}
