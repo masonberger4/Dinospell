@@ -3,15 +3,17 @@ import { SOUND_ORDER } from '../content';
 import { classify, newCard } from '../engine/scheduler';
 import { emptyProgress, planSession, startRound, type Progress } from '../engine/session';
 import { bump, startBattle } from './battle';
+import { BONES, startDig } from './dig';
 import { OPPONENTS } from './dinoBattle';
 import { ninjaBump, startNinja } from './ninja';
 import { charge, chargeMeter, emptyMeter, type Meter } from './power';
-import { dinoTurn, ninjaTurn } from './turns';
+import { digTurn, dinoTurn, ninjaTurn } from './turns';
 
 // Source: the approved power meter plan (idea 1 of the gameplay review): a right answer on the
 // first tap fills one of three pips, however slow; an answer after any wrong tap leaves the meter
 // as it is; the third pip is a super move and starts the meter again. A round pays one star per
-// question plus one per super, so 10 questions and 3 supers make 13.
+// question plus one per super, so 10 questions and 3 supers make 13. Fossil dig has the same meter
+// (its plan, meter-fossil-dig): a super sends that answer's bones to the wall and the bones stay as planned.
 
 const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -30,20 +32,23 @@ function eightRoundsIn(): Progress {
 }
 
 /**
- * One round of either battle, played as the app plays it: the meter is charged by each
+ * One round of a battle or a dig, played as the app plays it: the meter is charged by each
  * answer's wrong taps, beside the game's own turn. `taps(i)` is the wrong taps before the
  * right one on question i (from 0), and `ms` how long the child took.
  */
-function play(game: 'dino' | 'ninja', taps: (i: number) => number, ms = 2000) {
+function play(game: 'dino' | 'ninja' | 'dig', taps: (i: number) => number, ms = 2000) {
   let round = startRound(planSession(eightRoundsIn(), seeded(3)));
   let dino = startBattle(OPPONENTS[0]);
   let ninja = startNinja();
+  let dig = startDig();
   let meter: Meter = emptyMeter();
   /** The meter after each question, and whether that answer was a super move. */
   const meters: Meter[] = [];
   const supers: boolean[] = [];
   let i = 0;
   let won = false;
+  /** The bones on the wall after each question, for a dig. */
+  const bones: number[] = [];
   while (round.current && !won) {
     const wrongTaps = taps(i++);
     const outcome = classify(wrongTaps, ms);
@@ -56,6 +61,11 @@ function play(game: 'dino' | 'ninja', taps: (i: number) => number, ms = 2000) {
       const t = dinoTurn(round, dino, outcome, wrongTaps);
       ({ round, state: dino } = t);
       won = dino.won;
+    } else if (game === 'dig') {
+      const t = digTurn(round, dig, outcome, wrongTaps);
+      ({ round, state: dig } = t);
+      bones.push(dig.bones);
+      won = dig.won;
     } else {
       for (let k = 0; k < wrongTaps; k++) ninja = ninjaBump(ninja).state;
       const t = ninjaTurn(round, ninja, outcome, wrongTaps);
@@ -63,7 +73,7 @@ function play(game: 'dino' | 'ninja', taps: (i: number) => number, ms = 2000) {
       won = ninja.won;
     }
   }
-  return { round, meter, meters, supers, won };
+  return { round, meter, meters, supers, won, bones };
 }
 
 describe('charge', () => {
@@ -80,7 +90,7 @@ describe('charge', () => {
   });
 });
 
-describe.each(['dino', 'ninja'] as const)('the meter through a %s round', (game) => {
+describe.each(['dino', 'ninja', 'dig'] as const)('the meter through a %s round', (game) => {
   it('fills with each first-tap answer, holds through wrong taps, and the third pip is a super that empties it', () => {
     // Questions 1-2 right, 3 after a wrong tap, 4 after two, then right, right, right.
     const taps = [0, 0, 1, 2, 0, 0, 0, 0, 0, 0];
@@ -103,5 +113,22 @@ describe.each(['dino', 'ninja'] as const)('the meter through a %s round', (game)
     expect(r.meter.supers).toBe(3);
     // The app saves the 3 bonus stars as the supers land and the 10 question stars at the end.
     expect(r.round.asked + r.meter.supers).toBe(13);
+  });
+});
+
+describe('the meter through a dig', () => {
+  it('a super answer sends its bones to the wall like any other, and the wall holds 10 bones at the end', () => {
+    const r = play('dig', () => 0);
+    expect(r.supers.filter(Boolean).length).toBe(3);
+    expect(r.bones.every((b, i) => i === 0 || b >= r.bones[i - 1])).toBe(true);
+    expect(r.bones[r.bones.length - 1]).toBe(BONES);
+    expect(r.won).toBe(true);
+  });
+
+  it('wrong taps leave the meter and the bones on the wall as they are', () => {
+    const clean = play('dig', () => 0);
+    const slips = play('dig', (i) => (i === 1 ? 1 : 0));
+    expect(slips.meters[1].power).toBe(clean.meters[0].power);
+    expect(slips.bones[1]).toBeGreaterThanOrEqual(slips.bones[0]);
   });
 });

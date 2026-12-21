@@ -1892,3 +1892,18 @@ header {
     animation-duration: 0.01s;
   }
 }
+
+/* Fossil dig's power meter sits under Bip; a super move sends its bones to a wall that shines gold. */
+.dig-bip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.dig-wall.shine {
+  box-shadow: inset 0 6px 0 rgba(0, 0, 0, 0.12), 0 0 22px 6px var(--sun);
+}
+.bone-fly.gold {
+  filter: drop-shadow(0 0 8px var(--sun)) drop-shadow(0 0 3px #fff);
+  font-size: 56px;
+}
