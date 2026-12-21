@@ -125,8 +125,9 @@ export function Shop({
   const [mood, setMood] = useState<'happy' | 'cheer' | 'think'>('happy');
   // The shop opens on the tab used last, and on stickers the first time.
   const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'bip' ? 'bip' : 'stickers'));
-  // Bip cheers for a moment, then rests, so the next outfit's cheer shows its trail again.
+  // The headband shows only while a headband tile was the last one tapped.
   const [showBand, setShowBand] = useState(false);
+  // Bip cheers for a moment, then rests, so the next outfit's cheer shows its trail again.
   const calm = useRef<number | undefined>(undefined);
   const outfitMood = (m: 'happy' | 'cheer' | 'think') => {
     window.clearTimeout(calm.current);

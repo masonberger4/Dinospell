@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { bake, ball, box, grp, mat, put, rbox, type Mat } from './kit';
 
-// What Bip wears in 3D: hats and galaxy specks. Paint and headbands are colors
-// chosen where Bip and his headband are built.
+// What Bip wears in 3D: hats, galaxy specks and Ninja Bip's headband (shown in
+// Ninja Bip and on the shop's Bip). Paint is chosen where Bip is built.
 
 /** The y of each hat's highest point in head space. The head's own top is at 0.46. */
 export const HAT_TOP: Record<string, number> = {
