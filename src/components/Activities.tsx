@@ -122,8 +122,8 @@ interface QuestionProps {
   /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
   muted?: boolean;
   /**
-   * Fossil dig: the choices are still under sand. A tap answers nothing, and the
-   * clock starts when this turns false.
+   * Fossil dig: the choices are still under sand and a tap answers nothing. Bip asks
+   * as usual; when this turns false he says the sound or word again and the clock starts.
    */
   buried?: boolean;
 }
@@ -140,9 +140,9 @@ function useLadder(
   onDone: QuestionProps['onDone'],
   battle?: QuestionProps['battle'],
   /** `slowIsHint: false` lets a slow right first tap count as clean (Blend it). */
-  opts: { muted?: boolean; slowIsHint?: boolean; buried?: boolean } = {},
+  opts: { muted?: boolean; slowIsHint?: boolean; buried?: boolean; repeat?: () => Promise<void> } = {},
 ) {
-  const { muted, slowIsHint = true, buried } = opts;
+  const { muted, slowIsHint = true, buried, repeat } = opts;
   const [wrong, setWrong] = useState<string[]>([]);
   const [shown, setShown] = useState(false);
   const [mood, setMood] = useState<Mood>('talk');
@@ -158,8 +158,26 @@ function useLadder(
     onMood?.(mood);
   }, [mood, onMood]);
 
+  /** The question has been asked, so a dig's cleared sand is answered with a repeat. */
+  const asked = useRef(false);
+  const wasBuried = useRef(buried);
+  useEffect(() => {
+    if (!wasBuried.current || buried) return;
+    wasBuried.current = false;
+    // The 8 seconds count from here, even for a tap that cuts the repeat short.
+    start.current = performance.now();
+    if (!asked.current || tapped.current || !repeat) return;
+    repeat().then(() => {
+      if (tapped.current) return;
+      setMood('think');
+      start.current = performance.now();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buried]);
+
   useEffect(() => {
     if (muted || tapped.current) return;
+    asked.current = true;
     let live = true;
     prompt().then(() => {
       // A tap that cut the prompt short has already set the mood.
@@ -228,7 +246,7 @@ export function SoundHunt({ card, introduced, onDone, battle, muted, buried }: Q
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
     battle,
-    { muted, buried },
+    { muted, buried, repeat: () => say(L.sound(target)) },
   );
   return (
     <div className="activity">
@@ -267,7 +285,7 @@ export function BlendIt({ card, introduced, onDone, battle, muted, buried }: Que
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false, buried });
+  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false, buried, repeat: () => say(L.word(word)) });
   return (
     <div className="activity">
       {!battle && <Bip mood={ladder.mood} size={170} />}

@@ -133,7 +133,7 @@ export const L = {
   fossilFact: (f: Fossil): Line => ({ text: `${f.name}! ${f.fact}` }),
 };
 
- in one session that get a recorded finish line. */
+/** Max stars in one session that get a recorded finish line. */
 export const MAX_STARS_LINE = 40;
 
 export function allLines(): Line[] {

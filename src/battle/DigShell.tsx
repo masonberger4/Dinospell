@@ -47,15 +47,19 @@ function distToSegment(p: [number, number], a: [number, number], b: [number, num
 /**
  * The sand over a question's three choices, on one canvas that is brushed clear
  * with a finger or the mouse. A tile opens once enough of it is brushed; when
- * all three are open the question can be answered. With no brushing a hand shows
- * how, then Bip blows the sand away.
+ * all three are open the question can be answered. Once Bip has asked, and while
+ * nothing is brushed, a hand shows how and then Bip blows the sand away.
  */
-function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { current: number } }) {
+function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: { current: number }; armed: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hand, setHand] = useState<{ x: number; y: number } | null>(null);
   const [blown, setBlown] = useState(false);
   const clear = useRef(onClear);
   clear.current = onClear;
+  const armedNow = useRef(armed);
+  armedNow.current = armed;
+  /** Starts the idle timers; set by the effect below. */
+  const arm = useRef<() => void>(() => {});
 
   useEffect(() => {
     const cv = canvas.current;
@@ -65,30 +69,54 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
     if (!ctx) return;
     let live = true;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const at = box.getBoundingClientRect();
-    cv.width = Math.round(at.width * dpr);
-    cv.height = Math.round(at.height * dpr);
-    ctx.scale(dpr, dpr);
-    const tiles = [...box.querySelectorAll<HTMLElement>('.tile')].map((t) => {
-      const r = t.getBoundingClientRect();
-      return { x: r.left - at.left, y: r.top - at.top, w: r.width, h: r.height };
-    });
-    const pts = tiles.map(samplePoints);
-    const brushed = tiles.map(() => new Set<number>());
-    const open = tiles.map(() => false);
     const PAD = 6;
+    type Rect = { x: number; y: number; w: number; h: number };
+    let tiles: Rect[] = [];
+    let pts: [number, number][][] = [];
+    const brushed: Set<number>[] = [];
+    const open: boolean[] = [];
 
-    // The sand: a grainy slab over each tile.
-    tiles.forEach((t) => {
-      ctx.fillStyle = SAND;
-      ctx.beginPath();
-      ctx.roundRect(t.x - PAD, t.y - PAD, t.w + 2 * PAD, t.h + 2 * PAD, 26);
-      ctx.fill();
-      for (let i = 0; i < (t.w * t.h) / 60; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(168,111,53,0.55)' : 'rgba(247,226,176,0.6)';
-        ctx.fillRect(t.x - PAD + Math.random() * (t.w + 2 * PAD), t.y - PAD + Math.random() * (t.h + 2 * PAD), 3, 3);
-      }
+    // The sand: a grainy slab over each tile that is not open.
+    const paintSand = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      tiles.forEach((t, i) => {
+        if (open[i]) return;
+        ctx.fillStyle = SAND;
+        ctx.beginPath();
+        ctx.roundRect(t.x - PAD, t.y - PAD, t.w + 2 * PAD, t.h + 2 * PAD, 26);
+        ctx.fill();
+        for (let k = 0; k < (t.w * t.h) / 60; k++) {
+          ctx.fillStyle = k % 2 ? 'rgba(168,111,53,0.55)' : 'rgba(247,226,176,0.6)';
+          ctx.fillRect(t.x - PAD + Math.random() * (t.w + 2 * PAD), t.y - PAD + Math.random() * (t.h + 2 * PAD), 3, 3);
+        }
+      });
+    };
+    // The canvas covers the sandbox, which changes size when the page goes full screen or turns.
+    const measure = () => {
+      const at = box.getBoundingClientRect();
+      cv.width = Math.round(at.width * dpr);
+      cv.height = Math.round(at.height * dpr);
+      tiles = [...box.querySelectorAll<HTMLElement>('.tile')].map((t) => {
+        const r = t.getBoundingClientRect();
+        return { x: r.left - at.left, y: r.top - at.top, w: r.width, h: r.height };
+      });
+      pts = tiles.map(samplePoints);
+      tiles.forEach((_, i) => {
+        brushed[i] ??= new Set();
+        open[i] ??= false;
+      });
+      paintSand();
+    };
+    measure();
+    let size = `${box.clientWidth}x${box.clientHeight}`;
+    const watch = new ResizeObserver(() => {
+      const now = `${box.clientWidth}x${box.clientHeight}`;
+      if (now === size || !live) return;
+      size = now;
+      measure();
     });
+    watch.observe(box);
 
     const remaining = () => open.filter((o) => !o).length;
     const finish = () => {
@@ -112,10 +140,12 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
 
     let idle = 0;
     let idle2 = 0;
-    const arm = () => {
+    arm.current = () => {
       window.clearTimeout(idle);
       window.clearTimeout(idle2);
       setHand(null);
+      // Bip's question comes first: neither line may cut it off.
+      if (!armedNow.current) return;
       idle = window.setTimeout(() => {
         const first = tiles.findIndex((_, i) => !open[i]);
         if (first < 0 || !live) return;
@@ -123,20 +153,19 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
         setHand({ x: t.x + t.w / 2, y: t.y + t.h / 2 });
         say(L.digBrush());
       }, (DIG_FEEL.helpAfterS * 1000) / 2);
-      idle2 = window.setTimeout(() => {
+      idle2 = window.setTimeout(async () => {
         if (!live) return;
         setHand(null);
         setBlown(true);
         sfx.whoosh();
-        say(L.digBlow());
-        window.setTimeout(() => {
-          if (!live) return;
-          open.fill(true);
-          finish();
-        }, 700);
+        // The tiles open once "Whoosh!" is said: the question's own line would cut it short.
+        await Promise.all([say(L.digBlow()), new Promise((r) => setTimeout(r, 700))]);
+        if (!live) return;
+        open.fill(true);
+        finish();
       }, DIG_FEEL.helpAfterS * 1000);
     };
-    arm();
+    arm.current();
 
     let last: [number, number] | null = null;
     const local = (e: PointerEvent): [number, number] => {
@@ -170,12 +199,12 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
     const down = (e: PointerEvent) => {
       if (remaining() === 0 || (e.target as HTMLElement).closest('button.replay')) return;
       last = null;
-      arm();
+      arm.current();
       brushTo(local(e));
     };
     const move = (e: PointerEvent) => {
       if (!last || remaining() === 0 || e.buttons === 0) return;
-      arm();
+      arm.current();
       brushTo(local(e));
     };
     const up = () => {
@@ -186,13 +215,19 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
     window.addEventListener('pointerup', up);
     return () => {
       live = false;
+      watch.disconnect();
       window.clearTimeout(idle);
       window.clearTimeout(idle2);
       box.removeEventListener('pointerdown', down);
       box.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
     };
-  }, []);
+  }, [brushedAt]);
+
+  // Bip has finished asking: the idle timers start.
+  useEffect(() => {
+    if (armed) arm.current();
+  }, [armed]);
 
   return (
     <>
@@ -209,9 +244,20 @@ function Sand({ onClear, brushedAt }: { onClear: () => void; brushedAt: { curren
 /** One question with its choices under sand. Answers wait until all three are uncovered. */
 function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: Props['onAnswer']; battle: Parameters<typeof SoundHunt>[0]['battle'] }) {
   const [buried, setBuried] = useState(true);
+  // Bip has asked the question (his mood turns to thinking): the hand and the blow may start.
+  const [asked, setAsked] = useState(false);
   // The finger that brushed the last sand clear lifts onto a tile: that lift is not an answer.
   const brushedAt = useRef(0);
-  const props = { card: p.card, introduced: p.introduced, onDone: p.onDone, battle: p.battle, muted: !p.ready || buried, buried };
+  const parentMood = p.battle!.onMood;
+  const onMood = useCallback(
+    (m: Mood) => {
+      parentMood(m);
+      if (m === 'think') setAsked(true);
+    },
+    [parentMood],
+  );
+  const battle = { ...p.battle!, onMood };
+  const props = { card: p.card, introduced: p.introduced, onDone: p.onDone, battle, muted: !p.ready, buried };
   return (
     <div
       className={`sandbox ${buried ? 'buried' : ''}`}
@@ -220,7 +266,7 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
       }}
     >
       {p.card.kind === 'sound' ? <SoundHunt {...props} /> : <BlendIt {...props} />}
-      {buried && <Sand onClear={() => setBuried(false)} brushedAt={brushedAt} />}
+      {buried && <Sand onClear={() => setBuried(false)} brushedAt={brushedAt} armed={asked} />}
     </div>
   );
 }
@@ -299,13 +345,6 @@ export function DigShell(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The bones that just joined the wall pop in.
-  const shownBones = useRef(s.bones);
-  const popFrom = shownBones.current;
-  useEffect(() => {
-    shownBones.current = s.bones;
-  }, [s.bones]);
-
   // The skeleton is finished: it hops and glows and roars, Bip says who it is, then the prize.
   useEffect(() => {
     if (!s.won || !p.reward || ended.current) return;
@@ -364,7 +403,7 @@ export function DigShell(p: Props) {
             <span className="dig-ghost">
               <Fossil id={p.fossil.id} form="shadow" label="" />
             </span>
-            <Fossil id={p.fossil.id} bones={s.bones} popFrom={popFrom} form={celebrate && p.gold ? 'gold' : 'bone'} />
+            <Fossil id={p.fossil.id} bones={s.bones} pop form={celebrate && p.gold ? 'gold' : 'bone'} />
           </div>
           <span className="dig-count">
             🦴 {s.bones}/{BONES}

@@ -23,7 +23,7 @@ interface Shape {
   neck: Pt;
   /** Length and thickness of the skull. */
   skull: [number, number];
-  /** Leg length, the ground being y = 104. */
+  /** Walks on four legs. */
   quad: boolean;
   /** A skeleton's own parts, drawn on the piece they belong to. */
   extra?: (p: Paint, s: Shape) => Partial<Record<number, ReactNode>>;
@@ -136,7 +136,8 @@ const SHAPES: Record<string, Shape> = {
       const spike = (x: number, h: number, k: number) => <g key={`sp${k}`}>{p.bone([x, 54], [x + 2, 54 - h], 2.6)}</g>;
       return {
         5: [spike(82, 34, 1), spike(92, 44, 2), spike(102, 44, 3)],
-        6: [spike(112, 36, 4), p.bone([s.shoulder[0] + 2, 60], [s.shoulder[0] + 12, 72], 3)],
+        6: [spike(112, 36, 4)],
+        7: [p.bone([s.shoulder[0] + 2, 60], [s.shoulder[0] + 12, 72], 3)],
       };
     },
   },
@@ -194,13 +195,13 @@ interface FossilProps {
   /** How many of the 10 pieces to show, from the tail. Default all. */
   bones?: number;
   form?: Form;
-  /** Pieces shown from this one on pop in. */
-  popFrom?: number;
+  /** A piece that comes into view pops in: the wall's skeleton grows a few pieces at a time. */
+  pop?: boolean;
   label?: string;
 }
 
 /** A skeleton as a picture sized in em. Pieces after `bones` are left out. */
-export function Fossil({ id, bones = BONES, form = 'bone', popFrom, label }: FossilProps) {
+export function Fossil({ id, bones = BONES, form = 'bone', pop, label }: FossilProps) {
   const name = fossilById(id)?.name ?? id;
   const parts = pieces(id, form);
   return (
@@ -210,7 +211,7 @@ export function Fossil({ id, bones = BONES, form = 'bone', popFrom, label }: Fos
         <g
           key={i}
           data-bone={i}
-          className={popFrom !== undefined && i >= popFrom && i < bones ? 'bone-pop' : undefined}
+          className={pop ? 'bone-pop' : undefined}
           style={{ display: i < bones ? undefined : 'none' }}
         >
           {nodes}
@@ -220,7 +221,7 @@ export function Fossil({ id, bones = BONES, form = 'bone', popFrom, label }: Fos
   );
 }
 
-/** The sticker of a finished skeleton: bones with a white edge, gold when found twice. */
+/** The sticker of a finished skeleton: its bones with a white edge. */
 export function FossilSticker({ id }: { id: string }) {
   return (
     <span style={{ filter: 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 3px 2px rgba(29,26,58,.28))', display: 'inline-block', lineHeight: 0 }}>

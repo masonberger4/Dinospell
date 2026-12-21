@@ -32,8 +32,8 @@ describe('digHit', () => {
   it('a question that returns after a miss never takes a bone away', () => {
     let s = digHit(startDig(), 5, 5);
     expect(s.bones).toBe(5);
-    // A missed card joined the round again: 2 more questions left.
-    s = digHit(s, 6, 6);
+    // A missed card joined the round again: the same share would now be 4 bones.
+    s = digHit(s, 6, 7);
     expect(s.bones).toBe(5);
     expect(s.won).toBe(false);
   });
