@@ -5,7 +5,9 @@
 - Words the child spells or reads, and picture phrases ("Like duck."), are not made there. `scripts/make_words.py` makes them in `public/words/` with the clearer voice `af_sarah`, cut from a sentence. A word said on its own by `af_heart` was often misheard ("pin" as "pen"). A new word needs a pronunciation in that script; `npm test` fails if its clip is missing.
 - The browser's built-in voice was too hard to understand, so every line needs a recorded clip. `npm test` fails if one is missing.
 - `voice.yml` pins `torch<2.16`, because Kokoro cannot start on 2.16.
-- Open problem (2026-12-21): some spoken words still sound robotic or hard to understand.
+- The owner compared the old and new word clips and prefers the new ones. Do not go back to slowed-down word clips: they were misheard most often.
+- The Kitkit School recordings were not used for whole words. The main speaker sounds British, and clear American takes cover fewer than half of the words.
+- Do not push to a branch while `voice.yml` is running, because its commit then fails. Wait for its commit, or run it again.
 
 ## New audio loads by itself after an update
 - The build hashes every mp3, and `clipUrl()` in `src/audio.ts` adds the hash to the address. New audio code must use `clipUrl()`, never a bare path. There is no version to bump by hand.
