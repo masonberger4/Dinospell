@@ -2505,31 +2505,6 @@ header {
   margin: 0;
   font-size: clamp(22px, 4.5vw, 36px);
 }
-.trophy-unlocks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-}
-.trophy-unlock {
-  margin: 0;
-  width: clamp(90px, 22vw, 150px);
-}
-.trophy-unlock svg {
-  width: 100%;
-  filter: brightness(0) opacity(0.35);
-  transition: filter 0.8s;
-}
-.trophy-unlock figcaption {
-  font-weight: 700;
-  visibility: hidden;
-}
-.trophy-unlock.lit svg {
-  filter: none;
-}
-.trophy-unlock.lit figcaption {
-  visibility: visible;
-}
 .trophy-done {
   font: inherit;
   font-size: 26px;

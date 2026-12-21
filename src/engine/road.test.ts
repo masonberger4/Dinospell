@@ -88,11 +88,11 @@ describe('Progress.trophies', () => {
     expect(pendingTrophy(p.cards, first.total)).toBeNull();
   });
 
-  it('several trophies at once make one catch-up moment with every unlock', () => {
+  it('several trophies at once make one catch-up moment and names every trophy', () => {
     const cards: Record<string, Card> = { ...earned(38) };
     for (const w of ALL_WORDS.slice(0, 82)) cards[`read:${w}`] = met('read', w);
     const m = pendingTrophy(cards, 1)!;
-    expect([m.total, m.fresh, m.unlocks.map((u) => u.id)]).toEqual([6, [2, 3, 4, 5, 6], ['beach', 'puff', 'castle', 'glimmer']]);
+    expect([m.total, m.fresh]).toEqual([6, [2, 3, 4, 5, 6]]);
   });
 
   it('migrate and a backup keep the count, and drop one that is not a number', () => {
@@ -110,17 +110,9 @@ describe('the trophy lines', () => {
       ...Array.from({ length: 9 }, (_, i) => `A reading trophy! You know ${(i + 1) * 20} sounds and words!`),
       'Every sound and every word! You did it!',
       ...Array.from({ length: 9 }, (_, i) => `You already have ${i + 2} reading trophies!`),
-      'A new place is coming to Dino Battle: the sunny beach!',
-      'Someone new is coming to Dino Battle: Puff!',
-      'A new place is coming to Ninja Bip: the moonlit castle!',
-      'Someone new is coming to Dino Battle: Glimmer!',
-      'A new place is coming to Dino Battle: the snowy hill!',
-      "A new place is coming to Dino Battle: Boomer's crater!",
-      'Someone new is coming to Dino Battle: Big Boss Boomer!',
     ];
-    expect(wanted).toHaveLength(9 + 1 + 9 + 7);
+    expect(wanted).toHaveLength(9 + 1 + 9);
     for (const t of wanted) expect(said.has(t), t).toBe(true);
-    expect(Object.values(ROAD_UNLOCKS).map((u) => L.reveal(u).text)).toEqual(wanted.slice(-7));
     expect(L.trophy(1).text).toBe('A reading trophy! You know 20 sounds and words!');
   });
 });

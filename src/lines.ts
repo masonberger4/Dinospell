@@ -7,7 +7,7 @@ import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 import { keptBag } from './bag';
 import { KINDS } from './egg/babies';
-import { ROAD_UNLOCKS, TROPHY_COUNT, TROPHY_MARKS, type RoadUnlock, type TrophyMoment } from './engine/road';
+import { TROPHY_COUNT, TROPHY_MARKS, type TrophyMoment } from './engine/road';
 
 export interface Line {
   text: string;
@@ -118,8 +118,6 @@ export const L = {
   trophyAll: (): Line => ({ text: 'Every sound and every word! You did it!' }),
   /** Several trophies at once: the total, 2 to 10. */
   trophiesHave: (n: number): Line => ({ text: `You already have ${n} reading trophies!` }),
-  /** What a trophy's unlock says as it lights up. */
-  reveal: (u: RoadUnlock): Line => ({ text: REVEALS[u.id] }),
   nursery: (): Line => ({ text: 'Welcome to the nursery! Tap a baby to hear its name.' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
@@ -166,16 +164,6 @@ export function trophyLine(m: TrophyMoment): Line {
   if (m.fresh.includes(TROPHY_COUNT)) return L.trophyAll();
   return m.fresh.length === 1 ? L.trophy(m.total) : L.trophiesHave(m.total);
 }
-
-const REVEALS: Record<string, string> = {
-  beach: 'A new place is coming to Dino Battle: the sunny beach!',
-  puff: 'Someone new is coming to Dino Battle: Puff!',
-  castle: 'A new place is coming to Ninja Bip: the moonlit castle!',
-  glimmer: 'Someone new is coming to Dino Battle: Glimmer!',
-  snow: 'A new place is coming to Dino Battle: the snowy hill!',
-  crater: "A new place is coming to Dino Battle: Boomer's crater!",
-  boomer: 'Someone new is coming to Dino Battle: Big Boss Boomer!',
-};
 
 /** Right on the first tap, right after one wrong tap, and right after the glow. */
 export const PRAISE = {
@@ -289,7 +277,6 @@ export function allLines(): Line[] {
   for (let n = 1; n < TROPHY_COUNT; n++) out.push(L.trophy(n));
   out.push(L.trophyAll());
   for (let n = 2; n <= TROPHY_COUNT; n++) out.push(L.trophiesHave(n));
-  for (const u of Object.values(ROAD_UNLOCKS)) out.push(L.reveal(u));
   out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));
