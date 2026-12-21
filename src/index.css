@@ -396,7 +396,7 @@ header {
   border: none;
 }
 
-/* Home buttons */
+/* Home buttons: the rows of buttons at the end of each game (home itself uses .home-games) */
 .home-buttons {
   display: flex;
   align-items: center;
@@ -1304,5 +1304,97 @@ header {
 @media (prefers-reduced-motion: reduce) {
   .vol-lava {
     animation: none;
+  }
+}
+
+/* ---------- Home: Bip, the games grid, the small buttons ---------- */
+/* Home is exactly the screen tall, so it never scrolls. */
+.app.app-home {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+.home {
+  --gap: clamp(12px, 3vmin, 28px);
+  --cols: 3;
+  min-height: 0;
+  gap: var(--gap);
+  justify-content: flex-end;
+  padding-bottom: 4px;
+}
+/* Bip takes the height the buttons leave, at most 300 px, at its 260 by 240 shape. */
+.home-bip {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-height: 300px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.bip-fill {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 260 / 240;
+}
+.home-games {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  /* The 10 px shadow under a button never touches the next row. */
+  row-gap: calc(var(--gap) + 10px);
+  margin-bottom: 10px;
+  width: min(100%, calc(var(--cols) * 140px + (var(--cols) - 1) * var(--gap)));
+}
+.home-games .play {
+  width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border-width: clamp(5px, 1.6vmin, 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-games .play svg {
+  width: 60%;
+  height: 60%;
+}
+.home-places {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
+}
+.home-places .round {
+  width: clamp(60px, 17vmin, 96px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border-width: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-places .round svg {
+  width: 58%;
+  height: 58%;
+}
+/* A tablet on its side: all the games in one row. */
+@media (min-width: 800px) and (orientation: landscape) {
+  .home {
+    --cols: 6;
+  }
+}
+/* A phone on its side has no room for Bip. */
+@media (max-height: 479px) {
+  .home-bip {
+    display: none;
+  }
+  .home {
+    justify-content: center;
   }
 }

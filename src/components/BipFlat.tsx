@@ -1,7 +1,7 @@
 // Bip: Dinospell's original robot dinosaur guide.
 import type { Mood } from '../three/models';
 
-export function BipFlat({ mood = 'happy', size = 220 }: { mood?: Mood; size?: number }) {
+export function BipFlat({ mood = 'happy', size = 220, fill = false }: { mood?: Mood; size?: number; fill?: boolean }) {
   const eye = (cx: number) => {
     if (mood === 'cheer')
       return <path d={`M${cx - 9} 84 q9 -12 18 0`} stroke="#7CFFCB" strokeWidth="5" fill="none" strokeLinecap="round" />;
@@ -11,9 +11,9 @@ export function BipFlat({ mood = 'happy', size = 220 }: { mood?: Mood; size?: nu
   return (
     <svg
       viewBox="0 0 260 240"
-      width={size}
-      height={(size * 240) / 260}
-      className={`bip bip-${mood}`}
+      width={fill ? undefined : size}
+      height={fill ? undefined : (size * 240) / 260}
+      className={`bip bip-${mood}${fill ? ' bip-fill' : ''}`}
       role="img"
       aria-label="Bip the robot dinosaur"
     >
