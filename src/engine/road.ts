@@ -29,21 +29,19 @@ export interface RoadUnlock {
   id: string;
   kind: 'character' | 'place';
   name: string;
-  /** Where it plays. */
-  game: 'Dino Battle' | 'Ninja Bip';
   /** A color for its dark shape lighting up in the trophy moment. */
   color: string;
 }
 
 /** The unlocks the captain ticked, by trophy. Trophies 1, 2 and 9 bring the cup alone. */
 export const ROAD_UNLOCKS: Record<number, RoadUnlock> = {
-  3: { id: 'beach', kind: 'place', name: 'Sunny beach arena', game: 'Dino Battle', color: '#ffd166' },
-  4: { id: 'puff', kind: 'character', name: 'Puff', game: 'Dino Battle', color: '#7fd8be' },
-  5: { id: 'castle', kind: 'place', name: 'Moonlit castle arena', game: 'Ninja Bip', color: '#8f9bd8' },
-  6: { id: 'glimmer', kind: 'character', name: 'Glimmer', game: 'Dino Battle', color: '#b79ae0' },
-  7: { id: 'snow', kind: 'place', name: 'Snowy hill arena', game: 'Dino Battle', color: '#bfe3f5' },
-  8: { id: 'crater', kind: 'place', name: "Boomer's crater arena", game: 'Dino Battle', color: '#e0764f' },
-  10: { id: 'boomer', kind: 'character', name: 'Big Boss Boomer', game: 'Dino Battle', color: '#d94f4f' },
+  3: { id: 'beach', kind: 'place', name: 'Sunny beach arena', color: '#ffd166' },
+  4: { id: 'puff', kind: 'character', name: 'Puff', color: '#7fd8be' },
+  5: { id: 'castle', kind: 'place', name: 'Moonlit castle arena', color: '#8f9bd8' },
+  6: { id: 'glimmer', kind: 'character', name: 'Glimmer', color: '#b79ae0' },
+  7: { id: 'snow', kind: 'place', name: 'Snowy hill arena', color: '#bfe3f5' },
+  8: { id: 'crater', kind: 'place', name: "Boomer's crater arena", color: '#e0764f' },
+  10: { id: 'boomer', kind: 'character', name: 'Big Boss Boomer', color: '#d94f4f' },
 };
 
 /** What one trophy moment shows: trophies earned since the last one celebrated. */
@@ -53,16 +51,13 @@ export interface TrophyMoment {
   /** The trophies this moment celebrates, in order. */
   fresh: number[];
   unlocks: RoadUnlock[];
-  /** Sounds and words met so far. */
-  learned: number;
 }
 
 /** The moment to show now, or null when every earned trophy was already celebrated. Several at once make one catch-up. */
 export function pendingTrophy(cards: Record<string, Card>, celebrated: number | undefined): TrophyMoment | null {
-  const count = learned(cards);
-  const total = trophiesAt(count);
+  const total = trophiesAt(learned(cards));
   const done = celebrated ?? 0;
   if (total <= done) return null;
   const fresh = Array.from({ length: total - done }, (_, i) => done + i + 1);
-  return { total, fresh, unlocks: fresh.flatMap((t) => (ROAD_UNLOCKS[t] ? [ROAD_UNLOCKS[t]] : [])), learned: count };
+  return { total, fresh, unlocks: fresh.flatMap((t) => (ROAD_UNLOCKS[t] ? [ROAD_UNLOCKS[t]] : [])) };
 }

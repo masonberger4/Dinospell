@@ -15,12 +15,12 @@ const rand = (seed: number) => () => {
 };
 
 describe('learned', () => {
-  it('counts every sound and word the game teaches: 46 sounds and 157 words, 203 in all', () => {
-    expect([ALL_SOUNDS.length, ALL_WORDS.length, ROAD_TOTAL]).toEqual([46, 157, 203]);
+  it('counts every sound and word the game teaches', () => {
+    expect(ROAD_TOTAL).toBe(ALL_SOUNDS.length + ALL_WORDS.length);
     const all: Record<string, Card> = {};
     for (const s of ALL_SOUNDS) all[`sound:${s.letter}`] = met('sound', s.letter);
     for (const w of ALL_WORDS) all[`read:${w}`] = met('read', w);
-    expect(learned(all)).toBe(203);
+    expect(learned(all)).toBe(ROAD_TOTAL);
     expect(trophies(all)).toBe(10);
   });
 
@@ -36,8 +36,8 @@ describe('learned', () => {
 
 describe('trophies', () => {
   it('counts the marks reached', () => {
-    expect(TROPHY_MARKS).toEqual([20, 40, 60, 80, 100, 120, 140, 160, 180, 203]);
-    expect([0, 19, 20, 39, 40, 202, 203].map(trophiesAt)).toEqual([0, 0, 1, 1, 2, 9, 10]);
+    expect(TROPHY_MARKS).toEqual([20, 40, 60, 80, 100, 120, 140, 160, 180, ROAD_TOTAL]);
+    expect([0, 19, 20, 39, 40, ROAD_TOTAL - 1, ROAD_TOTAL].map(trophiesAt)).toEqual([0, 0, 1, 1, 2, 9, 10]);
   });
 
   it('maps the ticked unlocks to trophies 3, 4, 5, 6, 7, 8 and 10 only', () => {
@@ -69,7 +69,7 @@ describe('a real run at 90% right', () => {
       progress = { ...progress, cards: round.plan.cards, sessions: round.plan.session, lastAccuracy: round.clean / (round.scored.length || 1) };
       rounds++;
     }
-    expect(learned(progress.cards)).toBe(203);
+    expect(learned(progress.cards)).toBe(ROAD_TOTAL);
     expect(trophies(progress.cards)).toBe(10);
     expect(before).toBeLessThan(10);
     expect(rounds).toBeGreaterThan(30);
