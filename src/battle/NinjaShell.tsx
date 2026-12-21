@@ -22,6 +22,8 @@ import { bumpLagMs } from '../three/look';
 interface Props {
   boss: NinjaBoss;
   place: NinjaPlace;
+  /** The child has never fought in this arena before. */
+  newPlace?: boolean;
   state: NinjaState;
   /** Questions still waiting after the one on screen. */
   left: number;
@@ -132,6 +134,8 @@ export function NinjaShell(p: Props) {
           return;
         }
         await say(L.ninjaIntro(p.boss));
+        if (!mine || introCut.current) return;
+        if (p.newPlace && p.place === 'castle') await say(L.newPlace('castle'));
         if (!mine || introCut.current) return;
         sfx.whoosh();
         await h.botIn(moreRef.current);

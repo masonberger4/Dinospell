@@ -16,6 +16,8 @@ export interface NinjaRecord {
   beaten: Record<string, number>;
   /** The boss of the last mission won, so the next one is someone else. */
   last?: string;
+  /** Every arena fought in, so a newly unlocked one comes first. */
+  placesSeen?: string[];
 }
 
 export const emptyNinja = (): NinjaRecord => ({ wins: 0, beaten: {} });

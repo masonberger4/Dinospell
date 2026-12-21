@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { flat } from './kit';
 import { BUMP_AT, LOOK, SceneClock, backOut, clamp01, ease, out3, span, spring, squash } from './look';
 import type { Face, Fx, Rig } from './models';
@@ -715,3 +716,16 @@ export function shieldBubble(scene: T.Scene, at: T.Vector3, cam: T.Camera): { me
     },
   };
 }
+
+/** Many static pieces drawn as one mesh: scenery costs one draw call per material, which a Fire tablet needs. */
+export function merged(parts: T.Mesh[], m: T.Material): T.Mesh {
+  const geos = parts.map((p) => {
+    p.updateMatrix();
+    return p.geometry.clone().applyMatrix4(p.matrix);
+  });
+  parts.forEach((p) => p.geometry.dispose());
+  const one = new T.Mesh(mergeGeometries(geos, false)!, m);
+  geos.forEach((g) => g.dispose());
+  return one;
+}
+

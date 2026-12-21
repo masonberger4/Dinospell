@@ -110,7 +110,7 @@ describe('the new lines are listed so voice clips get made', () => {
   it('every praise, streak, reaction and return line is in allLines()', () => {
     const wanted = [...Object.values(PRAISE), ...Object.values(STREAK_LINES), ...Object.values(REACTIONS)].flat();
     for (const t of wanted) expect(texts.has(t), t).toBe(true);
-    expect(wanted).toHaveLength(26 + 7 + 24);
+    expect(wanted).toHaveLength(26 + 7 + 33);
   });
 
   it('every return line is in allLines()', () => {

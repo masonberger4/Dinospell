@@ -22,8 +22,10 @@ import { Nursery } from './egg/Nursery';
 import { hatchBaby, type Babies } from './egg/babies';
 import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/ninja';
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
-import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
-import { OPPONENTS } from './battle/dinoBattle';
+import { bump, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
+import { BOOMER_STICKER } from './components/Stickers';
+import { OPPONENTS, pickBattle, type DinoPlace } from './battle/dinoBattle';
+import type { NinjaPlace } from './three/ninja';
 import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
 import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
@@ -61,6 +63,9 @@ export default function App() {
   // can come from a question rendered before the last change.
   const [game, setGame] = useState<Game>('dino');
   const [ninjaBoss, setNinjaBoss] = useState<NinjaBoss>(NINJA_BOSSES[0]);
+  // Fixed when a round starts: the record changes when it is won, and the arena must stay put under the win screen.
+  const [dinoPlace, setDinoPlace] = useState<DinoPlace>('grass');
+  const [ninjaPlace, setNinjaPlace] = useState<NinjaPlace>('roof');
   const [ninja, setNinjaState] = useState<NinjaState>(startNinja);
   const ninjaRef = useRef(ninja);
   const setNinja = (n: NinjaState) => {
@@ -120,7 +125,12 @@ export default function App() {
     setDig(startDig());
     setFossil(f);
     setGoldDig(isGold(recordDig(digs, f.id), f.id));
-    setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
+    const nj = progress.ninja ?? emptyNinja();
+    const nb = pickNinjaBoss(nj);
+    setNinjaBoss(nb);
+    // The road's unlocks count once revealed in a trophy moment, so a child sees each one before meeting it.
+    const trophies = progress.revealed ?? 0;
+    setNinjaPlace(bossArena(nb, nj, trophies));
     enterFullscreen();
     beep.tap();
     // Letter train and Egg hatch ask spelling cards, never reading cards.
@@ -132,8 +142,9 @@ export default function App() {
     setRound(startRound(p));
     startedAt.current = Date.now();
     setMeetIdx(0);
-    const o = pickOpponent(OPPONENTS, progress.battles);
+    const { opponent: o, place } = pickBattle(progress.battles, trophies);
     setOpponent(o);
+    setDinoPlace(place);
     setBattle(startBattle(o));
     setEntered(false);
     setReward(null);
@@ -228,14 +239,16 @@ export default function App() {
         ? treasure.id
         : ninjaWin
           ? ninjaBoss.sticker
+          : game === 'dino' && opponent.boss
+            ? BOOMER_STICKER
           : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards: plan.cards,
       tray: eggWin ? progress.tray : [...(progress.tray ?? []), sticker],
       ...(eggWin ? { babies: bookRef.current } : {}),
-      battles: ninjaWin || trainWin || volcanoWin || digWin ? progress.battles : recordWin(progress.battles, opponent),
-      ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
+      battles: ninjaWin || trainWin || volcanoWin || digWin ? progress.battles : recordWin(progress.battles, opponent, dinoPlace),
+      ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss, ninjaPlace) : progress.ninja,
       ...(digWin ? { digs: recordDig(progress.digs ?? emptyDig(), fossil.id) } : {}),
       ...(treasure ? { volcano: recordVolcano(progress.volcano ?? emptyVolcano(), treasure) } : {}),
       sessions: plan.session,
@@ -268,9 +281,9 @@ export default function App() {
    *  The count is saved as the moment opens, so a trophy is celebrated once even if the page closes during it. */
   const goHome = () => {
     stopSpeaking();
-    const m = progress ? pendingTrophy(progress.cards, progress.trophies) : null;
+    const m = progress ? pendingTrophy(progress.cards, progress.trophies, progress.revealed ?? 0) : null;
     if (progress && m) {
-      changeProgress({ ...progress, trophies: m.total });
+      changeProgress({ ...progress, trophies: m.total, revealed: m.total });
       setTrophyMoment(m);
       setScreen('trophy');
     } else setScreen('home');
@@ -390,7 +403,8 @@ export default function App() {
           key={plan.session}
           boss={ninjaBoss}
           beaten={progress.ninja?.beaten[ninjaBoss.id] ?? 0}
-          place={bossArena(ninjaBoss, progress.ninja ?? emptyNinja())}
+          place={ninjaPlace}
+          newPlace={!(progress.ninja?.placesSeen ?? []).includes(ninjaPlace)}
           state={ninja}
           left={round?.queue.length ?? 0}
           entered={entered}
@@ -504,6 +518,8 @@ export default function App() {
         <BattleShell
           key={plan.session}
           opponent={opponent}
+          place={dinoPlace}
+          newPlace={!(progress.battles.placesSeen ?? []).includes(dinoPlace)}
           beaten={progress.battles.beaten[opponent.id] ?? 0}
           state={battle}
           entered={entered}
@@ -512,7 +528,7 @@ export default function App() {
           qKey={qKey}
           introduced={introduced}
           onAnswer={answer}
-          onMiss={() => setBattle((b) => bump(b).state)}
+          onMiss={() => setBattle((b) => bump(b))}
           power={meter.power}
           supers={meter.supers}
           reward={reward}

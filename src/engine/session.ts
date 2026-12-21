@@ -62,6 +62,8 @@ export interface Progress {
   outfits?: Outfits;
   /** Reading trophies already celebrated. Missing in a save from before the road, which then celebrates what it has earned once. */
   trophies?: number;
+  /** Reading trophies whose unlocks were revealed, and so can be met. Missing in a save from before the new cast. */
+  revealed?: number;
 }
 
 export function emptyProgress(): Progress {
@@ -70,7 +72,7 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits' | 'trophies'> & {
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits' | 'trophies' | 'revealed'> & {
     version: number;
     battles?: BattleRecord;
     ninja?: unknown;
@@ -79,9 +81,10 @@ export function migrate(
     babies?: unknown;
     outfits?: unknown;
     trophies?: unknown;
+    revealed?: unknown;
   },
 ): Progress {
-  const { ninja, volcano, digs, babies, outfits, trophies, ...rest } = p;
+  const { ninja, volcano, digs, babies, outfits, trophies, revealed, ...rest } = p;
   return {
     ...rest,
     version: 2,
@@ -93,6 +96,7 @@ export function migrate(
     ...(outfits ? { outfits: loadOutfits(outfits) } : {}),
     // A backup is restored unchecked: a bad count is dropped, so the road celebrates again from the start.
     ...(typeof trophies === 'number' && trophies >= 0 ? { trophies: Math.min(Math.floor(trophies), TROPHY_COUNT) } : {}),
+    ...(typeof revealed === 'number' && revealed >= 0 ? { revealed: Math.min(Math.floor(revealed), TROPHY_COUNT) } : {}),
   };
 }
 

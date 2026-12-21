@@ -7,7 +7,7 @@ import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 import { keptBag } from './bag';
 import { KINDS } from './egg/babies';
-import { TROPHY_COUNT, TROPHY_MARKS, type TrophyMoment } from './engine/road';
+import { ROAD_LIST, TROPHY_COUNT, TROPHY_MARKS, type RoadUnlock, type TrophyMoment } from './engine/road';
 
 export interface Line {
   text: string;
@@ -86,6 +86,10 @@ export const L = {
   oppIntro: (name: string): Line => ({ text: `I'm ${name}. Can you beat me?` }),
   /** From the 4th battle against an opponent: one of its two return lines, in place of oppIntro and battleGo. */
   oppBack: (id: string, beaten: number): Line => ({ text: OPP_RETURN[id][beaten % 2] }),
+  /** Big Boss Boomer's own opening, after his entrance. */
+  boomerIntro: (): Line => ({ text: "I'm Big Boss Boomer! BOOM! Can you beat me?" }),
+  /** Said once, the first time Bip fights in a new arena. */
+  newPlace: (id: string): Line => ({ text: PLACE_LINES[id] }),
   battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
@@ -119,6 +123,13 @@ export const L = {
   trophyAll: (): Line => ({ text: 'Every sound and every word! You did it!' }),
   /** Several trophies at once: the total, 2 to 10. */
   trophiesHave: (n: number): Line => ({ text: `You already have ${n} reading trophies!` }),
+  /** What Bip says about a road unlock in the trophy moment. */
+  reveal: (u: RoadUnlock): Line => ({
+    text:
+      u.kind === 'character'
+        ? `Someone new is coming to Dino Battle: ${u.name}!`
+        : `A new place to play: ${u.name}!`,
+  }),
   nursery: (): Line => ({ text: 'Welcome to the nursery! Tap a baby to hear its name.' }),
   /** What Bip says over a Ninja Bip mission against `b`. Captain Grumble's lines are his originals. */
   ninjaIntro: (b: NinjaBoss): Line => ({
@@ -190,11 +201,22 @@ export const STREAK_LINES: Record<number, string[]> = {
   10: ['Ten in a row! Every one right!'],
 };
 
+/** What Bip says on first arriving somewhere new, by arena id. */
+export const PLACE_LINES: Record<string, string> = {
+  beach: 'Ooh, a sunny beach! Watch out for the waves!',
+  snow: 'Brr! A snowy hill! Stay cozy!',
+  crater: "Whoa, a crater! It's Boomer's place!",
+  castle: 'A moonlit castle! Ninja Bip is ready!',
+};
+
 /** What Dino Battle opponents say when they come back, by opponent id. */
 const OPP_RETURN: Record<string, string[]> = {
   rusty: ["It's me, Rusty! Ready to play?", "Rusty is back! Let's battle!"],
   clank: ["Clank, clank! I'm back!", "It's me, Clank! Ready?"],
   zippy: ['Zippy is back! Zoom zoom!', 'Catch me if you can!'],
+  puff: ["Puff, puff! I'm back!", "It's me, Puff! Ready?"],
+  glimmer: ['Glimmer is back! Sparkle sparkle!', "It's me, Glimmer! Ready to play?"],
+  boomer: ['BOOM! Big Boss Boomer is back!', "Boomer's back! Grumble, grumble!"],
 };
 
 /** What an opponent or boss says when a hit does not win, by id. */
@@ -202,6 +224,9 @@ export const REACTIONS: Record<string, string[]> = {
   rusty: ['Oof! Nice one!', 'Hey, that tickles!', 'Whoa! Wobble wobble!'],
   clank: ['Clank! Ouch!', 'Oh no, my horns!', 'Clank, clank! You got me!'],
   zippy: ['Whoa! Too fast!', 'Zip! You got me!', "Hey! I didn't see that!"],
+  puff: ['Puff! Ouch!', 'Pfft! My crest!', 'Hey! You blew my steam!'],
+  glimmer: ['Ooh! My crystals!', 'Glimmer, glimmer! Oof!', 'Whoa! I wobbled!'],
+  boomer: ['BOOM! Ow!', 'Grr! My loudspeaker!', 'Grumble, grumble! Nice one!'],
   grumble: ['Grr! My hat!', 'Grr! Lucky shot!', 'Grumble, grumble!'],
   stego: ['Eek! You found me!', 'Hey! How did you see me?', 'So sneaky... oops!'],
   swoop: ['Whoa! My kite wings!', 'Swoop... oops!', "Hey! I'm flying wobbly!"],
@@ -278,6 +303,7 @@ export function allLines(): Line[] {
   for (let n = 1; n < TROPHY_COUNT; n++) out.push(L.trophy(n));
   out.push(L.trophyAll());
   for (let n = 2; n <= TROPHY_COUNT; n++) out.push(L.trophiesHave(n));
+  for (const u of ROAD_LIST) out.push(L.reveal(u));
   out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));
@@ -288,6 +314,7 @@ export function allLines(): Line[] {
   out.push(L.digIntro(), L.digBrush(), L.digBlow(), L.digReveal(), L.museumWelcome(), L.museumShadow());
   for (const f of FOSSILS) out.push(L.digFound(f), L.digGold(f), L.fossilFact(f));
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
+  out.push(L.boomerIntro(), ...Object.keys(PLACE_LINES).map((id) => L.newPlace(id)));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.
   return out.flat().filter((l) => !l.pure);

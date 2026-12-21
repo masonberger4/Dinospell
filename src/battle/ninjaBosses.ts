@@ -4,6 +4,7 @@
 
 import type { NinjaPlace } from '../three/ninja';
 import { pickOpponent } from './battle';
+import { trophyOf } from '../engine/road';
 import { emptyNinja, type NinjaRecord } from './ninja';
 
 export type NinjaBossKind = 'grumble' | 'stego' | 'swoop' | 'chomp' | 'bonk';
@@ -37,14 +38,27 @@ export function pickNinjaBoss(rec: NinjaRecord, rand: () => number = Math.random
   return pickOpponent(NINJA_BOSSES, rec, rand);
 }
 
+/** Ninja Bip's arenas in unlock order. The roof and the bamboo are always open; the roof is first so wins alternate as they always did. */
+export const NINJA_PLACES: { id: NinjaPlace; trophy: number }[] = [
+  { id: 'roof', trophy: 0 },
+  { id: 'bamboo', trophy: 0 },
+  { id: 'castle', trophy: trophyOf('castle') },
+];
+
 /** The arena of a mission against `boss`. Captain Grumble's alternate with each win. */
-export function bossArena(boss: NinjaBoss, rec: NinjaRecord): NinjaPlace {
-  return boss.arena === 'alternate' ? (rec.wins % 2 ? 'bamboo' : 'roof') : boss.arena;
+export function bossArena(boss: NinjaBoss, rec: NinjaRecord, trophies = 0): NinjaPlace {
+  const open = NINJA_PLACES.filter((p) => p.trophy <= trophies);
+  // A newly unlocked place comes first, whoever the boss is.
+  const fresh = open.filter((p) => p.trophy > 0 && !(rec.placesSeen ?? []).includes(p.id)).pop();
+  if (fresh) return fresh.id;
+  return boss.arena === 'alternate' ? open[rec.wins % open.length].id : boss.arena;
 }
 
 /** A win against `boss`. */
-export function recordNinjaWin(rec: NinjaRecord, boss: NinjaBoss): NinjaRecord {
+export function recordNinjaWin(rec: NinjaRecord, boss: NinjaBoss, place?: NinjaPlace): NinjaRecord {
+  const seen = place ? [...new Set([...(rec.placesSeen ?? []), place])] : rec.placesSeen;
   return {
+    ...(seen ? { placesSeen: seen } : {}),
     wins: rec.wins + 1,
     beaten: { ...rec.beaten, [boss.id]: (rec.beaten[boss.id] ?? 0) + 1 },
     last: boss.id,
@@ -65,5 +79,7 @@ export function loadNinja(raw: unknown): NinjaRecord {
   if (!r.beaten || typeof r.beaten !== 'object') return wins ? { wins, beaten: { [GRUMBLE_ID]: wins } } : emptyNinja();
   const beaten: Record<string, number> = {};
   for (const [id, n] of Object.entries(r.beaten)) if (count(n)) beaten[id] = count(n);
-  return { wins, beaten, ...(typeof r.last === 'string' && r.last ? { last: r.last } : {}) };
+  const raws = (raw as { placesSeen?: unknown }).placesSeen;
+  const seen = Array.isArray(raws) ? raws.filter((p): p is string => typeof p === 'string') : [];
+  return { wins, beaten, ...(typeof r.last === 'string' && r.last ? { last: r.last } : {}), ...(seen.length ? { placesSeen: seen } : {}) };
 }

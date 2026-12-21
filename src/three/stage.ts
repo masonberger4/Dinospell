@@ -94,6 +94,25 @@ function sizeTo(el: HTMLElement, view: View) {
   view.resize(w, h);
 }
 
+/**
+ * Draw a view once into a picture and let it go. Returns null where 3D is missing or a screen
+ * is showing 3D now, since the one renderer is in use. The read happens in the same task as the
+ * draw: the canvas does not keep its pixels after that.
+ */
+export function snapshot(view: View, w: number, h: number): string | null {
+  const R = getRenderer();
+  if (!R || active) return null;
+  R.setPixelRatio(1);
+  R.setSize(w, h, false);
+  view.resize(w, h);
+  view.update(0, 0);
+  (inkPass(R) ?? R).render(view.scene, view.camera);
+  const url = R.domElement.toDataURL('image/png');
+  R.setPixelRatio(LEVELS[level].pixelRatio);
+  view.dispose();
+  return url;
+}
+
 /** Show a view in an element. Returns the function that takes it away. */
 export function mount(el: HTMLElement, view: View): () => void {
   const R = getRenderer();

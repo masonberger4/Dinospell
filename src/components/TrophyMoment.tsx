@@ -1,7 +1,8 @@
 import { useEffect, type CSSProperties } from 'react';
 import { say, stopSpeaking } from '../audio';
-import { trophyLine } from '../lines';
-import type { TrophyMoment as Moment } from '../engine/road';
+import { L, trophyLine } from '../lines';
+import { ROAD_UNLOCKS, type RoadUnlock, type TrophyMoment as Moment } from '../engine/road';
+import { UnlockArt } from './Unlocks';
 
 const INK = '#2b2b3a';
 const CONFETTI = ['#ffc83d', '#ff7a6b', '#2bb5b5', '#9b6bd6', '#7fd8be'];
@@ -23,10 +24,15 @@ function Cup() {
   );
 }
 
-/** The cup grows in with confetti and Bip says the line. What the trophy unlocks is revealed by the new cast, not here. */
+/** The cup grows in with confetti, Bip says the line, and each new character or place the trophies bring lights up from dark. */
 export function TrophyMoment({ moment, onDone }: { moment: Moment; onDone: () => void }) {
+  const unlocks = moment.reveal.map((n) => ROAD_UNLOCKS[n]).filter((u): u is RoadUnlock => !!u);
   useEffect(() => {
-    say(trophyLine(moment));
+    // One call, so the reveal follows the trophy line instead of cutting it off. A catch-up can bring several:
+    // Bip names the newest, and the names show for grown-ups.
+    const newest = unlocks.at(-1);
+    say(newest ? [trophyLine(moment), L.reveal(newest)] : trophyLine(moment));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moment]);
   return (
     <main className="trophy-moment">
@@ -39,6 +45,16 @@ export function TrophyMoment({ moment, onDone }: { moment: Moment; onDone: () =>
         <Cup />
       </div>
       <h1 className="trophy-title">{trophyLine(moment).text}</h1>
+      {unlocks.length > 0 && (
+        <ul className="trophy-unlocks" aria-label="New">
+          {unlocks.map((u, i) => (
+            <li key={u.id} style={{ '--i': i } as CSSProperties}>
+              <UnlockArt unlock={u} />
+              <span>{u.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <button
         className="trophy-done"
         onClick={() => {

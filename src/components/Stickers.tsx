@@ -8,7 +8,7 @@ import { BipShelf } from './BipShop';
 import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
 import { FOSSILS } from '../battle/dig';
 import { FossilSticker } from './Fossils';
-import { BonkSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
+import { BonkSticker, BoomerSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
 
 export interface Sticker {
   id: string;
@@ -56,6 +56,9 @@ export const STICKERS: Sticker[] = [
   s('🏆', 'trophy', 8),
 ];
 
+/** The sticker Big Boss Boomer gives, every time he falls. */
+export const BOOMER_STICKER = 'Big Boss Boomer sticker';
+
 /** Boss stickers: never in the shop, only won by beating that boss. */
 export const BOSS_STICKERS: Sticker[] = [
   s('🎖️', 'Captain Grumble medal', 0),
@@ -63,6 +66,7 @@ export const BOSS_STICKERS: Sticker[] = [
   s(<SwoopSticker />, 'Swoop sticker', 0),
   s(<ChompSticker />, 'Master Chomp sticker', 0),
   s(<BonkSticker />, 'Bonk sticker', 0),
+  s(<BoomerSticker />, BOOMER_STICKER, 0),
 ];
 
 /** Volcano run's treasures: never in the shop, only found by finishing a run. */
