@@ -27,7 +27,7 @@ vi.mock('../audio', () => {
     }),
     stopSpeaking: vi.fn(),
     beep: { tap: vi.fn(), yes: vi.fn(), oops: vi.fn(), win: vi.fn() },
-    sfx: { clank: vi.fn(), crack: vi.fn(), cheep: vi.fn(), sparkle: vi.fn() },
+    sfx: { clank: vi.fn(), crack: vi.fn(), cheep: vi.fn(), sparkle: vi.fn(), pip: vi.fn(), charge: vi.fn() },
   };
 });
 
@@ -51,7 +51,7 @@ afterEach(() => {
   host.remove();
 });
 
-const render = (target: string, kind: 'spell' | 'sound' = 'spell', reward: EggReward | null = null) =>
+const render = (target: string, kind: 'spell' | 'sound' = 'spell', reward: EggReward | null = null, power = 0) =>
   act(() =>
     root.render(
       <EggShell
@@ -65,6 +65,7 @@ const render = (target: string, kind: 'spell' | 'sound' = 'spell', reward: EggRe
         onEntered={() => {}}
         onHatch={onHatch}
         onAnswer={onAnswer}
+        power={power}
         reward={reward}
         onHome={() => {}}
         onNursery={() => {}}
@@ -201,5 +202,44 @@ describe('the golden egg', () => {
     expect(host.querySelector('button[aria-label="Done"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="My babies"]')).not.toBeNull();
     expect(voice.log).toContain('New baby! A baby pterodactyl!');
+  });
+});
+
+// Source: the power meter plan (meter-egg-hatch): a word or sound hatched with no wrong egg fills a pip,
+// an answer after a wrong egg leaves the meter, and the third pip is a rainbow super hatch (not gold,
+// which the golden egg owns) where Bip says "Super hatch!".
+describe('the power meter', () => {
+  const meter = () => host.querySelector('.power')?.getAttribute('aria-label');
+  const next = () => host.querySelector<HTMLButtonElement>('button[aria-label="Next egg"]')!;
+
+  it('fills a pip for an egg hatched with no wrong egg, in Bip\'s corner', async () => {
+    render('t', 'sound', null, 1);
+    expect(host.querySelector('.egg-bip .power')).not.toBeNull();
+    expect(meter()).toBe('Power 1 of 3');
+    tap(egg('t'));
+    expect(meter()).toBe('Power 2 of 3');
+    await settle(1600);
+    expect(voice.log.join('|')).not.toContain('Super hatch!');
+    expect(host.querySelector('.egg-play')?.classList.contains('super')).toBe(false);
+  });
+
+  it('makes the third a rainbow super hatch and says "Super hatch!" in place of the praise', async () => {
+    render('t', 'sound', null, 2);
+    tap(egg('t'));
+    expect(host.querySelector('.egg-play')?.classList.contains('super')).toBe(true);
+    await settle(1600);
+    expect(voice.log.at(-1)).toBe('Super hatch! New baby! A baby T. rex!');
+    tap(next());
+    expect(onAnswer).toHaveBeenCalledWith('clean', 0);
+  });
+
+  it('leaves the meter as it is after a wrong egg', async () => {
+    render('t', 'sound', null, 2);
+    tap(eggs().find((c) => c.textContent !== 't')!);
+    tap(egg('t'));
+    expect(meter()).toBe('Power 2 of 3');
+    expect(host.querySelector('.egg-play')?.classList.contains('super')).toBe(false);
+    await settle(1600);
+    expect(voice.log.join('|')).not.toContain('Super hatch!');
   });
 });

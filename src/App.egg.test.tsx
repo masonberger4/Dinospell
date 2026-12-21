@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Source: the approved Egg hatch plan: every right answer hatches a baby, Progress.babies is saved,
-// and a child who leaves a round early keeps the babies already hatched.
+// and a child who leaves a round early keeps the babies already hatched. The power meter plan
+// (meter-egg-hatch): the third egg hatched with no wrong egg is a super hatch that saves one bonus star at once.
 // Bip's voice and the 3D Bip are stand-ins; the app, the egg screen and the round rules are real.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -31,10 +32,11 @@ vi.mock('./audio', () => ({
   say: vi.fn(() => Promise.resolve()),
   stopSpeaking: vi.fn(),
   beep: { tap: vi.fn(), yes: vi.fn(), oops: vi.fn(), win: vi.fn() },
-  sfx: { clank: vi.fn(), crack: vi.fn(), cheep: vi.fn(), sparkle: vi.fn() },
+  sfx: { clank: vi.fn(), crack: vi.fn(), cheep: vi.fn(), sparkle: vi.fn(), pip: vi.fn(), charge: vi.fn() },
 }));
 
 import App from './App';
+import { say } from './audio';
 
 let root: Root;
 let host: HTMLDivElement;
@@ -101,4 +103,36 @@ describe('Egg hatch in the app', () => {
     expect(lastSaved().babies).toEqual({ 'trex-teal': 1 });
     expect(Object.keys(lastSaved().cards).length).toBeGreaterThan(0);
   }, 30000);
+
+  it('saves one bonus star when the third egg in a row hatches with no wrong egg', async () => {
+    await act(async () => root.render(<App />));
+    await until(() => byLabel('Play Egg hatch'));
+    const start = (store.start as Progress).stars;
+    act(() => byLabel('Play Egg hatch')!.click());
+    while (!host.querySelector('.egg-play')) {
+      const next = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Next');
+      if (next) act(() => next.click());
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 25));
+      });
+    }
+    for (let egg = 1; egg <= 3; egg++) {
+      while (!byLabel('Next egg')) {
+        const right = host.querySelector<HTMLButtonElement>('button.egg-tile[data-right]');
+        if (right) act(() => right.click());
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 25));
+        });
+      }
+      expect(host.querySelector('.egg-bip .power')?.getAttribute('aria-label')).toBe(egg === 3 ? 'Power 3 of 3' : `Power ${egg} of 3`);
+      store.saved.length = 0;
+      act(() => byLabel('Next egg')!.click());
+      await until(() => store.saved.length > 0);
+      // Only the third egg's answer changes the star count.
+      expect(lastSaved().stars).toBe(start + (egg === 3 ? 1 : 0));
+      if (egg < 3) await until(() => !byLabel('Next egg') && host.querySelector('.egg-play'));
+    }
+    const said = vi.mocked(say).mock.calls.map((c) => JSON.stringify(c[0]));
+    expect(said.some((l) => l.includes('Super hatch!'))).toBe(true);
+  }, 60000);
 });

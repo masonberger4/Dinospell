@@ -9,6 +9,8 @@ import { L, nextPraise } from '../lines';
 import { fitsSlot, type Crate } from '../train/train';
 import { useSpelling } from '../train/useSpelling';
 import { kindName } from './babies';
+import { PowerMeter } from '../battle/PowerMeter';
+import { charge } from '../battle/power';
 
 export interface EggReward {
   stars: number;
@@ -37,6 +39,9 @@ interface Props {
   /** An egg's word is full: the app picks the baby it brings. */
   onHatch: () => Hatched;
   onAnswer: (o: Outcome, wrongTaps: number) => void;
+  /** Pips full in the power meter, and the super hatches this round. */
+  power?: number;
+  supers?: number;
   reward: EggReward | null;
   onHome: () => void;
   onNursery: () => void;
@@ -51,6 +56,36 @@ const babyLine = (b: Hatched) => (b.isNew ? L.newBaby(kindName(b.id)) : L.baby(k
  * in order, and a full word hatches a baby. Flat SVG and CSS; tap an egg or drag it to the egg.
  */
 export function EggShell(p: Props) {
+  const { power = 0, supers = 0 } = p;
+  // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super hatch.
+  const powerRef = useRef(power);
+  powerRef.current = power;
+  const [fill, setFill] = useState<number | null>(null);
+  const [glow, setGlow] = useState(false);
+  const [flyStar, setFlyStar] = useState(false);
+  const glowRef = useRef(false);
+  useEffect(() => {
+    setFill(null);
+  }, [power]);
+  // The app saved the bonus star: the meter empties one pip at a time and the star flies to the count.
+  useEffect(() => {
+    if (!glowRef.current) return;
+    glowRef.current = false;
+    setGlow(false);
+    setFlyStar(true);
+  }, [supers]);
+  /** An egg's word is full: a first-try one fills a pip, and the third makes it a super hatch. */
+  const hatchedWith = (wrongTaps: number): boolean => {
+    const c = charge(powerRef.current, wrongTaps);
+    if (c.super) {
+      glowRef.current = true;
+      setGlow(true);
+    } else if (wrongTaps === 0) {
+      setFill(c.power);
+      sfx.pip(c.power);
+    }
+    return c.super;
+  };
   const [ready, setReady] = useState(p.entered);
   const entered = useRef(p.entered);
   const introCut = useRef(false);
@@ -98,7 +133,15 @@ export function EggShell(p: Props) {
           }}
           onHatch={p.onHatch}
           onDone={p.onAnswer}
+          onCharge={hatchedWith}
+          power={fill ?? power}
+          glow={glow}
         />
+      )}
+      {flyStar && (
+        <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
+          ⭐ +1
+        </span>
       )}
       {p.reward && <GoldenEgg reward={p.reward} onHome={p.onHome} onNursery={p.onNursery} />}
     </div>
@@ -113,6 +156,9 @@ function EggQuestion({
   onTap,
   onHatch,
   onDone,
+  onCharge,
+  power,
+  glow,
 }: {
   card: Card;
   introduced: string[];
@@ -120,6 +166,10 @@ function EggQuestion({
   onTap: () => void;
   onHatch: () => Hatched;
   onDone: (o: Outcome, wrongTaps: number) => void;
+  /** The egg's word is full; true when it is a super hatch. */
+  onCharge: (wrongTaps: number) => boolean;
+  power: number;
+  glow: boolean;
 }) {
   const [stage, setStage] = useState<'spell' | 'shake' | 'open'>('spell');
   const [baby, setBaby] = useState<Hatched | null>(null);
@@ -137,11 +187,16 @@ function EggQuestion({
     onFull: async () => {
       const res = s.outcome();
       result.current = res;
+      const superHatch = onCharge(res.wrongTaps);
       s.setMood('cheer');
       beep.yes();
       if (!(await s.readOut())) return;
       setStage('shake');
       sfx.crack();
+      if (superHatch) {
+        sfx.charge();
+        sfx.sparkle();
+      }
       await wait(700);
       if (!s.alive.current) return;
       const b = onHatch();
@@ -149,7 +204,7 @@ function EggQuestion({
       setStage('open');
       sfx.cheep();
       setNext(true);
-      await say([nextPraise(res.wrongTaps, res.outcome === 'shown'), babyLine(b)]);
+      await say([superHatch ? L.superHatch() : nextPraise(res.wrongTaps, res.outcome === 'shown'), babyLine(b)]);
     },
   });
   const { word, train: nest, cars, placed, faded, bounce, lit, mood, slot, glowing, shed } = s;
@@ -182,10 +237,11 @@ function EggQuestion({
 
   const groups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
   return (
-    <div className={`egg-play stage-${stage}`}>
+    <div className={`egg-play stage-${stage} ${glow ? 'super' : ''}`}>
       <div className="egg-stage">
         <div className={`egg-bip ${mood === 'cheer' ? 'cheer' : ''}`}>
           <BipFlat mood={mood} size={150} />
+          <PowerMeter power={power} glow={glow} />
         </div>
         <div className="egg-nest" ref={nestEl}>
           <div className="egg-art">
