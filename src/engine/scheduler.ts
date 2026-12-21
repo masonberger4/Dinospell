@@ -71,6 +71,18 @@ export function newSoundsAllowed(lastAccuracy: number | null): number {
   return 3;
 }
 
+/** The fewest new words in a round, and how many words waiting after a miss hold them there. */
+export const MIN_NEW_WORDS = 2;
+export const MAX_WEAK_WORDS = 3;
+
+/** How many new words to introduce, by the same scores as new sounds. */
+export function newWordsAllowed(lastAccuracy: number | null, missedWords = 0): number {
+  if (lastAccuracy === null || lastAccuracy < 0.7 || missedWords >= MAX_WEAK_WORDS) return MIN_NEW_WORDS;
+  if (lastAccuracy < 0.85) return 3;
+  if (lastAccuracy < 0.95) return 4;
+  return 5;
+}
+
 /** Weakest first: lowest box, then most help needed. */
 export function weakest(cards: Card[], n: number): Card[] {
   return cards
@@ -148,8 +160,11 @@ export function buildQueue(
     }
     return a;
   };
-  // Due cards, weakest box first (shuffled within a box).
-  const due = shuffle(cards.filter((c) => isDue(c, session))).sort((a, b) => a.box - b.box);
+  // Due cards, weakest box first (shuffled within a box). In a box sounds go before words: weak
+  // sounds hold back the next new ones, so many new words must not crowd out their review.
+  const due = shuffle(cards.filter((c) => isDue(c, session))).sort(
+    (a, b) => a.box - b.box || Number(b.kind === 'sound') - Number(a.kind === 'sound'),
+  );
   const notDue = shuffle(cards.filter((c) => c.seen && !isDue(c, session) && c.box < MAX_BOX && c.rightRound !== session - 1));
   const fresh = newIds.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
 

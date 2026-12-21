@@ -4,7 +4,7 @@ import { Bip } from './components/Bip';
 import { GoalChip } from './components/BipShop';
 import { outfitById } from './outfits';
 import { WornContext } from './wornContext';
-import { MeetSound } from './components/Activities';
+import { MeetSound, TryFirst } from './components/Activities';
 import { Parent } from './components/Parent';
 import { fossilStickerId, Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
@@ -25,12 +25,13 @@ import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/nin
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { BOOMER_STICKER } from './components/Stickers';
-import { OPPONENTS, pickBattle, type DinoPlace } from './battle/dinoBattle';
+import { OPPONENTS, pickBattle, TRAINING_BOT, type DinoPlace } from './battle/dinoBattle';
 import type { NinjaPlace } from './three/ninja';
 import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
 import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
-import { answerRound, introducedLetters, planSession, questionsLeft, roundLength, startRound, type Progress, type Round } from './engine/session';
+import { answerCheck, applyCheck, lettersThrough, startCheck, undoCheck, type Check } from './engine/check';
+import { answerRound, introducedLetters, knewSound, lessonOwed, planSession, questionsLeft, roundLength, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L, startRoundLines } from './lines';
@@ -40,7 +41,7 @@ import './index.css';
 /** What Bip wears when nothing has been bought. */
 const NOT_WEARING = {};
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy' | 'trophies';
+type Screen = 'loading' | 'home' | 'check' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy' | 'trophies';
 /** The battle game a session is played as. */
 type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig' | 'egg';
 
@@ -57,6 +58,12 @@ export default function App() {
   const plan = round?.plan ?? null;
   const [meetIdx, setMeetIdx] = useState(0);
   const [qKey, setQKey] = useState(0);
+  // On the Meet the sound screen: whether the sound's lesson is showing, or still "Do you know this one?".
+  const [teaching, setTeaching] = useState(false);
+  // A sound whose lesson was skipped and whose question was then missed: its lesson, then back to the game.
+  const [lesson, setLesson] = useState<string | null>(null);
+  // The level check being played, and its battle.
+  const [check, setCheck] = useState<Check | null>(null);
   // Every session is one Dino Battle.
   const [opponent, setOpponent] = useState<Opponent>(OPPONENTS[0]);
   const [battle, setBattle] = useState<BattleState>(() => startBattle(OPPONENTS[0]));
@@ -143,6 +150,8 @@ export default function App() {
     setRound(startRound(p));
     startedAt.current = Date.now();
     setMeetIdx(0);
+    setTeaching(false);
+    setLesson(null);
     const { opponent: o, place } = pickBattle(progress.battles, trophies);
     setOpponent(o);
     setDinoPlace(place);
@@ -201,10 +210,58 @@ export default function App() {
     setQKey((k) => k + 1);
     // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.
     if (won || !r.current) return finish(r, base, charged?.meter.supers ?? 0);
-    if (bonus) {
+    const owed = lessonOwed(before, wrongTaps);
+    if (owed) {
+      setLesson(owed);
+      setScreen('meet');
+    } else if (bonus) {
+      setTeaching(false);
       setMeetIdx(r.plan.meet.length - 1);
       setScreen('meet');
     }
+  };
+
+  /** The sound on the Meet the sound screen is done: the next one, or the game. */
+  const metOne = () => {
+    if (!plan) return;
+    if (!lesson && meetIdx + 1 < plan.meet.length) {
+      setMeetIdx(meetIdx + 1);
+      setTeaching(false);
+    } else setScreen('play');
+    setLesson(null);
+  };
+
+  /** The level check, from the grown-ups page: a battle that finds the child's stage. Leaving it early saves nothing. */
+  const beginCheck = () => {
+    const c = progress && startCheck(progress.cards);
+    if (!c) return;
+    enterFullscreen();
+    beep.tap();
+    startRoundLines();
+    setCheck(c);
+    setBattle(startBattle(TRAINING_BOT));
+    setEntered(false);
+    setReward(null);
+    setQKey((k) => k + 1);
+    setScreen('check');
+  };
+
+  const answerLevel = async (_: Outcome, wrongTaps: number) => {
+    if (!check?.current || !progress) return;
+    const c = answerCheck(check, wrongTaps);
+    setCheck(c);
+    setQKey((k) => k + 1);
+    if (c.current) {
+      // How many questions are left is not known, so the hearts only ever shrink toward the last one.
+      setBattle((b) => ({ ...b, opp: Math.max(1, b.opp * 0.88) }));
+      return;
+    }
+    setBattle((b) => ({ ...b, opp: 0, won: true }));
+    // However far the child got, there is a sticker, and stars for the questions as in any battle.
+    const sticker = STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
+    const p = applyCheck(progress, c, new Date().toISOString());
+    changeProgress({ ...p, tray: [...(p.tray ?? []), sticker], stars: p.stars + c.asked });
+    setReward({ stars: c.asked, sticker });
   };
 
   /** A full word hatches a baby: the book is saved at once, so leaving home keeps it. */
@@ -330,12 +387,12 @@ export default function App() {
         <GoalChip progress={progress} />
         <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
-        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery' || screen === 'trophies') && (
+        {(screen === 'play' || screen === 'check' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum' || screen === 'nursery' || screen === 'trophies') && (
           <button
             className="home-btn"
             aria-label="Home"
             onClick={() => {
-              if (screen === 'play' || screen === 'meet') {
+              if (screen === 'play' || screen === 'meet' || (screen === 'check' && !reward)) {
                 stopSpeaking();
                 loadProgress().then(setProgress);
                 setScreen('home');
@@ -386,16 +443,48 @@ export default function App() {
         </main>
       )}
 
-      {screen === 'meet' && plan && (
-        <MeetSound
-          key={plan.meet[meetIdx]}
+      {screen === 'check' && check && (
+        <BattleShell
+          check
+          opponent={TRAINING_BOT}
+          state={battle}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          card={check.current}
+          qKey={qKey}
+          introduced={lettersThrough(check.stage)}
+          onAnswer={answerLevel}
+          onMiss={() => {}}
+          reward={reward}
+          onHome={goHome}
+          onScene={() => {
+            enterFullscreen();
+            goScene();
+          }}
+        />
+      )}
+
+      {screen === 'meet' && plan && !teaching && !lesson && (
+        <TryFirst
+          key={`try ${plan.meet[meetIdx]}`}
           letter={plan.meet[meetIdx]}
+          introduced={introduced}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
+          onKnown={() => {
+            if (roundRef.current) setRound(knewSound(roundRef.current, plan.meet[meetIdx]));
+            metOne();
+          }}
+          onTeach={() => setTeaching(true)}
+        />
+      )}
+      {screen === 'meet' && plan && (teaching || lesson) && (
+        <MeetSound
+          key={lesson ?? plan.meet[meetIdx]}
+          letter={lesson ?? plan.meet[meetIdx]}
           training={meetIdx === 0 && !entered ? (game === 'volcano' ? 'volcano' : game === 'egg' ? 'eggs' : game !== 'train' && game !== 'dig') : false}
           onNext={() => {
             beep.tap();
-            if (meetIdx + 1 < plan.meet.length) setMeetIdx(meetIdx + 1);
-            else setScreen('play');
+            metOne();
           }}
         />
       )}
@@ -562,7 +651,7 @@ export default function App() {
       {screen === 'scene' && <Scene progress={progress} onChange={changeProgress} onShop={goShop} />}
 
       {screen === 'parent' && (
-        <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} />
+        <Parent progress={progress} onChange={setProgress} onClose={() => setScreen('home')} onCheck={beginCheck} onUndoCheck={() => changeProgress(undoCheck(progress))} />
       )}
     </div>
     </WornContext.Provider>

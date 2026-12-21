@@ -7,12 +7,15 @@ import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import { loadBabies, type Babies } from '../egg/babies';
 import { loadOutfits, type Outfits } from '../outfits';
 import { TROPHY_COUNT } from './road';
+import { KNOWN_BOX, loadCheck, type CheckRecord } from './check';
 import {
   applyOutcome,
+  BOX_INTERVAL,
   buildQueue,
   giveUpPlace,
   newCard,
   newSoundsAllowed,
+  newWordsAllowed,
   returnMissed,
   type Card,
   type Outcome,
@@ -64,6 +67,8 @@ export interface Progress {
   trophies?: number;
   /** Reading trophies whose unlocks were revealed, and so can be met. Missing in a save from before the new cast. */
   revealed?: number;
+  /** The last level check, for the grown-ups page and its Undo. Missing until one is finished. */
+  check?: CheckRecord;
 }
 
 export function emptyProgress(): Progress {
@@ -72,7 +77,7 @@ export function emptyProgress(): Progress {
 
 /** Bring saved progress from an older version up to date, keeping everything. */
 export function migrate(
-  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits' | 'trophies' | 'revealed'> & {
+  p: Omit<Progress, 'version' | 'battles' | 'ninja' | 'volcano' | 'digs' | 'babies' | 'outfits' | 'trophies' | 'revealed' | 'check'> & {
     version: number;
     battles?: BattleRecord;
     ninja?: unknown;
@@ -82,9 +87,11 @@ export function migrate(
     outfits?: unknown;
     trophies?: unknown;
     revealed?: unknown;
+    check?: unknown;
   },
 ): Progress {
-  const { ninja, volcano, digs, babies, outfits, trophies, revealed, ...rest } = p;
+  const { ninja, volcano, digs, babies, outfits, trophies, revealed, check, ...rest } = p;
+  const checked = loadCheck(check);
   return {
     ...rest,
     version: 2,
@@ -97,6 +104,7 @@ export function migrate(
     // A backup is restored unchecked: a bad count is dropped, so the road celebrates again from the start.
     ...(typeof trophies === 'number' && trophies >= 0 ? { trophies: Math.min(Math.floor(trophies), TROPHY_COUNT) } : {}),
     ...(typeof revealed === 'number' && revealed >= 0 ? { revealed: Math.min(Math.floor(revealed), TROPHY_COUNT) } : {}),
+    ...(checked ? { check: checked } : {}),
   };
 }
 
@@ -114,7 +122,8 @@ export interface SessionPlan {
 export const SESSION_QUESTIONS = 10;
 /** Pause new sounds while this many introduced sounds are still weak (box 0 or 1). */
 const MAX_WEAK_BEFORE_PAUSE = 3;
-const NEW_WORDS_PER_SESSION = 2;
+/** The most new cards a round plans, so at least 3 of its questions are review. */
+export const MAX_NEW = 7;
 
 export function introducedLetters(cards: Record<string, Card>): Set<string> {
   return new Set(
@@ -164,7 +173,9 @@ export function planSession(progress: Progress, rand: () => number = Math.random
   const readyWords = WORDS_NEWEST_FIRST.filter(
     (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`${wordKind}:${w}`]?.seen,
   );
-  for (const w of readyWords.slice(0, NEW_WORDS_PER_SESSION)) {
+  const missedWords = Object.values(cards).filter((c) => c.kind === wordKind && c.seen && c.box === 0).length;
+  const newWords = Math.min(newWordsAllowed(progress.lastAccuracy, missedWords), MAX_NEW - meet.length);
+  for (const w of readyWords.slice(0, newWords)) {
     const c = cards[`${wordKind}:${w}`] ?? newCard(wordKind, w);
     cards[c.id] = c;
     newIds.push(c.id);
@@ -231,11 +242,24 @@ export interface Round {
    * their first answer made them due: until put right they are due next round.
    */
   owed: Record<string, number>;
+  /** New sounds the child already knew when Bip asked before teaching (sound card ids): their lesson was skipped. */
+  tried: string[];
 }
 
 export function startRound(plan: SessionPlan): Round {
   const [current = null, ...queue] = plan.queue;
-  return { plan, current, queue, asked: 0, limit: SESSION_QUESTIONS, clean: 0, scored: [], soundScored: 0, soundClean: 0, streak: 0, bonus: 0, owed: {} };
+  return { plan, current, queue, asked: 0, limit: SESSION_QUESTIONS, clean: 0, scored: [], soundScored: 0, soundClean: 0, streak: 0, bonus: 0, owed: {}, tried: [] };
+}
+
+/** The child knew a new sound before its lesson. Right again on its question, it counts as known. */
+export function knewSound(r: Round, letter: string): Round {
+  return { ...r, tried: [...r.tried, `sound:${letter}`] };
+}
+
+/** The sound to teach after all: its lesson was skipped, and its question was then missed. */
+export function lessonOwed(r: Round, wrongTaps: number): string | null {
+  const id = r.current?.cardId;
+  return id && wrongTaps > 0 && r.tried.includes(id) && !r.scored.includes(id) ? r.plan.cards[id].target : null;
 }
 
 /** Questions still to ask, the one on screen included. */
@@ -292,6 +316,10 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
       if (outcome === 'clean') soundClean++;
     }
     cards = { ...cards, [id]: applyOutcome(cards[id], outcome, plan.session) };
+    if (outcome === 'clean' && r.tried.includes(id)) {
+      // Known twice over with no lesson: light review, as after the level check.
+      cards = { ...cards, [id]: { ...cards[id], box: KNOWN_BOX, dueSession: plan.session + BOX_INTERVAL[KNOWN_BOX] } };
+    }
     if (wrongTaps === 0) {
       // Right on the first tap, however slow: a slow answer keeps box 0 or 1, which would be due next round.
       const c = cards[id];
@@ -328,7 +356,7 @@ export function answerRound(r: Round, outcome: Outcome, wrongTaps: number): { ro
   const [current = null, ...rest] = queue;
   const next = cards === plan.cards && meet === plan.meet ? plan : { ...plan, cards, meet, bonusFrom };
   return {
-    round: { plan: next, current, queue: rest, asked, limit: r.limit, clean, scored, soundScored, soundClean, streak, bonus, owed },
+    round: { plan: next, current, queue: rest, asked, limit: r.limit, clean, scored, soundScored, soundClean, streak, bonus, owed, tried: r.tried },
     bonus: sound,
   };
 }
