@@ -445,9 +445,29 @@ describe('Volcano run', () => {
     expect(PRAISE.clean).toContain(saying());
   });
 
+  // Source: the power meter plan: Volcano run's third pip is the super jump, and Bip says "Super jump!".
+  it('the third pip: a right first tap says "Super jump!" instead of the praise and fills all three pips', async () => {
+    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} power={2} reward={null} />);
+    await arrive(() => saying() === label(L.huntPrompt('s')));
+    await press(tile(showLetter('s')));
+    expect(saying()).toContain(label(L.superJump()));
+    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 3 of 3');
+  });
+
+  // Source: the power meter plan: a first tap after a wrong tap leaves the meter as it is, with the plain praise.
+  it('an answer after a wrong tap says the plain praise and leaves the pips', async () => {
+    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} power={2} reward={null} />);
+    await arrive(() => saying() === label(L.huntPrompt('s')));
+    const wrong = tiles().find((t) => t.textContent !== showLetter('s'));
+    if (wrong) await press(wrong);
+    await press(tile(showLetter('s')));
+    expect(saying()).not.toContain(label(L.superJump()));
+    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 2 of 3');
+  });
+
   // Intent (the plan's finish: "We made it to the volcano!", then the prize and its treasure line).
   it('the last stream: Bip says "We made it to the volcano!", then the prize shows and names the treasure', async () => {
-    const won = { crossed: 10, streak: 0, won: true };
+    const won = { crossed: 10, won: true };
     await show(
       <StrictMode>
         <VolcanoShell {...volcanoProps} state={won} left={0} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'fire gem' }} />

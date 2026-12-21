@@ -7,7 +7,9 @@ import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import type { Reward } from './BattleShell';
-import { superJumpNext, volcanoSize, type VolcanoState } from './volcano';
+import { PowerMeter } from './PowerMeter';
+import { charge } from './power';
+import { volcanoSize, type VolcanoState } from './volcano';
 import { Backdrop, Confetti, Volcano } from './VolcanoScene';
 
 interface Props {
@@ -16,6 +18,9 @@ interface Props {
   left: number;
   /** Ids of the treasures found, the one just won included. */
   found: string[];
+  /** Pips full in the power meter, and the super jumps this run. */
+  power?: number;
+  supers?: number;
   /** The run already started (coming back from a bonus sound). */
   entered: boolean;
   onEntered: () => void;
@@ -49,6 +54,22 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * The learning engine still picks every question; the answer tiles are the stones.
  */
 export function VolcanoShell(p: Props) {
+  const { power = 0, supers = 0 } = p;
+  // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
+  const powerRef = useRef(power);
+  powerRef.current = power;
+  const [fill, setFill] = useState<number | null>(null);
+  const [glow, setGlow] = useState(false);
+  const glowRef = useRef(false);
+  useEffect(() => {
+    setFill(null);
+  }, [power]);
+  // The app saved the bonus star: the pips empty one by one and the star flies to the count.
+  useEffect(() => {
+    if (!glowRef.current) return;
+    glowRef.current = false;
+    setGlow(false);
+  }, [supers]);
   const box = useRef<HTMLDivElement>(null);
   const bankL = useRef<HTMLDivElement>(null);
   const bankR = useRef<HTMLDivElement>(null);
@@ -196,10 +217,20 @@ export function VolcanoShell(p: Props) {
       setWobbling(true);
       setTimeout(() => setWobbling(false), 600);
     },
-    onRight: (_shown: boolean, tile: { choice: string; index: number }) => {
+    onRight: (_shown: boolean, tile: { choice: string; index: number }, wrongTaps: number) => {
+      // The same rule the app applies when the answer is reported.
+      const c = charge(powerRef.current, wrongTaps);
+      if (c.super) {
+        glowRef.current = true;
+        setGlow(true);
+      } else if (wrongTaps === 0) {
+        setFill(c.power);
+        sfx.pip(c.power);
+      }
       setBusy(true);
       flyStar(pos);
-      attack.current = jump(tile.index, superJumpNext(p.state));
+      attack.current = jump(tile.index, c.super);
+      return c.super ? L.superJump() : undefined;
     },
   };
   const onDone = async (o: Outcome, wrongTaps: number) => {
@@ -218,8 +249,12 @@ export function VolcanoShell(p: Props) {
         <Backdrop />
         <Volcano ref={volcano} size={size} />
         {confetti && <Confetti />}
-        <div className="hud hud-stars" aria-label={`Stars this run: ${p.state.crossed}`}>
-          <span className="hud-name">⭐ {p.state.crossed}</span>
+        <div className="hud hud-stars" aria-label={`Stars this run: ${p.state.crossed + supers}`}>
+          <span className="hud-name">⭐ {p.state.crossed + supers}</span>
+        </div>
+        <div className="hud hud-meter" aria-label="Bip's power">
+          <span className="hud-name">Bip</span>
+          <PowerMeter power={fill ?? power} glow={glow} />
         </div>
         <div className="vol-lava">
           <div className="vol-bank vol-bank-l" ref={bankL} />

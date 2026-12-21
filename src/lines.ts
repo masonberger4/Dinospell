@@ -98,6 +98,7 @@ export const L = {
   superStar: (): Line => ({ text: 'Super star!' }),
   superTrain: (): Line => ({ text: 'Super train!' }),
   superDig: (): Line => ({ text: 'Super dig!' }),
+  superJump: (): Line => ({ text: 'Super jump!' }),
   // Letter train
   trainGo: (): Line => ({ text: 'All aboard the Letter Train! Load the letters to spell each word.' }),
   trainSpell: (): Line => ({ text: "Let's spell..." }),
@@ -252,7 +253,7 @@ export function allLines(): Line[] {
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize(), L.pickGift('present'), L.pickGift('chest'));
   out.push(L.ninjaGo(), L.tryAgain());
-  out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig());
+  out.push(L.superMove(), L.superStar(), L.superTrain(), L.superDig(), L.superJump());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   out.push(L.eggGo(), L.eggTraining(), L.goldenEgg(), L.nursery());
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));

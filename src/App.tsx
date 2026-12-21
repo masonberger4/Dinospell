@@ -137,7 +137,7 @@ export default function App() {
     let bonus: string | null;
     let won: boolean;
     // A right answer on the first tap fills a pip; the third is a super move that saves one bonus star at once.
-    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig';
+    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig' || game === 'volcano';
     const charged = metered ? chargeMeter(meterRef.current, wrongTaps) : null;
     let base = progress;
     if (charged) {
@@ -419,6 +419,8 @@ export default function App() {
           state={volcano}
           left={round ? questionsLeft(round) : 0}
           found={progress.volcano?.found ?? []}
+          power={meter.power}
+          supers={meter.supers}
           entered={entered}
           onEntered={() => setEntered(true)}
           card={card}
