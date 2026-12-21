@@ -317,9 +317,11 @@ export default function App() {
             className="home-btn"
             aria-label="Home"
             onClick={() => {
-              stopSpeaking();
-              if (screen === 'play' || screen === 'meet') loadProgress().then(setProgress);
-              setScreen('home');
+              if (screen === 'play' || screen === 'meet') {
+                stopSpeaking();
+                loadProgress().then(setProgress);
+                setScreen('home');
+              } else goHome(); // the picture, museum, nursery and shop are where a prize's other buttons lead
             }}
           >
             <HomeIcon />

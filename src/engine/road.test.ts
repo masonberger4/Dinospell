@@ -1,5 +1,5 @@
 // Source: the approved "Trophy room plan" (part 1, the reading road): one reading trophy for every
-// 20 sounds and words met in any game, 195 in all; the count celebrated is saved in Progress.trophies;
+// 20 sounds and words met in any game, the last when every one is met; the count celebrated is saved in Progress.trophies;
 // a save without it loads and celebrates once; every new line is in allLines().
 import { describe, expect, it } from 'vitest';
 import { ALL_SOUNDS, ALL_WORDS } from '../content';
@@ -111,10 +111,17 @@ describe('the trophy lines', () => {
       ...Array.from({ length: 9 }, (_, i) => `A reading trophy! You know ${(i + 1) * 20} sounds and words!`),
       'Every sound and every word! You did it!',
       ...Array.from({ length: 9 }, (_, i) => `You already have ${i + 2} reading trophies!`),
-      ...Object.values(ROAD_UNLOCKS).map((u) => L.reveal(u).text),
+      'A new place is coming to Dino Battle: the sunny beach!',
+      'Someone new is coming to Dino Battle: Puff!',
+      'A new place is coming to Ninja Bip: the moonlit castle!',
+      'Someone new is coming to Dino Battle: Glimmer!',
+      'A new place is coming to Dino Battle: the snowy hill!',
+      "A new place is coming to Dino Battle: Boomer's crater!",
+      'Someone new is coming to Dino Battle: Big Boss Boomer!',
     ];
     expect(wanted).toHaveLength(9 + 1 + 9 + 7);
     for (const t of wanted) expect(said.has(t), t).toBe(true);
+    expect(Object.values(ROAD_UNLOCKS).map((u) => L.reveal(u).text)).toEqual(wanted.slice(-7));
     expect(L.trophy(1).text).toBe('A reading trophy! You know 20 sounds and words!');
   });
 });

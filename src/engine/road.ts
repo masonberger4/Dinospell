@@ -6,8 +6,7 @@ export const ROAD_TOTAL = ALL_SOUNDS.length + ALL_WORDS.length;
 
 /**
  * The reading road: one trophy for every 20 sounds and words met, in any game, and the last when every
- * one is met. The plan said 195 in all (38 sounds), but the content has 46 sounds (the four magic e
- * sounds and the doubled letters included) and 157 words, so the last mark follows the content.
+ * one is met: every sound (magic e and doubled letters included) and every word the content lists.
  */
 export const TROPHY_MARKS = [20, 40, 60, 80, 100, 120, 140, 160, 180, ROAD_TOTAL] as const;
 export const TROPHY_COUNT = TROPHY_MARKS.length;

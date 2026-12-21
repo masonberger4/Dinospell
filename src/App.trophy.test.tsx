@@ -97,4 +97,26 @@ describe('the trophy moment', () => {
     expect(host.querySelector('.trophy-moment')).toBeNull();
     expect(byLabel('Play Egg hatch')).not.toBeNull();
   }, 30000);
+
+  it('also opens when the child leaves the prize through My babies and then the header Home', async () => {
+    await act(async () => root.render(<App />));
+    await until(() => byLabel('Play Egg hatch'));
+    act(() => byLabel('Play Egg hatch')!.click());
+    const deadline = Date.now() + 25000;
+    while (!host.querySelector('.golden-prize')) {
+      if (Date.now() > deadline) throw new Error('the round never ended');
+      const next = byLabel('Next');
+      if (next) act(() => next.click());
+      const nextEgg = byLabel('Next egg');
+      const right = host.querySelector<HTMLButtonElement>('button.egg-tile[data-right]:not(.faded)');
+      if (nextEgg) act(() => nextEgg.click());
+      else if (right) act(() => right.click());
+      await tick();
+    }
+    for (let i = 3; i > 0; i--) act(() => byLabel(`Golden egg: tap it ${i} more ${i === 1 ? 'time' : 'times'}`)!.click());
+    await until(() => byLabel('My babies'));
+    act(() => byLabel('My babies')!.click());
+    act(() => byLabel('Home')!.click());
+    expect(host.querySelector('.trophy-moment')).not.toBeNull();
+  }, 30000);
 });

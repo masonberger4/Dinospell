@@ -168,13 +168,13 @@ export function trophyLine(m: TrophyMoment): Line {
 }
 
 const REVEALS: Record<string, string> = {
-  beach: 'A new place! The sunny beach is ready for a battle!',
-  puff: 'Look who is here! It is Puff!',
-  castle: 'A new place! The moonlit castle is ready for a mission!',
-  glimmer: 'Look who is here! It is Glimmer!',
-  snow: 'A new place! The snowy hill is ready for a battle!',
-  crater: "A new place! Boomer's crater is ready for a battle!",
-  boomer: 'Look who is here! It is Big Boss Boomer!',
+  beach: 'A new place is coming to Dino Battle: the sunny beach!',
+  puff: 'Someone new is coming to Dino Battle: Puff!',
+  castle: 'A new place is coming to Ninja Bip: the moonlit castle!',
+  glimmer: 'Someone new is coming to Dino Battle: Glimmer!',
+  snow: 'A new place is coming to Dino Battle: the snowy hill!',
+  crater: "A new place is coming to Dino Battle: Boomer's crater!",
+  boomer: 'Someone new is coming to Dino Battle: Big Boss Boomer!',
 };
 
 /** Right on the first tap, right after one wrong tap, and right after the glow. */
