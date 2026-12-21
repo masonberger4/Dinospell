@@ -26,9 +26,9 @@ interface Props {
   card: Card | null;
   qKey: number;
   introduced: string[];
-  /** Eggs hatched so far this round, and the most it runs: the strip across the top. */
+  /** Eggs hatched so far this round, and the questions it asks now (roundLength): the strip across the top. */
   asked: number;
-  limit: number;
+  total: number;
   /** The babies this round's eggs brought, in order. */
   babies: string[];
   /** Bip's opening words were already said (coming back from a bonus sound). */
@@ -78,8 +78,8 @@ export function EggShell(p: Props) {
 
   return (
     <div className="egg">
-      <div className="egg-strip" role="img" aria-label={`Egg ${Math.min(p.asked + 1, p.limit)} of ${p.limit}, then the golden egg`}>
-        {Array.from({ length: p.limit }, (_, i) => (
+      <div className="egg-strip" role="img" aria-label={`Egg ${Math.min(p.asked + 1, p.total)} of ${p.total}, then the golden egg`}>
+        {Array.from({ length: p.total }, (_, i) => (
           <span key={i} className={`mini-egg ${p.babies[i] ? 'hatched' : i === p.asked && !p.reward ? 'here' : ''}`}>
             {p.babies[i] && <Baby id={p.babies[i]} size={34} shell />}
           </span>

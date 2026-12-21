@@ -228,9 +228,18 @@ export function questionsLeft(r: Round): number {
   return r.queue.length + (r.current ? 1 : 0);
 }
 
+/**
+ * Questions this round asks as it stands: those answered and those still to ask.
+ * Often fewer than `limit`, which is only the most it may grow to; a missed card
+ * or bonus sound that joins adds one.
+ */
+export function roundLength(r: Round): number {
+  return r.asked + questionsLeft(r);
+}
+
 /** No question joins the round any more: a missed card comes back only in place of a planned one. */
 export function closeRound(r: Round): Round {
-  return { ...r, limit: r.asked + questionsLeft(r) };
+  return { ...r, limit: roundLength(r) };
 }
 
 /**

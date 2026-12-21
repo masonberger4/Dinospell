@@ -22,7 +22,7 @@ import { OPPONENTS } from './battle/dinoBattle';
 import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
 import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
-import { answerRound, introducedLetters, planSession, questionsLeft, startRound, type Progress, type Round } from './engine/session';
+import { answerRound, introducedLetters, planSession, questionsLeft, roundLength, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L, startRoundLines } from './lines';
@@ -395,7 +395,7 @@ export default function App() {
           qKey={qKey}
           introduced={introduced}
           asked={round?.asked ?? 0}
-          limit={round?.limit ?? 10}
+          total={round ? roundLength(round) : 0}
           power={meter.power}
           supers={meter.supers}
           entered={entered}
@@ -472,7 +472,7 @@ export default function App() {
           qKey={qKey}
           introduced={introduced}
           asked={round?.asked ?? 0}
-          limit={round?.limit ?? 10}
+          total={round ? roundLength(round) : 0}
           babies={roundBabies}
           entered={entered}
           onEntered={() => setEntered(true)}

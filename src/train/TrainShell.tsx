@@ -21,9 +21,9 @@ interface Props {
   card: Card | null;
   qKey: number;
   introduced: string[];
-  /** Trains that have left, and the most this round runs: the map's stops. */
+  /** Trains that have left, and the questions the round asks now (roundLength): the map's stops. */
   asked: number;
-  limit: number;
+  total: number;
   /** Bip's opening words were already said (coming back from a bonus sound). */
   entered: boolean;
   onEntered: () => void;
@@ -120,9 +120,9 @@ export function TrainShell(p: Props) {
   const sticker = p.reward ? stickerById(p.reward.sticker) : null;
   return (
     <div className="train">
-      <div className="train-map" role="img" aria-label={`Stop ${Math.min(p.asked + 1, p.limit)} of ${p.limit}`}>
+      <div className="train-map" role="img" aria-label={`Stop ${Math.min(p.asked + 1, p.total)} of ${p.total}`}>
         <PowerMeter power={fill ?? power} glow={glow} />
-        {Array.from({ length: p.limit }, (_, i) => (
+        {Array.from({ length: p.total }, (_, i) => (
           <span key={i} className={`stop ${i < p.asked ? 'passed' : i === p.asked ? 'here' : ''}`} />
         ))}
         <span className="station">
