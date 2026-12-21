@@ -154,9 +154,9 @@ describe('a train round', () => {
     expect(ids('mixed')).toContain('read:sat');
   });
 
-  it('opens two new words for spelling by the reading rule: newest stage first', () => {
+  it('opens new words for spelling by the reading rule: newest stage first, as many as the score allows', () => {
     const plan = planSession(progressWith(3), () => 0.5, 'train');
-    expect(Object.keys(plan.cards).filter((id) => id.startsWith('spell:'))).toEqual(['spell:got', 'spell:dog']);
+    expect(Object.keys(plan.cards).filter((id) => id.startsWith('spell:'))).toEqual(['spell:got', 'spell:dog', 'spell:cat', 'spell:kit']);
   });
 
   it('moves only the spelling card of a spelled word', () => {

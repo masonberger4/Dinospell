@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { ALL_SOUNDS, STAGES, showLetter } from '../content';
 import { weakest } from '../engine/scheduler';
+import { CHECK_MAX, metThrough } from '../engine/check';
 import { readingStage, type Progress } from '../engine/session';
 import { needsHomeScreenSteps, SHARE_STEP, shareRoute } from '../fullscreen';
 import { learned, trophies as trophiesOf, TROPHY_COUNT } from '../engine/road';
@@ -14,10 +15,15 @@ export function Parent({
   progress,
   onChange,
   onClose,
+  onCheck,
+  onUndoCheck,
 }: {
   progress: Progress;
   onChange: (p: Progress) => void;
   onClose: () => void;
+  /** Start the level check. */
+  onCheck: () => void;
+  onUndoCheck: () => void;
 }) {
   const file = useRef<HTMLInputElement>(null);
   const cards = Object.values(progress.cards);
@@ -31,6 +37,38 @@ export function Parent({
       </p>
 
       <p>Reading trophies: {trophiesOf(progress.cards)} of {TROPHY_COUNT} ({learned(progress.cards)} sounds and words)</p>
+
+      <h2>Level check</h2>
+      {metThrough(progress.cards) === STAGES.length ? (
+        <p>Every sound and word has been met, so there is nothing left to check.</p>
+      ) : (
+        <>
+          <p>
+            A short battle that finds what your child already knows, so the game can skip ahead. It takes up to {CHECK_MAX}{' '}
+            questions, with no timer. Let your child answer alone: help would place them too high. It never takes progress away.
+          </p>
+          <button className="check-start" onClick={onCheck}>
+            Start the level check
+          </button>
+        </>
+      )}
+      {progress.check && (
+        <div className="check-result">
+          <p>
+            Last check, {new Date(progress.check.date).toLocaleDateString()}: {progress.check.right} of {progress.check.questions} right on the
+            first tap.{' '}
+            {progress.check.stage === 0 ? 'The game carries on from the first sounds.' : `Knows the sounds and words up to stage ${progress.check.stage} of ${STAGES.length}.`}{' '}
+            {Object.keys(progress.check.marked).length} sounds and words were newly marked as known.
+          </p>
+          <button
+            onClick={() => {
+              if (confirm('Undo the level check? Sounds and words it marked go back to how they were, except any practiced since.')) onUndoCheck();
+            }}
+          >
+            Undo the level check
+          </button>
+        </div>
+      )}
 
       <h2>Sounds</h2>
       <div className="grid">

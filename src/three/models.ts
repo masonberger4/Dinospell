@@ -782,4 +782,59 @@ export function boomer(): Rig {
   };
 }
 
-export const MODELS = { rex: rusty, triceratops: clank, raptor: zippy, duckbill: puff, longneck: glimmer, spino: boomer };
+// ------------------------------------------------------------ Tumbles (training bot)
+/** Tumbles, the level check's training bot: a round roly-poly practice robot with a target on its tummy, which rocks and never falls over. */
+export function tumbles(): Rig {
+  const M = robotMats('#f2a83b', '#d98a24', '#8a5520', '#fff1d0');
+  const red = mat('#e4573d');
+  const bulb = mat('#7cffcb', '#38e0a0', 0.5);
+  const root = new T.Group();
+  // It rocks about the ground, so everything hangs from one group at y 0.
+  const rock = grp(root);
+  ball(rock, 1.45, M.plate, 0, 1.45, 0);
+  ball(rock, 1.3, M.dark, 0, 1.12, 0, 1.08, 0.86, 1.08);
+  const head = grp(rock, -0.05, 2.95, 0);
+  rbox(head, 1.5, 1.05, 1.4, 0.45, M.plate);
+  limb(head, [0, 0.5], [0.05, 0.95], 0.05, M.dark);
+  ball(head, 0.16, bulb, 0.05, 1.05, 0);
+  // The target faces the player and the foe.
+  for (const [r, m, out] of [
+    [0.72, M.belly, 0],
+    [0.48, red, 0.05],
+    [0.22, M.belly, 0.1],
+  ] as const) {
+    const t = grp(rock, 0, 1.6, 0);
+    t.rotation.y = -0.75;
+    ball(t, r, m, 0, 0, 1.38 + out, 1, 1, 0.16);
+  }
+  const look = eyes(sideSpots(head, -0.32, 0.08, 0.72, 0.26, M.dark), 0.26, '#3aa0ff', '#b8f0ff', sideBrows(head, -0.34, 0.46, 0.48, 0.5, M.dark));
+  const arms: T.Group[] = [];
+  for (const z of [1.35, -1.35]) {
+    const a = grp(rock, -0.1, 2.0, z);
+    arms.push(a);
+    limb(a, [0, 0], [-0.45, -0.4], 0.13, M.shade);
+    ball(a, 0.28, red, -0.55, -0.48, 0);
+  }
+  finish(root, 1.1);
+  return {
+    root,
+    flash: [M.plate, M.shade, M.dark, M.belly, red],
+    mouth: new T.Vector3(-0.9, 3.1, 0),
+    chest: new T.Vector3(-1.2, 1.75, 0),
+    crown: new T.Vector3(0, 4.3, 0),
+    front: 1.7,
+    face(f) {
+      look.set(f ?? 'normal');
+    },
+    idle(t, fx) {
+      rock.rotation.z = Math.sin(t * 1.9) * 0.07 + Math.sin(fx.walk * Math.PI * 4) * 0.12 - fx.sit * 0.35;
+      rock.rotation.x = Math.sin(t * 1.3) * 0.04;
+      head.rotation.z = Math.sin(t * 1.5) * 0.06 + fx.head + Math.sin(t * 11) * 0.12 * fx.wave;
+      bulb.emissiveIntensity = 0.5 + fx.glow * 1.5;
+      arms.forEach((a, i) => (a.rotation.z = Math.sin(t * 2 + i) * 0.08 - fx.arms * 1.6 - (i ? 0 : fx.wave * (1.8 + Math.sin(t * 13) * 0.5))));
+      look.spin(t);
+    },
+  };
+}
+
+export const MODELS = { tumbler: tumbles, rex: rusty, triceratops: clank, raptor: zippy, duckbill: puff, longneck: glimmer, spino: boomer };
