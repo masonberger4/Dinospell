@@ -5,6 +5,7 @@ import { OPPONENTS } from './battle/dinoBattle';
 import { TREASURES } from './battle/volcano';
 import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
+import { keptBag } from './bag';
 
 export interface Line {
   text: string;
@@ -71,9 +72,6 @@ export const L = {
   blendPrompt: (word: string): Line => ({ text: `Which word says... ${word}?` }),
   word: (word: string): Line => ({ text: `${word}.` }),
   wordSlow: (word: string): Line => ({ text: `${word}.`, slow: true }),
-  praise: (kind: 'clean' | 'tried' | 'shown'): Line => ({
-    text: { clean: 'Yes! Great job!', tried: 'Yes! You kept trying!', shown: 'You got it!' }[kind],
-  }),
   showIt: (): Line => ({ text: 'This one! Tap it.' }),
   start: (): Line => ({ text: "Let's play!" }),
   shop: (): Line => ({ text: 'Welcome to the sticker shop! Tap a sticker to buy it with your stars.' }),
@@ -84,6 +82,8 @@ export const L = {
   // Dino Battle
   training: (): Line => ({ text: "Training time! Let's learn a new sound before the battle." }),
   oppIntro: (name: string): Line => ({ text: `I'm ${name}. Can you beat me?` }),
+  /** From the 4th battle against an opponent: one of its two return lines, in place of oppIntro and battleGo. */
+  oppBack: (id: string, beaten: number): Line => ({ text: OPP_RETURN[id][beaten % 2] }),
   battleGo: (): Line => ({ text: 'Battle time! Tap the right answer to attack!' }),
   victory: (name: string): Line => ({ text: `You beat ${name}! ${name} waves goodbye.` }),
   prize: (): Line => ({ text: 'You won a sticker!' }),
@@ -109,6 +109,8 @@ export const L = {
   bossIn: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? "Grr! Who popped my Gloom Bots? I'm Captain Grumble!" : `Hi-yah! Who popped my ${b.minions}? I'm ${b.name}!`,
   }),
+  /** From the 4th mission against a boss that is not Captain Grumble, in place of bossIn. */
+  bossBack: (b: NinjaBoss): Line => ({ text: `Hi-yah! ${b.name} is back!` }),
   /** The boss came with `hearts` hearts: 5 in a full round, fewer in a short one. */
   bossGo: (b: NinjaBoss, hearts: number): Line => ({
     text: hearts === 5 ? `Five stars will beat ${b.name}!` : `Throw your stars to beat ${b.name}!`,
@@ -134,6 +136,90 @@ export const L = {
   fossilFact: (f: Fossil): Line => ({ text: `${f.name}! ${f.fact}` }),
 };
 
+/** Right on the first tap, right after one wrong tap, and right after the glow. */
+export const PRAISE = {
+  clean: [
+    'Yes! Great job!', "That's right!", 'Yes! You remembered!', 'Great listening!', 'Right on the first try!',
+    'Woohoo! You did it!', "High five! That's it!", 'Wow, you know that one!', 'Yes! Super reading!', 'Awesome job!',
+  ],
+  tried: [
+    'Yes! You kept trying!', 'You found it!', 'Yes! Good thinking!', 'There it is!', "Yes! You didn't give up!",
+    'Way to go! You figured it out!', "That's the one! Good job!", 'Yes! You fixed it!',
+  ],
+  shown: [
+    'You got it!', 'We did it together!', 'Yes! Good teamwork!', 'There you go!', "Yes! Let's remember that one.",
+    'Now you know it!', "We'll see that one again soon!", 'Good job sticking with it!',
+  ],
+} as const;
+
+/** Said in place of the first-tap praise at this many right answers in a row. */
+export const STREAK_LINES: Record<number, string[]> = {
+  3: ['Three in a row!', "That's three in a row! Keep going!"],
+  5: ['Five in a row! High five!', 'Wow! Five in a row!'],
+  7: ['Seven in a row! Amazing!', 'Seven in a row! Super!'],
+  10: ['Ten in a row! Every one right!'],
+};
+
+/** What Dino Battle opponents say when they come back, by opponent id. */
+const OPP_RETURN: Record<string, string[]> = {
+  rusty: ["It's me, Rusty! Ready to play?", "Rusty is back! Let's battle!"],
+  clank: ["Clank, clank! I'm back!", "It's me, Clank! Ready?"],
+  zippy: ['Zippy is back! Zoom zoom!', 'Catch me if you can!'],
+};
+
+/** What an opponent or boss says when a hit does not win, by id. */
+export const REACTIONS: Record<string, string[]> = {
+  rusty: ['Oof! Nice one!', 'Hey, that tickles!', 'Whoa! Wobble wobble!'],
+  clank: ['Clank! Ouch!', 'Oh no, my horns!', 'Clank, clank! You got me!'],
+  zippy: ['Whoa! Too fast!', 'Zip! You got me!', "Hey! I didn't see that!"],
+  grumble: ['Grr! My hat!', 'Grr! Lucky shot!', 'Grumble, grumble!'],
+  stego: ['Eek! You found me!', 'Hey! How did you see me?', 'So sneaky... oops!'],
+  swoop: ['Whoa! My kite wings!', 'Swoop... oops!', "Hey! I'm flying wobbly!"],
+  chomp: ['Hmm! Good move!', 'Ooh! A strong student!', 'Chomp! You are learning fast!'],
+  bonk: ['Bonk! Ow!', 'Boom boom! Ouch!', 'Hey! My drum!'],
+};
+
+const praiseBags = { clean: keptBag(PRAISE.clean), tried: keptBag(PRAISE.tried), shown: keptBag(PRAISE.shown) };
+const streakBags = new Map(Object.entries(STREAK_LINES).map(([n, lines]) => [+n, keptBag(lines)]));
+const reactionBags = new Map(Object.entries(REACTIONS).map(([id, lines]) => [id, keptBag(lines)]));
+
+/** Right answers in a row with no wrong tap this round. Meet the sound never touches it. */
+let streak = 0;
+let lastReacted = false;
+
+/** A round starts: the streak and the reaction pacing begin again. The bags carry on. */
+export function startRoundLines() {
+  streak = 0;
+  lastReacted = false;
+}
+
+/** The praise for a right answer. A wrong tap before it ends the streak. */
+export function nextPraise(wrongTaps: number, shown: boolean, rand = Math.random): Line {
+  streak = wrongTaps || shown ? 0 : streak + 1;
+  if (shown) return { text: praiseBags.shown(rand) };
+  if (wrongTaps) return { text: praiseBags.tried(rand) };
+  const bag = streakBags.get(streak);
+  return { text: bag ? bag(rand) : praiseBags.clean(rand) };
+}
+
+/** How often a hit that does not win gets a reaction: about 1 in 3, and never two hits in a row. */
+export const REACTION_CHANCE = 1 / 3;
+
+/** What the character `id` says about this hit, or null when the hit stays quiet. */
+export function nextReaction(id: string, rand = Math.random): Line | null {
+  const bag = reactionBags.get(id);
+  if (!bag) return null;
+  if (lastReacted || rand() >= REACTION_CHANCE) {
+    lastReacted = false;
+    return null;
+  }
+  lastReacted = true;
+  return { text: bag(rand) };
+}
+
+/** From this many wins against a character on, its opening is short. */
+export const SHORT_OPENING_AFTER = 3;
+
 /** Max stars in one session that get a recorded finish line. */
 export const MAX_STARS_LINE = 40;
 
@@ -146,7 +232,11 @@ export function allLines(): Line[] {
     if (pair) out.push(L.magicDemo(letter), L.shortLong(letter), L.word(pair[0]), L.word(pair[1]));
   }
   for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
-  out.push(L.bonus(), L.meetTap(), L.praise('clean'), L.praise('tried'), L.praise('shown'), L.showIt(), L.start());
+  out.push(L.bonus(), L.meetTap(), L.showIt(), L.start());
+  for (const texts of [...Object.values(PRAISE), ...Object.values(STREAK_LINES), ...Object.values(REACTIONS), ...Object.values(OPP_RETURN)]) {
+    for (const text of texts) out.push({ text });
+  }
+  for (const b of NINJA_BOSSES) if (b.id !== 'grumble') out.push(L.bossBack(b));
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize(), L.pickGift('present'), L.pickGift('chest'));
   out.push(L.ninjaGo(), L.tryAgain());

@@ -77,3 +77,7 @@ python scripts/check_sounds.py                             # held length, stop t
 ```
 
 A question never shows two choices that make the same sound (s and ss, f and ff, c k and ck): tiles that share a clip in `src/content.ts` are kept apart by the pickers in `src/choices.ts`, and a question shows fewer tiles rather than a twin.
+
+## What Bip says
+
+Praise comes from three bags kept while the game is open (a right first tap, a right tap after one wrong tap, a right tap after the glow): every line plays once before any repeats, and a refilled bag never starts with the line just said. At 3, 5, 7 and 10 right answers in a row with no wrong tap in the round, a streak line replaces the first-tap praise. A Dino Battle opponent or Ninja Bip boss reacts to about 1 hit in 3 that does not win (never two in a row), said first in the next question's prompt; minions stay silent. From the 4th battle against a character the opening is short. All lines are in `src/lines.ts`; `scripts/make_voice.py` stops with an error naming any clip that comes out silent.

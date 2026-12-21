@@ -8,7 +8,7 @@ import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
 import type { ArenaHandle, Move } from '../three/views';
 import { beep, say, sfx, stopSpeaking } from '../audio';
-import { L } from '../lines';
+import { L, SHORT_OPENING_AFTER, nextReaction, type Line } from '../lines';
 import { BIP_HEARTS, type BattleState, type Opponent } from './battle';
 import { nextAttack } from './attacks';
 import { Hearts } from './Hearts';
@@ -25,6 +25,8 @@ interface Props {
   opponent: Opponent;
   state: BattleState;
   /** The opponent already stomped in (coming back from a bonus sound mid-battle). */
+  /** Times this opponent was beaten before: from the 4th battle its opening is short. */
+  beaten?: number;
   entered: boolean;
   onEntered: () => void;
   card: Card | null;
@@ -64,6 +66,10 @@ export function BattleShell(p: Props) {
   /** A tap ended the opening talk. */
   const introCut = useRef(false);
   const entered = useRef(p.entered);
+  const beaten = p.beaten ?? 0;
+  const returning = beaten >= SHORT_OPENING_AFTER;
+  /** The opponent's reaction to the last hit, said at the start of the next question. */
+  const reaction = useRef<Line | null>(null);
   const finishIntro = () => {
     if (entered.current) return;
     entered.current = true;
@@ -105,16 +111,16 @@ export function BattleShell(p: Props) {
         setTimeout(sfx.stomp, 300);
         await arena.current.intro();
         if (!live || introCut.current) return;
-        await say(L.oppIntro(p.opponent.name));
+        await say(returning ? L.oppBack(p.opponent.id, beaten) : L.oppIntro(p.opponent.name));
         if (!live || introCut.current) return;
-        await say(L.battleGo());
+        if (!returning) await say(L.battleGo());
         if (live && !introCut.current) finishIntro();
       })
       .catch(async () => {
         if (!live) return;
         setFlat(true);
         if (!p.entered) {
-          await say(L.oppIntro(p.opponent.name));
+          await say(returning ? L.oppBack(p.opponent.id, beaten) : L.oppIntro(p.opponent.name));
           if (live && !introCut.current) finishIntro();
         }
       });
@@ -160,6 +166,11 @@ export function BattleShell(p: Props) {
   const card = p.card;
   const battle = {
     onMood,
+    takeReaction: () => {
+      const r = reaction.current;
+      reaction.current = null;
+      return r;
+    },
     onTap: () => {
       introCut.current = true;
       finishIntro();
@@ -175,6 +186,8 @@ export function BattleShell(p: Props) {
       // The same rule the app applies when the answer is reported.
       const c = charge(powerRef.current, wrongTaps);
       // A super is not drawn from the bag, so it does not use up an attack.
+      // A hit that wins leaves no next question, so its reaction is never said.
+      reaction.current = nextReaction(p.opponent.id);
       const move: Move = c.super ? 'super' : shown ? 'team' : nextAttack();
       if (c.super) {
         glowRef.current = true;

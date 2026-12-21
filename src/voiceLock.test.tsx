@@ -12,7 +12,7 @@ import { act, StrictMode, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Line, Speech } from './lines';
-import { L } from './lines';
+import { L, PRAISE, REACTIONS, startRoundLines } from './lines';
 import { blendClip, showLetter } from './content';
 import { NINJA_BOSSES } from './battle/ninjaBosses';
 import type { Card } from './engine/scheduler';
@@ -84,6 +84,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  startRoundLines();
   arena.webgl = false;
   arena.built = 0;
   voice.talking.length = 0;
@@ -178,7 +179,7 @@ describe('Sound hunt and Blend it (both battles)', () => {
     await press(tile(showLetter('s')));
     await press(tile(showLetter('s')));
     expect(beep.yes).toHaveBeenCalledTimes(1);
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
     await finishLine();
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -245,7 +246,7 @@ describe('Dino Battle', () => {
     );
     await press(tile(showLetter('s')));
     expect(beep.yes).toHaveBeenCalled();
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
     expect(onEntered).toHaveBeenCalledTimes(1);
   });
 
@@ -260,7 +261,7 @@ describe('Dino Battle', () => {
     );
     expect(full(1)).toBe(true);
     await press(tile(showLetter('s')));
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
     expect(full(2)).toBe(true);
     await show(
       <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', 't')} qKey={1} power={2}
@@ -281,7 +282,7 @@ describe('Dino Battle', () => {
     await press(otherTile(showLetter('s')));
     await press(tile(showLetter('s')));
     expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 2 of 3');
-    expect(saying()).toBe(label(L.praise('tried')));
+    expect(PRAISE.tried).toContain(saying());
   });
 
   it('control: the question is asked once the hello ends', async () => {
@@ -292,6 +293,48 @@ describe('Dino Battle', () => {
     );
     await finishLine();
     expect(saying()).toBe(label(L.huntPrompt('s')));
+  });
+
+  // Intent (the approved Bip lines plan): from the 4th battle against an opponent, one return line
+  // takes the place of its introduction and "Battle time!".
+  it('from the 4th battle: one return line, then the question', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} beaten={3} state={startBattle(o)} entered={false} onEntered={vi.fn()} card={card('sound', 's')} qKey={0}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    expect(saying()).toBe(label(L.oppBack(o.id, 3)));
+    await finishLine();
+    expect(saying()).toBe(label(L.huntPrompt('s')));
+  });
+
+  it('the 3rd battle still has the full opening', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} beaten={2} state={startBattle(o)} entered={false} onEntered={vi.fn()} card={card('sound', 's')} qKey={0}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    expect(saying()).toBe(label(L.oppIntro(o.name)));
+  });
+
+  // Intent (the approved Bip lines plan): a hit that does not win sometimes gets a reaction,
+  // said first in the next question's prompt, so a tap cuts it.
+  it('a reaction comes first in the next question, in one line with it', async () => {
+    const o = OPPONENTS[0];
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const shell = (key: number, target: string) => (
+      <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', target)} qKey={key}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />
+    );
+    await show(shell(0, 's'));
+    await press(tile(showLetter('s')));
+    await finishLine();
+    await act(async () => new Promise((r) => setTimeout(r, 700)));
+    voice.log.length = 0;
+    await show(shell(1, 't'));
+    random.mockRestore();
+    const said = voice.log[0];
+    expect(REACTIONS.rusty.some((r) => said === `say: ${label([{ text: r }, ...[L.huntPrompt('t')].flat()])}`), said).toBe(true);
   });
 
   it('while Bip talks: Done and My picture are there while Bip says "You beat ..."', async () => {
@@ -389,7 +432,7 @@ describe('Volcano run', () => {
     expect(saying()).toBe(label(L.volcanoGo()));
     await press(tile(showLetter('s')));
     expect(beep.yes).toHaveBeenCalled();
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
   });
 
   it('while Bip talks: a stone tapped while he asks counts and cuts his question short', async () => {
@@ -399,7 +442,7 @@ describe('Volcano run', () => {
     await press(tile(showLetter('s')));
     expect(beep.yes).toHaveBeenCalled();
     expect(voice.log).toContain(`cut short: ${label(L.huntPrompt('s'))}`);
-    expect(saying()).toBe(label(L.praise('clean')));
+    expect(PRAISE.clean).toContain(saying());
   });
 
   // Intent (the plan's finish: "We made it to the volcano!", then the prize and its treasure line).
@@ -467,6 +510,36 @@ describe('Ninja Bip', () => {
       `say: ${label(L.bossGo(grumble, 5))}`,
       `say: ${label(L.blendPrompt('sat'))}`,
     ]);
+  });
+
+  // Intent (the approved Bip lines plan): from the 4th mission, no "Tap the right answer" and
+  // no "Throw your stars"; the four newer bosses say they are back, Captain Grumble's words stay.
+  it('from the 4th mission: the newer boss says he is back, and the question follows at once', async () => {
+    const stego = NINJA_BOSSES[1];
+    const bots = startNinja();
+    const props = { ...ninjaProps, boss: stego, beaten: 3 };
+    await show(<NinjaShell {...props} state={bots} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    await finishLine();
+    voice.log.length = 0;
+    const boss = { ...bots, phase: 'boss' as const, popped: 5, boss: 5, bossMax: 5 };
+    await show(<NinjaShell {...props} state={boss} entered card={card('read', 'sat')} qKey={1} reward={null} />);
+    await finishLine();
+    await finishLine();
+    expect(voice.log).toEqual([`say: ${label(L.bossBack(stego))}`, `say: ${label(L.blendPrompt('sat'))}`]);
+  });
+
+  it('from the 4th mission: Captain Grumble still says his own words', async () => {
+    const grumble = NINJA_BOSSES[0];
+    const bots = startNinja();
+    const props = { ...ninjaProps, beaten: 5 };
+    await show(<NinjaShell {...props} state={bots} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    await finishLine();
+    voice.log.length = 0;
+    const boss = { ...bots, phase: 'boss' as const, popped: 5, boss: 5, bossMax: 5 };
+    await show(<NinjaShell {...props} state={boss} entered card={card('read', 'sat')} qKey={1} reward={null} />);
+    await finishLine();
+    await finishLine();
+    expect(voice.log).toEqual([`say: ${label(L.bossIn(grumble))}`, `say: ${label(L.blendPrompt('sat'))}`]);
   });
 
   it('while Bip talks: Done and My picture are there while Captain Grumble says "I\'ll be back!"', async () => {

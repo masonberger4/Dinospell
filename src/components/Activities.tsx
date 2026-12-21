@@ -3,7 +3,7 @@ import { soundOf, graphemes, blendClip, letterParts, showLetter } from '../conte
 import { blendDistractors, huntChoices, huntPartner, longOf, shuffle } from '../choices';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say, stopSpeaking } from '../audio';
-import { L, type Speech } from '../lines';
+import { L, nextPraise, type Line, type Speech } from '../lines';
 import { Bip, type Mood } from './Bip';
 
 /** "Meet the sound": introduce a new letter-sound with its picture cue. */
@@ -118,7 +118,7 @@ interface QuestionProps {
   /** The answer's outcome, and how many wrong taps came before the right one. */
   onDone: (outcome: Outcome, wrongTaps: number) => void;
   /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
-  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean, tile: { choice: string; index: number }, wrongTaps: number) => Speech | void; onTap?: () => void };
+  battle?: { onMood: (m: Mood) => void; onMiss: () => void; /** The opponent's reaction to the last hit, said once ahead of the next question. */ takeReaction?: () => Line | null; onRight: (shown: boolean, tile: { choice: string; index: number }, wrongTaps: number) => Speech | void; onTap?: () => void };
   /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
   muted?: boolean;
   /**
@@ -134,7 +134,7 @@ interface QuestionProps {
  * A tap counts at any time, even while Bip talks: it cuts his line short.
  */
 function useLadder(
-  prompt: () => Promise<void>,
+  prompt: () => Speech,
   /** `stale()` turns true once a later tap has replaced this hint. */
   hint: (stale: () => boolean) => Promise<void>,
   onDone: QuestionProps['onDone'],
@@ -179,7 +179,9 @@ function useLadder(
     if (muted || tapped.current) return;
     asked.current = true;
     let live = true;
-    prompt().then(() => {
+    const reaction = battle?.takeReaction?.();
+    const asking = prompt();
+    say(reaction ? [reaction, ...[asking].flat()] : asking).then(() => {
       // A tap that cut the prompt short has already set the mood.
       if (!live || tapped.current) return;
       setMood('think');
@@ -207,7 +209,7 @@ function useLadder(
       // A super move says its own line in place of the praise.
       const superLine = battle?.onRight(shown, tile, wrongTaps);
       const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current, slowIsHint);
-      const praise = L.praise(shown ? 'shown' : wrongTaps ? 'tried' : 'clean');
+      const praise = nextPraise(wrongTaps, shown);
       await say(superLine || praise);
       // In Sound hunt a slow right answer is a hint for the boxes; only a wrong tap brings the card back.
       onDone(outcome, wrongTaps);
@@ -241,7 +243,7 @@ export function SoundHunt({ card, introduced, onDone, battle, muted, buried }: Q
   const partner = huntPartner(target, introduced);
   const [choices] = useState(() => huntChoices(target, introduced));
   const ladder = useLadder(
-    () => say(L.huntPrompt(target)),
+    () => L.huntPrompt(target),
     // With a short/long partner on screen, the hint plays the two sounds side by side.
     () => say(partner && long ? [L.huntHint(target), L.shortLong(long)].flat() : L.huntHint(target)),
     onDone,
@@ -285,7 +287,7 @@ export function BlendIt({ card, introduced, onDone, battle, muted, buried }: Que
     setLit(-1);
     await say(L.wordSlow(word));
   };
-  const ladder = useLadder(() => say(L.blendPrompt(word)), soundOut, onDone, battle, { muted, slowIsHint: false, buried, repeat: () => say(L.word(word)) });
+  const ladder = useLadder(() => L.blendPrompt(word), soundOut, onDone, battle, { muted, slowIsHint: false, buried, repeat: () => say(L.word(word)) });
   return (
     <div className="activity">
       {!battle && <Bip mood={ladder.mood} size={170} />}
