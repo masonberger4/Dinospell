@@ -41,7 +41,7 @@ vi.mock('./audio', () => {
         voice.talking.push({ text, end: resolve });
       }),
   );
-  const names = ['zap', 'whoosh', 'roar', 'hit', 'boing', 'shield', 'stomp', 'sparkle', 'chomp', 'pew', 'rocket', 'charge', 'freeze', 'boom', 'pop', 'click', 'spring', 'thunder'];
+  const names = ['zap', 'whoosh', 'roar', 'hit', 'boing', 'shield', 'stomp', 'sparkle', 'chomp', 'pew', 'rocket', 'charge', 'freeze', 'boom', 'pop', 'click', 'spring', 'thunder', 'pip'];
   return {
     say,
     stopSpeaking: vi.fn(),
@@ -249,6 +249,41 @@ describe('Dino Battle', () => {
     expect(onEntered).toHaveBeenCalledTimes(1);
   });
 
+  // Source: the power meter plan: the third pip's answer is a super move, and Bip says "Super move!" in place of the praise.
+  it('the third pip: a right first tap says "Super move!" instead of the praise, and the pips fill from the first', async () => {
+    const o = OPPONENTS[0];
+    const full = (power: number) =>
+      host.querySelector('.power')?.getAttribute('aria-label') === `Power ${power} of 3`;
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', 's')} qKey={0} power={1}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    expect(full(1)).toBe(true);
+    await press(tile(showLetter('s')));
+    expect(saying()).toBe(label(L.praise('clean')));
+    expect(full(2)).toBe(true);
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', 't')} qKey={1} power={2}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    voice.log.length = 0;
+    await press(tile(showLetter('t')));
+    expect(saying()).toContain(label(L.superMove()));
+    expect(full(3)).toBe(true);
+  });
+
+  it('a wrong tap before the right one leaves the pips and the praise as they are', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} state={startBattle(o)} entered onEntered={vi.fn()} card={card('sound', 's')} qKey={0} power={2}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={null} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    await press(otherTile(showLetter('s')));
+    await press(tile(showLetter('s')));
+    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 2 of 3');
+    expect(saying()).toBe(label(L.praise('tried')));
+  });
+
   it('control: the question is asked once the hello ends', async () => {
     const o = OPPONENTS[0];
     await show(
@@ -394,6 +429,14 @@ describe('Ninja Bip', () => {
     await show(<NinjaShell {...ninjaProps} state={startNinja()} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
     expect(saying()).toBe(label(L.ninjaIntro(NINJA_BOSSES[0])));
     expect(tiles().length).toBeGreaterThan(0);
+  });
+
+  // Source: the power meter plan: Ninja Bip's third pip throws a super star, and Bip says "Super star!".
+  it('the third pip: a right first tap says "Super star!" instead of the praise', async () => {
+    await show(<NinjaShell {...ninjaProps} state={startNinja()} entered card={card('sound', 's')} qKey={0} power={2} reward={null} />);
+    await press(tile(showLetter('s')));
+    expect(saying()).toContain(label(L.superStar()));
+    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 3 of 3');
   });
 
   it('while Bip talks: an answer can be pressed while Captain Grumble flies in', async () => {

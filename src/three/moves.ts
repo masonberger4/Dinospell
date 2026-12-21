@@ -206,7 +206,7 @@ function miniRocket(k: Kit, color: string): T.Group {
 
 const RAINBOW = ['#ff4d6d', '#ffa53b', '#ffe14d', '#5ee07a', '#4dc3ff', '#9a7bff'];
 
-export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
+export const MOVES: Record<AttackId | 'team' | 'super', (k: Kit) => Promise<void>> = {
   // ------------------------------------------------------------------ lasers
   async zap(k) {
     const p = k.B.play('zap');
@@ -223,10 +223,10 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
     const p = k.B.play('zap');
     sfx.zap();
     await k.wait(0.18);
-    k.beam(k.mouth(), k.chest(), '#ffd84d', 0.13, 0.4);
+    k.beam(k.mouth(), k.chest(), '#eef3f8', 0.13, 0.4);
     await k.wait(0.12);
     sfx.hit();
-    k.hit('#ffd84d', 10);
+    k.hit('#eef3f8', 10);
     await p;
   },
 
@@ -307,6 +307,51 @@ export const MOVES: Record<AttackId | 'team', (k: Kit) => Promise<void>> = {
       await k.wait(0.14);
     }
     await Promise.all(shots);
+    await p;
+  },
+
+  /**
+   * The power meter's third pip: Mega Charge Beam in gold, a longer charge, a
+   * beam twice as wide with a white core, and a bigger hit with gold star sparks.
+   */
+  async super(k) {
+    const GOLD = '#ffc94d';
+    const p = k.B.pose(2.4, (q, r, fx) => {
+      const charge = span(q, 0, 0.5);
+      const kick = Math.sin(Math.PI * span(q, 0.5, 0.8));
+      fx.jaw = charge > 0 && q < 0.85 ? 1.6 : 0;
+      fx.head = -0.14 * Math.sin(Math.PI * span(q, 0, 0.85));
+      k.B.squash(r, 0.5 * charge * (1 - span(q, 0.5, 0.55)) - 0.32 * kick);
+      toward(k, r, -0.6 * kick);
+      r.position.x += Math.sin(q * 90) * 0.025 * (q < 0.5 ? charge : 0);
+    });
+    sfx.charge();
+    const ball = new T.Mesh(new T.SphereGeometry(1, 20, 14), k.glowMat(GOLD, 0.65));
+    ball.add(new T.Mesh(new T.SphereGeometry(0.6, 16, 10), flat('#ffffff')));
+    const pull = new T.Mesh(new T.TorusGeometry(1, 0.05, 6, 32), k.glowMat('#fff0b8', 0.85));
+    k.fx(1.2, ball, (q) => {
+      ball.position.copy(k.mouth());
+      ball.scale.setScalar(0.05 + 0.6 * q + Math.sin(q * 40) * 0.04);
+    });
+    k.fx(1.2, pull, (q) => {
+      pull.position.copy(k.mouth());
+      pull.lookAt(k.chest());
+      pull.scale.setScalar(2.6 * (1 - ((q * 3) % 1)));
+    });
+    k.wait(0.6).then(() => k.sparks(k.mouth(), GOLD, 8, 2));
+    await k.wait(1.2);
+    sfx.zap();
+    sfx.boom();
+    const tgt = k.chest();
+    k.beam(k.mouth(), tgt, GOLD, 1.0, 0.85);
+    k.beam(k.mouth(), tgt, '#ffffff', 0.4, 0.85);
+    k.ring(k.mouth(), tgt, '#fff0b8', 0.5);
+    await k.wait(0.3);
+    sfx.hit();
+    k.hit(GOLD, 40);
+    k.sparks(tgt, GOLD, 24, 7);
+    k.sparks(tgt, '#ffffff', 10, 5);
+    k.wait(0.15).then(sfx.sparkle);
     await p;
   },
 

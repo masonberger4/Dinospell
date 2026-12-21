@@ -26,7 +26,7 @@ vi.mock('../audio', () => {
     }),
     stopSpeaking: vi.fn(),
     beep: { tap: vi.fn(), yes: vi.fn(), oops: vi.fn(), win: vi.fn() },
-    sfx: { clank: vi.fn(), chug: vi.fn(), whistle: vi.fn(), sparkle: vi.fn(), spring: vi.fn(), pop: vi.fn() },
+    sfx: { clank: vi.fn(), chug: vi.fn(), whistle: vi.fn(), sparkle: vi.fn(), spring: vi.fn(), pop: vi.fn(), pip: vi.fn(), charge: vi.fn() },
   };
 });
 
@@ -47,7 +47,7 @@ afterEach(() => {
   host.remove();
 });
 
-const render = (target: string, kind: 'spell' | 'sound' = 'spell') =>
+const render = (target: string, kind: 'spell' | 'sound' = 'spell', power = 0) =>
   act(() =>
     root.render(
       <TrainShell
@@ -56,6 +56,7 @@ const render = (target: string, kind: 'spell' | 'sound' = 'spell') =>
         introduced={introduced}
         asked={0}
         limit={10}
+        power={power}
         entered
         onEntered={() => {}}
         onAnswer={onAnswer}
@@ -173,5 +174,38 @@ describe('the sticker station, with no tap', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// Source: the power meter plan: a train loaded with no wrong car fills a pip; the third pip turns the
+// train gold, Bip says "Super train!", and a wrong car leaves the meter as it is.
+describe('the power meter', () => {
+  const meter = () => host.querySelector('.power')?.getAttribute('aria-label');
+
+  it('fills a pip for a train loaded with no wrong car', async () => {
+    render('t', 'sound', 1);
+    expect(meter()).toBe('Power 1 of 3');
+    tap(crate('t'));
+    expect(meter()).toBe('Power 2 of 3');
+    await settle(2600);
+    expect(voice.log).not.toContain('Super train!');
+  });
+
+  it('makes the third a gold super train that says "Super train!"', async () => {
+    render('t', 'sound', 2);
+    tap(crate('t'));
+    expect(host.querySelector('.train-play')?.classList.contains('gold')).toBe(true);
+    await settle(2600);
+    expect(voice.log).toContain('Super train!');
+    expect(onAnswer).toHaveBeenCalledWith('clean', 0);
+  });
+
+  it('leaves the meter as it is after a wrong car', async () => {
+    render('t', 'sound', 2);
+    tap(crates().find((c) => c.textContent !== 't')!);
+    tap(crate('t'));
+    expect(meter()).toBe('Power 2 of 3');
+    await settle(2600);
+    expect(voice.log).not.toContain('Super train!');
   });
 });

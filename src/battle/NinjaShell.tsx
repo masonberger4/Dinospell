@@ -14,6 +14,8 @@ import type { NinjaState } from './ninja';
 import type { NinjaBoss } from './ninjaBosses';
 import type { Reward } from './BattleShell';
 import { Hearts } from './Hearts';
+import { PowerMeter } from './PowerMeter';
+import { charge } from './power';
 import { bumpLagMs } from '../three/look';
 
 interface Props {
@@ -30,6 +32,9 @@ interface Props {
   introduced: string[];
   onAnswer: (o: Outcome, wrongTaps: number) => void;
   onMiss: () => void;
+  /** Pips full in the power meter, and the super stars thrown this round. */
+  power?: number;
+  supers?: number;
   reward: Reward | null;
   onHome: () => void;
   onScene: () => void;
@@ -44,6 +49,7 @@ const loadNinja = () => import('../three/ninja');
  * stars and bumps.
  */
 export function NinjaShell(p: Props) {
+  const { power = 0, supers = 0 } = p;
   const el = useRef<HTMLDivElement>(null);
   const stage = useRef<NinjaHandle | null>(null);
   const [flat, setFlat] = useState(false);
@@ -72,6 +78,23 @@ export function NinjaShell(p: Props) {
   const live = useRef(true);
   const s = p.state;
   const shieldRef = useRef(s.shield);
+  // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
+  const powerRef = useRef(power);
+  powerRef.current = power;
+  const [fill, setFill] = useState<number | null>(null);
+  const [glow, setGlow] = useState(false);
+  const [flyStar, setFlyStar] = useState(false);
+  const glowRef = useRef(false);
+  useEffect(() => {
+    setFill(null);
+  }, [power]);
+  // The app saved the bonus star: the meter empties one pip at a time and the star flies to the count.
+  useEffect(() => {
+    if (!glowRef.current) return;
+    glowRef.current = false;
+    setGlow(false);
+    setFlyStar(true);
+  }, [supers]);
   // Another minion waits behind this one unless the boss comes after
   // this question: when the questions after it are no more than the bots popped by then.
   const moreRef = useRef(p.left > s.popped + 1);
@@ -215,11 +238,26 @@ export function NinjaShell(p: Props) {
       stage.current?.bump(shieldRef.current);
       p.onMiss();
     },
-    onRight: (shown: boolean) => {
+    onRight: (shown: boolean, _tile: unknown, wrongTaps: number) => {
+      // The same rule the app applies when the answer is reported.
+      const c = charge(powerRef.current, wrongTaps);
+      if (c.super) {
+        glowRef.current = true;
+        setGlow(true);
+        sfx.charge();
+        setTimeout(sfx.boom, 760);
+        setTimeout(sfx.sparkle, 820);
+      } else {
+        sfx.whoosh();
+        setTimeout(sfx.hit, 560);
+        if (wrongTaps === 0) {
+          setFill(c.power);
+          sfx.pip(c.power);
+        }
+      }
       setBusy(true);
-      sfx.whoosh();
-      setTimeout(sfx.hit, 560);
-      attack.current = stage.current?.throwStar(shown) ?? new Promise((r) => setTimeout(r, 600));
+      attack.current = stage.current?.throwStar(shown, c.super) ?? new Promise((r) => setTimeout(r, c.super ? 1200 : 600));
+      return c.super ? L.superStar() : undefined;
     },
   };
   const onDone = async (o: Outcome, wrongTaps: number) => {
@@ -255,9 +293,17 @@ export function NinjaShell(p: Props) {
         </div>
         <div className="hud hud-bip" aria-label={`Bip: ${s.bip} hearts`}>
           <span className="hud-name">Ninja Bip {s.shield && <span className="shield-mark" title="Shield up"><ShieldIcon /></span>}</span>
-          <Hearts n={s.bip} max={BIP_HEARTS} lagMs={bumpLagMs()} />
+          <div className="hud-row">
+            <Hearts n={s.bip} max={BIP_HEARTS} lagMs={bumpLagMs()} />
+            <PowerMeter power={fill ?? power} glow={glow} />
+          </div>
         </div>
       </div>
+      {flyStar && (
+        <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
+          ⭐ +1
+        </span>
+      )}
       <div className={`battle-panel ${busy ? 'busy' : ''}`}>
         {card && !s.won && (
           card.kind === 'sound' ? (

@@ -14,6 +14,7 @@ import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss 
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
 import { dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
+import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
 import { answerRound, introducedLetters, planSession, questionsLeft, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
@@ -59,6 +60,14 @@ export default function App() {
     volcanoRef.current = v;
     setVolcanoState(v);
   };
+  // The power meter of the battle, mission or train being played. It lives here, beside each
+  // game's state, so it lasts through a bonus sound's Meet the sound screen; each round starts empty.
+  const [meter, setMeterState] = useState<Meter>(emptyMeter);
+  const meterRef = useRef(meter);
+  const setMeter = (m: Meter) => {
+    meterRef.current = m;
+    setMeterState(m);
+  };
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
   const startedAt = useRef(0);
@@ -75,6 +84,7 @@ export default function App() {
     setGame(g);
     setNinja(startNinja());
     setVolcano(startVolcano());
+    setMeter(emptyMeter());
     setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
@@ -96,6 +106,17 @@ export default function App() {
     let r: Round;
     let bonus: string | null;
     let won: boolean;
+    // A right answer on the first tap fills a pip; the third is a super move that saves one bonus star at once.
+    const metered = game === 'dino' || game === 'ninja' || game === 'train';
+    const charged = metered ? chargeMeter(meterRef.current, wrongTaps) : null;
+    let base = progress;
+    if (charged) {
+      setMeter(charged.meter);
+      if (charged.super) {
+        base = { ...progress, stars: progress.stars + 1 };
+        setProgress(base);
+      }
+    }
     if (game === 'train') {
       // A train that leaves is the round's next question: it has no hearts to lose.
       ({ round: r, bonus } = answerRound(before, outcome, wrongTaps));
@@ -116,19 +137,19 @@ export default function App() {
       ({ round: r, bonus } = t);
       won = t.state.won;
     }
-    if (r.plan.cards !== before.plan.cards) saveProgress({ ...progress, cards: r.plan.cards });
+    if (r.plan.cards !== before.plan.cards || base !== progress) saveProgress({ ...base, cards: r.plan.cards });
     setRound(r);
     setQKey((k) => k + 1);
     // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.
-    if (won || !r.current) return finish(r);
+    if (won || !r.current) return finish(r, base, charged?.meter.supers ?? 0);
     if (bonus) {
       setMeetIdx(r.plan.meet.length - 1);
       setScreen('meet');
     }
   };
 
-  const finish = async (r: Round) => {
-    if (!progress) return;
+  /** `progress` with this round's bonus stars already saved, and the super moves made. */
+  const finish = async (r: Round, progress: Progress, supers: number) => {
     const { plan, clean } = r;
     const scored = r.scored.length || 1;
     const earned = r.asked;
@@ -167,7 +188,8 @@ export default function App() {
     };
     await saveProgress(p);
     setProgress(p);
-    setReward({ stars: earned, sticker });
+    // The bonus stars are already in the count; the win screen adds them to the questions.
+    setReward({ stars: earned + supers, sticker });
   };
 
   const changeProgress = (p: Progress) => {
@@ -272,6 +294,8 @@ export default function App() {
           introduced={introduced}
           onAnswer={answer}
           onMiss={() => setNinja(ninjaBump(ninjaRef.current).state)}
+          power={meter.power}
+          supers={meter.supers}
           reward={reward}
           onHome={() => {
             stopSpeaking();
@@ -292,6 +316,8 @@ export default function App() {
           introduced={introduced}
           asked={round?.asked ?? 0}
           limit={round?.limit ?? 10}
+          power={meter.power}
+          supers={meter.supers}
           entered={entered}
           onEntered={() => setEntered(true)}
           onAnswer={answer}
@@ -343,6 +369,8 @@ export default function App() {
           introduced={introduced}
           onAnswer={answer}
           onMiss={() => setBattle((b) => bump(b).state)}
+          power={meter.power}
+          supers={meter.supers}
           reward={reward}
           onHome={() => {
             stopSpeaking();

@@ -1579,3 +1579,92 @@ header {
     justify-content: center;
   }
 }
+
+/* The power meter: three pips after Bip's hearts. Empty looks like an empty heart; full is sun yellow with a white bolt. */
+.hud-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.power {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.pip {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: #f1e9ee;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A full meter empties one pip at a time. */
+  transition: background 0.25s calc(var(--i) * 0.18s);
+}
+.pip svg {
+  width: 14px;
+  height: 14px;
+  fill: #fff;
+  opacity: 0;
+}
+.pip.full {
+  background: var(--sun);
+  transition-delay: 0s;
+  animation: pip-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.pip.full svg {
+  opacity: 1;
+}
+.power-super .pip.full {
+  box-shadow: 0 0 10px 3px var(--sun);
+}
+@keyframes pip-pop {
+  from {
+    transform: scale(0.4);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+/* The bonus star of a super move flies up to the star count. */
+.super-star {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: 45%;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--ink);
+  pointer-events: none;
+  animation: star-fly 1s ease-in forwards;
+}
+@keyframes star-fly {
+  from {
+    transform: translate(-50%, 0) scale(1.2);
+    opacity: 1;
+  }
+  to {
+    transform: translate(35vw, -42vh) scale(0.5);
+    opacity: 0.2;
+  }
+}
+/* A super train: the engine and cars turn gold as it leaves. */
+.train-play.gold .flatcar.filled {
+  border-color: var(--sun);
+  background: #fff3c4;
+}
+.train-play.gold .engine {
+  filter: drop-shadow(0 0 10px var(--sun)) drop-shadow(0 0 4px #fff);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pip.full,
+  .super-star {
+    animation-duration: 0.01s;
+  }
+}

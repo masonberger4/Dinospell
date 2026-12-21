@@ -321,8 +321,8 @@ export interface NinjaHandle {
   setMood(m: Mood): void;
   /** The next minion comes up. With `more`, another one waits behind it. */
   botIn(more: boolean): Promise<void>;
-  /** Bip throws a star at the minion or the boss. `team` = the answer was shown: a small gold star. */
-  throwStar(team: boolean): Promise<void>;
+  /** Bip throws a star at the minion or the boss. `team` = the answer was shown: a small white star. `big` = a super star: gold, twice the size, with a sparkle trail. */
+  throwStar(team: boolean, big?: boolean): Promise<void>;
   /** A wrong tap: a bump on Bip. With the shield up, it bounces off. */
   bump(shield: boolean): Promise<void>;
   /** The boss comes in: Captain Grumble flies in, the others appear in a puff of smoke (Swoop glides down). */
@@ -562,17 +562,23 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   };
 
   /** A spinning star from Bip's hand to a target. */
-  const star = (to: () => T.Vector3, team: boolean) => {
-    const m = new T.Mesh(starGeometry(), mat(team ? '#ffd84d' : '#eef3f8'));
-    m.scale.setScalar(team ? 0.5 : 0.7);
+  const star = (to: () => T.Vector3, team: boolean, big: boolean) => {
+    const m = new T.Mesh(starGeometry(), mat(big ? '#ffc94d' : '#eef3f8'));
+    m.scale.setScalar(big ? 1.4 : team ? 0.5 : 0.7);
     const from = B.point(new T.Vector3(-0.7, 1.0, -0.75));
-    const trail = new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(team ? '#ffd84d' : '#9ff5ff', 0.6));
+    const trail = new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
     m.add(trail);
-    return fx(0.38, m, (p) => {
+    let dropped = 0;
+    return fx(big ? 0.55 : 0.38, m, (p) => {
       m.position.lerpVectors(from, to(), p);
       m.position.y += Math.sin(Math.PI * p) * 0.5;
       m.rotation.z = -p * Math.PI * 7;
       (trail.material as T.MeshBasicMaterial).opacity = 0.6 * (1 - p);
+      // The sparkle trail: gold and white bits left along the throw.
+      if (big && p >= dropped / 8) {
+        dropped++;
+        show.sparks(m.position.clone(), dropped % 2 ? '#ffc94d' : '#ffffff', 4, 1.5);
+      }
     });
   };
 
@@ -634,17 +640,18 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
         back.actor.play('enter');
       }
     },
-    async throwStar(team) {
+    async throwStar(team, big = false) {
       const p = B.play('zap');
       await wait(0.18);
-      await star(target, team);
+      await star(target, team, big);
       if (!boss.gone) {
-        show.hit(boss, team ? '#ffd84d' : '#9ff5ff', team ? 0.5 : 1);
+        show.hit(boss, big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', big ? 1.6 : team ? 0.5 : 1);
       } else if (front) {
         // The bot flashes for the hit pause, then pops.
         const b = front;
         front = null;
-        show.pow(b.actor.point(b.rig.chest), '#ffe066', team ? 0.7 : 1);
+        show.pow(b.actor.point(b.rig.chest), '#ffe066', big ? 1.5 : team ? 0.7 : 1);
+        if (big) show.sparks(b.actor.point(b.rig.chest), '#ffc94d', 24, 6);
         b.actor.hold = 'hit';
         b.actor.flash();
         show.pause();

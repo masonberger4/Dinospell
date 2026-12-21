@@ -183,6 +183,8 @@ export const sfx = {
     slide(90, 50, 0, 0.18, 'sine', 0.2);
     slide(90, 50, 0.35, 0.18, 'sine', 0.2);
   },
+  /** The meter's pip `n` (1 to 3) fills: a chime a step higher than the last. */
+  pip: (n: number) => tone([784, 988, 1175][Math.min(Math.max(n, 1), 3) - 1], 0, 0.22, 'triangle', 0.08),
   sparkle: () => [1319, 1568, 2093, 2637].forEach((f, i) => tone(f, i * 0.07, 0.15, 'triangle', 0.06)),
   chomp: () => {
     slide(260, 120, 0, 0.09, 'square', 0.09);
