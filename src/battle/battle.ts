@@ -85,7 +85,7 @@ export function hit(s: BattleState, done: number, left: number): BattleState {
   return { ...s, opp };
 }
 
-/** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. Ninja Bip picks its bosses with it too. `trophies` are the reading trophies the child has celebrated. */
+/** Who to fight next: a newly unlocked opponent first, otherwise anyone but last time's. Ninja Bip picks its bosses with it too. `trophies` are the reading trophies whose unlocks a trophy moment has revealed (`Progress.revealed`), never `Progress.trophies`, which can run ahead of what the child has seen. */
 export function pickOpponent<O extends { id: string; unlockAt: number; trophy?: number; boss?: boolean }>(
   list: O[],
   rec: Pick<BattleRecord, 'wins' | 'beaten' | 'last'>,

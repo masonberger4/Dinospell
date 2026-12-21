@@ -32,7 +32,7 @@ export function pickPlace(opp: Opponent, rec: BattleRecord, trophies: number): D
   return open[(at + 1) % open.length].id;
 }
 
-/** The next Dino Battle: a boss when one is due, otherwise `pickOpponent`. `trophies` are the reading trophies celebrated. */
+/** The next Dino Battle: a boss when one is due, otherwise `pickOpponent`. `trophies` are the trophies whose unlocks were revealed (`Progress.revealed`), not the ones merely celebrated. */
 export function pickBattle(rec: BattleRecord, trophies: number, rand: () => number = Math.random): { opponent: Opponent; place: DinoPlace } {
   const opponent = dueBoss(OPPONENTS, rec, trophies) ?? pickOpponent(OPPONENTS, rec, rand, trophies);
   return { opponent, place: pickPlace(opponent, rec, trophies) };
