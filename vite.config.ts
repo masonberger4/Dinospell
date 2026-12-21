@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
@@ -23,4 +24,7 @@ export default defineConfig({
   define: {
     __AUDIO_VERSIONS__: JSON.stringify({ sounds: audioVersions('sounds'), voice: audioVersions('voice') }),
   },
+  // Vitest empties every stylesheet import. A test that reads the cascade imports index.css?raw;
+  // the app's own plain import stays empty, so other tests still run with no styles.
+  test: { css: { include: [/\.css\?raw$/] } },
 })

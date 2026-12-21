@@ -1241,6 +1241,13 @@ header {
   background: #ffe4b5;
   box-shadow: 0 8px 0 #a96f2a;
 }
+/* .tile.crate comes after .tile.glow and would hide its sun border and ring, leaving only the pulse. */
+.tile.crate.glow {
+  border-color: var(--sun);
+  box-shadow:
+    0 0 0 10px rgba(255, 201, 77, 0.5),
+    0 8px 0 #a96f2a;
+}
 .tile.crate.bounce {
   animation: bounce-back 0.5s ease-out;
 }
