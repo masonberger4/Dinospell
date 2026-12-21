@@ -12,7 +12,7 @@ export interface Opponent {
   unlockAt: number;
   /** Reading trophies the child needs first (see ROAD_UNLOCKS); missing means none. */
   trophy?: number;
-  /** A boss does not join the ordinary turns: it comes when `bossDue` says. It fights like any opponent. */
+  /** A boss does not join the ordinary turns: it comes when `dueBoss` says. It fights like any opponent. */
   boss?: boolean;
 }
 

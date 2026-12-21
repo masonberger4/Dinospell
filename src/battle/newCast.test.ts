@@ -40,9 +40,8 @@ describe('road-locked opponents', () => {
     expect(fight(withPuff, at('glimmer'), 1).seen[0].id).toBe('glimmer');
   });
 
-  it('a child with 6 trophies and no battles still starts with Rusty, since Puff and Glimmer need none of the wins', () => {
-    expect(byId('puff').unlockAt).toBe(0);
-    expect(fight(emptyRecord(), 6, 1).seen[0].id).not.toBe('clank');
+  it('a child with 6 trophies and no battles still starts with Rusty, ahead of Puff and Glimmer', () => {
+    expect(fight(emptyRecord(), 6, 1).seen[0].id).toBe('rusty');
   });
 });
 

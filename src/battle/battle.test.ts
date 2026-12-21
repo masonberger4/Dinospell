@@ -99,8 +99,10 @@ describe('opponents', () => {
 
   it('does not repeat last battle’s opponent once all are met', () => {
     let rec = emptyRecord();
-    for (const o of OPPONENTS) rec = recordWin(rec, o);
-    for (let i = 0; i < 20; i++) expect(pickOpponent(OPPONENTS, rec, Math.random).id).not.toBe(rec.last);
+    // Boomer is a boss and never picked, so last must be someone who could be.
+    for (const o of OPPONENTS.filter((x) => !x.boss)) rec = recordWin(rec, o);
+    expect(rec.last).toBe('glimmer');
+    for (let i = 0; i < 40; i++) expect(pickOpponent(OPPONENTS, rec, Math.random, 10).id).not.toBe(rec.last);
   });
 
   it('never picks a boss as a normal opponent', () => {

@@ -128,8 +128,8 @@ export default function App() {
     const nj = progress.ninja ?? emptyNinja();
     const nb = pickNinjaBoss(nj);
     setNinjaBoss(nb);
-    // The road's trophies count once celebrated, so an unlock is revealed before the child meets it.
-    const trophies = progress.trophies ?? 0;
+    // The road's unlocks count once revealed in a trophy moment, so a child sees each one before meeting it.
+    const trophies = progress.revealed ?? 0;
     setNinjaPlace(bossArena(nb, nj, trophies));
     enterFullscreen();
     beep.tap();
@@ -281,9 +281,9 @@ export default function App() {
    *  The count is saved as the moment opens, so a trophy is celebrated once even if the page closes during it. */
   const goHome = () => {
     stopSpeaking();
-    const m = progress ? pendingTrophy(progress.cards, progress.trophies) : null;
+    const m = progress ? pendingTrophy(progress.cards, progress.trophies, progress.revealed ?? 0) : null;
     if (progress && m) {
-      changeProgress({ ...progress, trophies: m.total });
+      changeProgress({ ...progress, trophies: m.total, revealed: m.total });
       setTrophyMoment(m);
       setScreen('trophy');
     } else setScreen('home');

@@ -12,10 +12,11 @@ import { L } from '../lines';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const said = vi.hoisted(() => [] as string[]);
+/** Each say() call, with the lines it carries in order: a second call stops the first mid-line. */
+const said = vi.hoisted(() => [] as string[][]);
 vi.mock('../audio', () => ({
-  say: vi.fn((l: { text: string }) => {
-    said.push(l.text);
+  say: vi.fn((s: { text: string } | { text: string }[]) => {
+    said.push((Array.isArray(s) ? s : [s]).map((l) => l.text));
     return Promise.resolve();
   }),
   stopSpeaking: vi.fn(),
@@ -47,8 +48,9 @@ function cardsMet(n: number): Record<string, Card> {
   return cards;
 }
 const shown = () => [...host.querySelectorAll('.trophy-unlocks li')].map((li) => li.textContent);
-const render = async (met: number, celebrated: number) => {
-  const moment = pendingTrophy(cardsMet(met), celebrated)!;
+/** `revealed` defaults to `celebrated`: a save that has seen every unlock it celebrated. */
+const render = async (met: number, celebrated: number, revealed = celebrated) => {
+  const moment = pendingTrophy(cardsMet(met), celebrated, revealed)!;
   await act(async () => root.render(<TrophyMoment moment={moment} onDone={() => {}} />));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 30));
@@ -59,7 +61,8 @@ describe('the trophy moment reveals what a trophy brings', () => {
   it('trophy 4 reveals Puff only, and Bip names him', async () => {
     await render(80, 3);
     expect(shown()).toEqual(['Puff']);
-    expect(said).toEqual([L.trophy(4).text, 'Someone new is coming to Dino Battle: Puff!']);
+    // One call carrying both lines, so Bip finishes the trophy line before the reveal.
+    expect(said).toEqual([[L.trophy(4).text, 'Someone new is coming to Dino Battle: Puff!']]);
   });
 
   it('a catch-up shows every earned unlock in trophy order, none for the cup-only trophies 1 and 2', async () => {
@@ -71,6 +74,12 @@ describe('the trophy moment reveals what a trophy brings', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
     expect(host.querySelectorAll('.trophy-unlocks svg').length).toBe(4);
+  });
+
+  it('a save that celebrated 6 trophies with the cup alone still gets every unlock revealed at its next Done', async () => {
+    await render(120, 6, 0);
+    expect(shown()).toEqual(['Sunny beach arena', 'Puff', 'Moonlit castle arena', 'Glimmer']);
+    expect(said).toEqual([[L.trophiesHave(6).text, 'Someone new is coming to Dino Battle: Glimmer!']]);
   });
 
   it('a trophy that brings the cup alone shows no unlocks', async () => {

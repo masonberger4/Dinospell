@@ -75,6 +75,35 @@ describe('a real run at 90% right', () => {
   });
 });
 
+describe('revealing unlocks already celebrated', () => {
+  // Source: the captain's reading road choice, "Cup alone now; the new characters' part reveals them later",
+  // including ones already earned and an existing save's catch-up.
+  const cards = (): Record<string, Card> => {
+    const c: Record<string, Card> = Object.fromEntries(ALL_SOUNDS.map((s) => [`sound:${s.letter}`, met('sound', s.letter)]));
+    for (const w of ALL_WORDS.slice(0, 82)) c[`read:${w}`] = met('read', w);
+    return c;
+  };
+
+  it('a save with 6 trophies celebrated and none revealed gets a moment with no new trophy and every unlock so far', () => {
+    const m = pendingTrophy(cards(), 6, 0)!;
+    expect([m.total, m.fresh, m.reveal]).toEqual([6, [], [3, 4, 5, 6]]);
+  });
+
+  it('once revealed, nothing more is pending until a new trophy arrives', () => {
+    expect(pendingTrophy(cards(), 6, 6)).toBeNull();
+  });
+
+  it('a new trophy reveals only what is after the revealed count', () => {
+    const m = pendingTrophy(cards(), 5, 5)!;
+    expect([m.fresh, m.reveal]).toEqual([[6], [6]]);
+  });
+
+  it('migrate keeps the revealed count and drops a bad one', () => {
+    expect(migrate(JSON.parse(JSON.stringify({ ...emptyProgress(), revealed: 4 }))).revealed).toBe(4);
+    expect(migrate(JSON.parse(JSON.stringify({ ...emptyProgress(), revealed: 'x' }))).revealed).toBeUndefined();
+  });
+});
+
 describe('Progress.trophies', () => {
   const earned = (n: number): Record<string, Card> =>
     Object.fromEntries(ALL_SOUNDS.slice(0, n).map((s) => [`sound:${s.letter}`, met('sound', s.letter)]));

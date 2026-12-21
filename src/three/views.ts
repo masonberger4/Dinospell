@@ -4,7 +4,7 @@ import { ease } from './look';
 import { bip, MODELS, type Mood } from './models';
 import { mount, snapshot, type View } from './stage';
 import { MOVES, type Kit } from './moves';
-import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, type Action } from './show';
+import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, merged, shadows, shieldBubble, type Action } from './show';
 import type { AttackId } from '../battle/attacks';
 import type { DinoPlace } from '../battle/dinoBattle';
 import { BANDS, keyOf, type Worn } from '../outfits';
@@ -147,7 +147,7 @@ function cloud(x: number, y: number, z: number, s: number, m: T.Material): T.Gro
   return g;
 }
 
-/** The scenery of one Dino Battle arena. Returns the clouds, which drift. */
+/** The scenery of one Dino Battle arena, each material one mesh. Returns the clouds, which drift. */
 function arenaScenery(scene: T.Scene, place: DinoPlace): T.Group[] {
   const sky: Record<DinoPlace, [string, string, string, string]> = {
     grass: ['#5ec2f2', '#bfeaff', '#eafaff', '#d8f3ff'],
@@ -169,28 +169,31 @@ function arenaScenery(scene: T.Scene, place: DinoPlace): T.Group[] {
   band.rotation.x = -Math.PI / 2;
   band.position.set(0, 0, 19.2);
   scene.add(ground, band);
+  /** Place a mesh for `merge`: pieces of one color become one draw call. */
+  const at = <G extends T.BufferGeometry>(geo: G, x: number, y: number, z: number, rot?: [number, number, number], scale?: [number, number, number]) => {
+    const m = new T.Mesh(geo);
+    m.position.set(x, y, z);
+    if (rot) m.rotation.set(...rot, 'YXZ');
+    if (scale) m.scale.set(...scale);
+    return m;
+  };
   const hills = (color: string) => {
-    const hillMat = flat(color);
-    for (const [x, z, r] of [
+    const parts = [
       [-16, -30, 7],
       [-3, -34, 9],
       [12, -29, 6],
       [24, -36, 10],
       [-30, -35, 9],
-    ]) {
-      const h = new T.Mesh(new T.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
-      h.position.set(x, -0.5, z);
-      h.scale.y = 0.5;
-      scene.add(h);
-    }
+    ].map(([x, z, r]) => at(new T.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, -0.5, z, undefined, [1, 0.5, 1]));
+    scene.add(merged(parts, flat(color)));
   };
   if (place === 'grass') hills('#4fb35a');
   if (place === 'snow') {
     hills('#ffffff');
     // Pine trees: three stacked cones with a snowy cap each, on a stump.
-    const green = flat('#3f8f6a');
-    const trunk = flat('#7a5a44');
-    const cap = flat('#ffffff');
+    const trunks: T.Mesh[] = [];
+    const greens: T.Mesh[] = [];
+    const caps: T.Mesh[] = [];
     for (const [x, z] of [
       [-14, -22],
       [-10, -25],
@@ -199,20 +202,16 @@ function arenaScenery(scene: T.Scene, place: DinoPlace): T.Group[] {
       [20, -26],
       [-20, -26],
     ]) {
-      const t = new T.Mesh(new T.CylinderGeometry(0.25, 0.3, 1, 8), trunk);
-      t.position.set(x, 0.5, z);
-      scene.add(t);
+      trunks.push(at(new T.CylinderGeometry(0.25, 0.3, 1, 8), x, 0.5, z));
       for (let i = 0; i < 3; i++) {
-        const c = new T.Mesh(new T.ConeGeometry(1.9 - i * 0.5, 2.1, 10), green);
-        c.position.set(x, 1.8 + i * 1.2, z);
-        const s = new T.Mesh(new T.ConeGeometry(1.2 - i * 0.35, 0.9, 10), cap);
-        s.position.set(x, 2.5 + i * 1.2, z);
-        scene.add(c, s);
+        greens.push(at(new T.ConeGeometry(1.9 - i * 0.5, 2.1, 10), x, 1.8 + i * 1.2, z));
+        caps.push(at(new T.ConeGeometry(1.2 - i * 0.35, 0.9, 10), x, 2.5 + i * 1.2, z));
       }
     }
+    scene.add(merged(trunks, flat('#7a5a44')), merged(greens, flat('#3f8f6a')), merged(caps, flat('#ffffff')));
   }
   if (place === 'beach') {
-    // The sea behind the sand, a pale line of surf, and palm trees.
+    // The sea behind the sand, a pale line of surf, and palm trees whose fronds fan out from the top of the trunk.
     const sea = new T.Mesh(new T.PlaneGeometry(200, 60), flat('#33b4e8'));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, 0, -50);
@@ -220,36 +219,32 @@ function arenaScenery(scene: T.Scene, place: DinoPlace): T.Group[] {
     surf.rotation.x = -Math.PI / 2;
     surf.position.set(0, 0.01, -19.6);
     scene.add(sea, surf);
-    const trunk = flat('#9a6b3f');
-    const leaf = flat('#3fae4f');
+    const trunks: T.Mesh[] = [];
+    const fronds: T.Mesh[] = [];
     for (const [x, z, lean] of [
       [-13, -15, 0.15],
       [-9, -18, -0.1],
       [13, -16, -0.15],
       [18, -19, 0.1],
     ]) {
-      const t = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, 3.4, 8), trunk);
-      t.position.set(x, 1.7, z);
-      t.rotation.z = lean;
-      scene.add(t);
+      trunks.push(at(new T.CylinderGeometry(0.2, 0.3, 3.4, 8), x - lean * 1.7, 1.7, z, [0, 0, lean]));
       for (let i = 0; i < 6; i++) {
-        const l = new T.Mesh(new T.ConeGeometry(0.45, 2.6, 4), leaf);
-        l.position.set(x - lean * 3.4, 3.5, z);
-        l.rotation.set(0, (i / 6) * Math.PI * 2, 1.25, 'YXZ');
-        l.translateY(1.5);
-        scene.add(l);
+        const a = (i / 6) * Math.PI * 2;
+        // Each frond is a cone lying outward from the crown, drooping a little.
+        const f = at(new T.ConeGeometry(0.35, 2.4, 4), x - lean * 3.4 + Math.cos(a) * 1.1, 3.5 - 0.15, z + Math.sin(a) * 1.1, [0, -a, Math.PI / 2 + 0.25]);
+        fronds.push(f);
       }
     }
+    scene.add(merged(trunks, flat('#9a6b3f')), merged(fronds, flat('#3fae4f')));
   }
   if (place === 'crater') {
     // A ring of rock around a glowing lava pool.
-    const rock = flat('#5e3b2e');
+    const rocks: T.Mesh[] = [];
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      const r = new T.Mesh(new T.ConeGeometry(3 + (i % 3), 7 + (i % 4) * 2, 6), rock);
-      r.position.set(Math.cos(a) * 34, 3, Math.sin(a) * 34 - 6);
-      scene.add(r);
+      rocks.push(at(new T.ConeGeometry(3 + (i % 3), 7 + (i % 4) * 2, 6), Math.cos(a) * 34, 3, Math.sin(a) * 34 - 6));
     }
+    scene.add(merged(rocks, flat('#5e3b2e')));
     const lava = new T.Mesh(new T.CircleGeometry(6, 32), flat('#ff7a2b'));
     lava.rotation.x = -Math.PI / 2;
     lava.position.set(-1, 0.02, -26);

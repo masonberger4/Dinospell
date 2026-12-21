@@ -26,12 +26,12 @@ function Cup() {
 
 /** The cup grows in with confetti, Bip says the line, and each new character or place the trophies bring lights up from dark. */
 export function TrophyMoment({ moment, onDone }: { moment: Moment; onDone: () => void }) {
-  const unlocks = moment.fresh.map((n) => ROAD_UNLOCKS[n]).filter((u): u is RoadUnlock => !!u);
+  const unlocks = moment.reveal.map((n) => ROAD_UNLOCKS[n]).filter((u): u is RoadUnlock => !!u);
   useEffect(() => {
-    say(trophyLine(moment));
-    // A catch-up can bring several: Bip names the newest, and the names show for grown-ups.
+    // One call, so the reveal follows the trophy line instead of cutting it off. A catch-up can bring several:
+    // Bip names the newest, and the names show for grown-ups.
     const newest = unlocks.at(-1);
-    if (newest) say(L.reveal(newest));
+    say(newest ? [trophyLine(moment), L.reveal(newest)] : trophyLine(moment));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moment]);
   return (
