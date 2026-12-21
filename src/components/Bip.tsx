@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { WornContext } from '../wornContext';
 import type { Mood } from '../three/models';
 import type { BipHandle } from '../three/views';
 import { BipFlat } from './BipFlat';
@@ -15,6 +16,8 @@ export function Bip({ mood = 'happy', size = 220, fill = false }: { mood?: Mood;
   const handle = useRef<BipHandle | null>(null);
   const moodNow = useRef(mood);
   const [flat, setFlat] = useState(false);
+  const worn = useContext(WornContext);
+  const wornNow = JSON.stringify(worn);
 
   useEffect(() => {
     let live = true;
@@ -22,7 +25,7 @@ export function Bip({ mood = 'happy', size = 220, fill = false }: { mood?: Mood;
       .then((v) => {
         if (!live || !el.current) return;
         if (!v.webglOk()) return setFlat(true);
-        handle.current = v.showBip(el.current, moodNow.current);
+        handle.current = v.showBip(el.current, moodNow.current, JSON.parse(wornNow));
       })
       .catch(() => live && setFlat(true));
     return () => {
@@ -30,7 +33,8 @@ export function Bip({ mood = 'happy', size = 220, fill = false }: { mood?: Mood;
       handle.current?.unmount();
       handle.current = null;
     };
-  }, []);
+  // Wearing something new builds a new Bip and lets the old one go.
+  }, [wornNow]);
 
   useEffect(() => {
     moodNow.current = mood;

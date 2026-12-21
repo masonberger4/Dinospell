@@ -126,6 +126,11 @@ export const L = {
     text: hearts === 5 ? `Five stars will beat ${b.name}!` : `Throw your stars to beat ${b.name}!`,
   }),
   bossBye: (b: NinjaBoss): Line => ({ text: b.id === 'grumble' ? "Grr! I'll be back!" : "Hi-yah! I'll be back!" }),
+  // Bip's outfits
+  outfitBought: (): Line => ({ text: 'Ooh! Do you like it?' }),
+  outfitWorn: (): Line => ({ text: 'I love it! Thank you!' }),
+  outfitSave: (): Line => ({ text: "That one needs more stars. Let's save up for it!" }),
+  outfitReady: (): Line => ({ text: 'We have enough stars for it now!' }),
   // Volcano run
   volcanoGo: (): Line => ({ text: "Let's run to the volcano! Tap the right stone, and I'll jump!" }),
   volcanoTraining: (): Line => ({ text: "Training time! Let's learn a new sound before we run." }),
@@ -259,6 +264,7 @@ export function allLines(): Line[] {
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
+  out.push(L.outfitBought(), L.outfitWorn(), L.outfitSave(), L.outfitReady());
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
   for (const t of TREASURES) out.push(L.treasure(t.name));
   out.push(L.digIntro(), L.digBrush(), L.digBlow(), L.digReveal(), L.museumWelcome(), L.museumShadow());

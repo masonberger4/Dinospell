@@ -4,6 +4,7 @@ import type { Placed, Progress } from '../engine/session';
 import { beep, say } from '../audio';
 import { L } from '../lines';
 import { Bip } from './Bip';
+import { BipShelf } from './BipShop';
 import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
 import { FOSSILS } from '../battle/dig';
 import { FossilSticker } from './Fossils';
@@ -88,7 +89,10 @@ export const stickerById = (id: string) =>
   TREASURE_STICKERS.find((x) => x.id === id) ??
   FOSSIL_STICKERS.find((x) => x.id === id);
 
-/** The shop: tap a sticker to buy it with stars. Bought stickers wait in the tray on the scene. */
+const TAB_KEY = 'dinospell-shop-tab';
+type Tab = 'stickers' | 'bip';
+
+/** The shop: tap a sticker to buy it with stars, or an outfit for Bip. Bought stickers wait in the tray on the scene. */
 export function Shop({
   progress,
   onChange,
@@ -100,6 +104,12 @@ export function Shop({
 }) {
   const [bought, setBought] = useState<string | null>(null);
   const [mood, setMood] = useState<'happy' | 'cheer' | 'think'>('happy');
+  // The shop opens on the tab used last, and on stickers the first time.
+  const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'bip' ? 'bip' : 'stickers'));
+  const setTab = (t: Tab) => {
+    localStorage.setItem(TAB_KEY, t);
+    setTabState(t);
+  };
 
   const buy = (st: Sticker) => {
     if (progress.stars < st.price) {
@@ -127,6 +137,15 @@ export function Shop({
           🖼️
         </button>
       </div>
+      <div className="shop-tabs" role="tablist">
+        {(['stickers', 'bip'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+            {t === 'stickers' ? 'Stickers' : 'Bip'}
+          </button>
+        ))}
+      </div>
+      {tab === 'bip' && <BipShelf progress={progress} onChange={onChange} onMood={setMood} />}
+      {tab === 'stickers' && (
       <div className="shop-grid">
         {STICKERS.map((st) => {
           const afford = progress.stars >= st.price;
@@ -145,6 +164,7 @@ export function Shop({
           );
         })}
       </div>
+      )}
     </main>
   );
 }

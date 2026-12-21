@@ -6,6 +6,9 @@ import { mount, type View } from './stage';
 import { MOVES, type Kit } from './moves';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, type Action } from './show';
 import type { AttackId } from '../battle/attacks';
+import { keyOf, type Worn } from '../outfits';
+import { HAT_TOP } from './wear';
+import { makeTrail } from './trail';
 export { webglOk } from './stage';
 export type { Action } from './show';
 
@@ -18,10 +21,10 @@ export interface BipHandle {
   unmount(): void;
 }
 
-export function showBip(el: HTMLElement, mood: Mood): BipHandle {
+export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle {
   const { scene, floor } = baseScene();
   floor.visible = false;
-  const rig = bip();
+  const rig = bip(worn);
   scene.add(rig.root);
   // A drawn shadow, kept small enough to sit whole inside the view; a cast
   // one falls to the side and gets cut off at the view's edge.
@@ -30,8 +33,10 @@ export function showBip(el: HTMLElement, mood: Mood): BipHandle {
   const actor = new Actor(rig, new T.Vector3(0, 0, 0), Math.PI - 0.95, new T.Vector3(1, 0, 0));
   rig.mood!(mood);
   const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.set(0.15, 2.35, 7.2);
-  camera.lookAt(0.05, 1.64, 0);
+  // A hat and the bulb on it reach higher than his head: step back and look up.
+  const lift = Math.max(0, (HAT_TOP[keyOf(worn.hat, '')] ?? 0) - 0.8);
+  camera.position.set(0.15, 2.35 + lift * 0.4, 7.2 + lift * 2.3);
+  camera.lookAt(0.05, 1.64 + lift * 0.5, 0);
   let now = 0;
   const view: View = {
     scene,
@@ -91,7 +96,7 @@ function cloud(x: number, y: number, z: number, s: number, m: T.Material): T.Gro
   return g;
 }
 
-export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaHandle {
+export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: Worn = {}): ArenaHandle {
   const { scene, key, floor } = baseScene();
   scene.background = gradient([
     [0, '#5ec2f2'],
@@ -142,7 +147,7 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
   }
   floor.position.y = 0.1;
 
-  const bipRig = bip();
+  const bipRig = bip(worn);
   bipRig.root.scale.setScalar(0.9);
   const oppRig = MODELS[kind]();
   scene.add(bipRig.root, oppRig.root);
@@ -159,6 +164,12 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
   const show = makeShow(scene, camera);
   const shield = shieldBubble(scene, BIP_AT, camera);
   const { fx, glowMat, sparks, wait } = show;
+  const trail = makeTrail(scene, camera, worn.trail);
+  // The trail follows Bip's moving parts while an attack plays.
+  let attacking = false;
+  const follow = [() => bipRig.parts!.body, () => bipRig.parts!.head, () => bipRig.parts!.arms[0], () => bipRig.parts!.jaw, () => bipRig.parts!.tail[bipRig.parts!.tail.length - 1]];
+  let followAt = 0;
+  const here = new T.Vector3();
 
   /** A beam from a to b: a white core inside a band of color. */
   const beam = (a: T.Vector3, b: T.Vector3, color: string, width: number, dur: number) => {
@@ -210,6 +221,13 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
       B.update(t);
       O.update(t);
       shield.update(t);
+      if (trail) {
+        if (attacking) {
+          follow[followAt++ % follow.length]().getWorldPosition(here);
+          trail.follow(here, dt * follow.length);
+        }
+        trail.update(dt);
+      }
       blobs[0].position.set(bipRig.root.position.x, 0.12, bipRig.root.position.z);
       blobs[1].position.set(oppRig.root.position.x, 0.12, oppRig.root.position.z);
       blobs[1].visible = blobs[0].visible && oppRig.root.visible;
@@ -230,6 +248,7 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
     setShadows: (on) => shadows(key, floor, blobs, on),
     dispose() {
       show.end();
+      trail?.dispose();
       B.stop();
       O.stop();
       disposeScene(scene);
@@ -256,8 +275,12 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
     mouth: () => B.point(bipRig.mouth),
     chest: oppChest,
     wait,
-    hit: (color, n = 20, at) => show.hit(O, color, n / 20, at),
+    hit: (color, n = 20, at) => {
+      trail?.burst(at ?? oppChest(), 10);
+      show.hit(O, color, n / 20, at);
+    },
     tap(color, at) {
+      trail?.burst(at ?? oppChest(), 3);
       sparks(at ?? oppChest(), color, 6, 2.5);
       O.tap();
     },
@@ -270,7 +293,12 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean): ArenaH
       show.shake(0.5);
     },
     async attack(move) {
-      await MOVES[move](kit);
+      attacking = true;
+      try {
+        await MOVES[move](kit);
+      } finally {
+        attacking = false;
+      }
       await wait(0.35);
     },
     bump: (shieldUp) => bump(show, O, B, shield, shieldUp),
