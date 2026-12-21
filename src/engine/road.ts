@@ -24,7 +24,7 @@ export const trophiesAt = (count: number): number => TROPHY_MARKS.filter((m) => 
 
 export const trophies = (cards: Record<string, Card>): number => trophiesAt(learned(cards));
 
-/** What a trophy brings besides the cup. Nothing here is playable until the new cast is built. */
+/** What a trophy brings besides the cup. */
 export interface RoadUnlock {
   id: string;
   kind: 'character' | 'place';
@@ -58,3 +58,15 @@ export function pendingTrophy(cards: Record<string, Card>, celebrated: number | 
   const fresh = Array.from({ length: total - done }, (_, i) => done + i + 1);
   return { total, fresh };
 }
+
+/** The trophy that brings the unlock `id`, so no list of opponents or places repeats the number. */
+export function trophyOf(id: string): number {
+  const at = Object.entries(ROAD_UNLOCKS).find(([, u]) => u.id === id);
+  if (!at) throw new Error(`no road unlock ${id}`);
+  return Number(at[0]);
+}
+
+/** Each road unlock in trophy order, with the trophy that brings it. */
+export const ROAD_LIST: (RoadUnlock & { trophy: number })[] = Object.entries(ROAD_UNLOCKS)
+  .map(([n, u]) => ({ ...u, trophy: Number(n) }))
+  .sort((a, b) => a.trophy - b.trophy);

@@ -67,7 +67,7 @@ function playDino(p: Progress, child: Child, seed = 1) {
     const { wrongTaps, outcome } = answerOf(child, played.asked, id);
     played.asked.push(id);
     played.taps.push(wrongTaps);
-    for (let i = 0; i < wrongTaps; i++) state = bump(state).state;
+    for (let i = 0; i < wrongTaps; i++) state = bump(state);
     const t = dinoTurn(round, state, outcome, wrongTaps);
     ({ round, state } = t);
     if (t.bonus) played.bonus.push(t.bonus);

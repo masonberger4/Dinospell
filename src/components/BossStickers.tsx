@@ -350,3 +350,40 @@ export const BonkSticker = () => (
   </svg>
 );
 
+
+// Big Boss Boomer's sticker: his head and loudspeaker sail, grumpy-silly, as a die-cut sticker.
+export const BoomerSticker = () => (
+  <svg viewBox="0 0 220 170" width="1.3em" role="img" aria-label="Big Boss Boomer sticker" style={{ display: "block" }}>
+    <defs>
+      <filter id="boomer-diecut" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="grow" />
+        <feFlood floodColor="#ffffff" />
+        <feComposite in2="grow" operator="in" result="edge" />
+        <feOffset in="grow" dx="0" dy="3" result="drop" />
+        <feFlood floodColor="#1d1a3a" floodOpacity=".28" />
+        <feComposite in2="drop" operator="in" result="shade" />
+        <feMerge>
+          <feMergeNode in="shade" />
+          <feMergeNode in="edge" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    <g filter="url(#boomer-diecut)">
+      <path d="M96,100 C96,40 120,14 150,12 C176,12 194,40 196,100 Z" fill="#ffb04d" stroke="#7a3a1c" strokeWidth="4" strokeLinejoin="round" />
+      <circle cx="132" cy="62" r="22" fill="#2d2f3a" stroke="#7a3a1c" strokeWidth="3" />
+      <circle cx="132" cy="62" r="8" fill="#f0d060" />
+      <circle cx="170" cy="76" r="15" fill="#2d2f3a" stroke="#7a3a1c" strokeWidth="3" />
+      <circle cx="170" cy="76" r="5" fill="#f0d060" />
+      <rect x="20" y="64" width="116" height="74" rx="30" fill="#f08a4b" stroke="#7a3a1c" strokeWidth="4" />
+      <path d="M22,112 L136,112 L136,126 Q128,138 110,138 L40,138 Q24,134 22,112 Z" fill="#d46a2d" stroke="#7a3a1c" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M32,114 l6,10 6,-10 6,10 6,-10 6,10 6,-10" fill="none" stroke="#ffffff" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx="44" cy="92" r="13" fill="#2a2f45" />
+      <circle cx="44" cy="92" r="11" fill="#ffd23f" />
+      <circle cx="42" cy="93" r="6" fill="#2a2f45" />
+      <circle cx="39" cy="89" r="2.6" fill="#ffffff" />
+      <path d="M28,76 L58,84" stroke="#7a3a1c" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="26" cy="104" r="3" fill="#7a3a1c" />
+    </g>
+  </svg>
+);

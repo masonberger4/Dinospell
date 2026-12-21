@@ -2,10 +2,11 @@ import * as T from 'three';
 import { flat } from './kit';
 import { ease } from './look';
 import { bip, MODELS, type Mood } from './models';
-import { mount, type View } from './stage';
+import { mount, snapshot, type View } from './stage';
 import { MOVES, type Kit } from './moves';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, type Action } from './show';
 import type { AttackId } from '../battle/attacks';
+import type { DinoPlace } from '../battle/dinoBattle';
 import { BANDS, keyOf, type Worn } from '../outfits';
 import { HAT_TOP, headband } from './wear';
 import { makeTrail } from './trail';
@@ -81,6 +82,34 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}, band = fal
   };
 }
 
+/** A picture of one opponent drawn from its real model with the arena's lights, or null without 3D. */
+export function portrait(kind: Kind, size = 320): string | null {
+  const { scene } = baseScene();
+  const rig = MODELS[kind]();
+  rig.idle(0.4, { jaw: 0, walk: 0, arms: 0, head: 0, glow: 0, sit: 0, wave: 0, aim: 0 });
+  // Models face -x; turn it toward the viewer, then frame its whole body.
+  rig.root.rotation.y = 0.5;
+  scene.add(rig.root);
+  const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
+  const box = new T.Box3().setFromObject(rig.root);
+  const mid = box.getCenter(new T.Vector3());
+  const span = Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
+  camera.position.set(mid.x - span * 0.2, mid.y + span * 0.12, mid.z + span * 2.1);
+  camera.lookAt(mid);
+  const view: View = {
+    scene,
+    camera,
+    update() {},
+    resize(w, h) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    },
+    setShadows() {},
+    dispose: () => disposeScene(scene),
+  };
+  return snapshot(view, size, size);
+}
+
 // ---------------------------------------------------------------- the arena
 export type Kind = keyof typeof MODELS;
 /** An attack from the list, the small white team attack after a shown answer, or the gold super move. */
@@ -118,38 +147,126 @@ function cloud(x: number, y: number, z: number, s: number, m: T.Material): T.Gro
   return g;
 }
 
-export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: Worn = {}): ArenaHandle {
-  const { scene, key, floor } = baseScene();
+/** The scenery of one Dino Battle arena. Returns the clouds, which drift. */
+function arenaScenery(scene: T.Scene, place: DinoPlace): T.Group[] {
+  const sky: Record<DinoPlace, [string, string, string, string]> = {
+    grass: ['#5ec2f2', '#bfeaff', '#eafaff', '#d8f3ff'],
+    beach: ['#3fb6f0', '#a8e6ff', '#fff3d1', '#d6f1ff'],
+    snow: ['#9cc3e6', '#d4e8f7', '#f4fbff', '#e3effa'],
+    crater: ['#7a4a7a', '#e8845a', '#ffd08a', '#f0a070'],
+  };
+  const [top, mid, low, fog] = sky[place];
   scene.background = gradient([
-    [0, '#5ec2f2'],
-    [0.6, '#bfeaff'],
-    [1, '#eafaff'],
+    [0, top],
+    [0.6, mid],
+    [1, low],
   ]);
-  scene.fog = new T.Fog('#d8f3ff', 38, 110);
-  // Grass, a darker band up front, round hills and clouds.
-  const ground = new T.Mesh(new T.CircleGeometry(70, 48), flat('#8fd16a'));
+  scene.fog = new T.Fog(fog, 38, 110);
+  const ground = new T.Mesh(new T.CircleGeometry(70, 48), flat({ grass: '#8fd16a', beach: '#f6e2a8', snow: '#f4fbff', crater: '#8a5a44' }[place]));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.01;
-  const band = new T.Mesh(new T.PlaneGeometry(140, 30), flat('#7cc45a'));
+  const band = new T.Mesh(new T.PlaneGeometry(140, 30), flat({ grass: '#7cc45a', beach: '#ecd08c', snow: '#e2f0fa', crater: '#7a4c38' }[place]));
   band.rotation.x = -Math.PI / 2;
   band.position.set(0, 0, 19.2);
   scene.add(ground, band);
-  const hillMat = flat('#4fb35a');
-  for (const [x, z, r] of [
-    [-16, -30, 7],
-    [-3, -34, 9],
-    [12, -29, 6],
-    [24, -36, 10],
-    [-30, -35, 9],
-  ]) {
-    const h = new T.Mesh(new T.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
-    h.position.set(x, -0.5, z);
-    h.scale.y = 0.5;
-    scene.add(h);
+  const hills = (color: string) => {
+    const hillMat = flat(color);
+    for (const [x, z, r] of [
+      [-16, -30, 7],
+      [-3, -34, 9],
+      [12, -29, 6],
+      [24, -36, 10],
+      [-30, -35, 9],
+    ]) {
+      const h = new T.Mesh(new T.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+      h.position.set(x, -0.5, z);
+      h.scale.y = 0.5;
+      scene.add(h);
+    }
+  };
+  if (place === 'grass') hills('#4fb35a');
+  if (place === 'snow') {
+    hills('#ffffff');
+    // Pine trees: three stacked cones with a snowy cap each, on a stump.
+    const green = flat('#3f8f6a');
+    const trunk = flat('#7a5a44');
+    const cap = flat('#ffffff');
+    for (const [x, z] of [
+      [-14, -22],
+      [-10, -25],
+      [9, -23],
+      [15, -21],
+      [20, -26],
+      [-20, -26],
+    ]) {
+      const t = new T.Mesh(new T.CylinderGeometry(0.25, 0.3, 1, 8), trunk);
+      t.position.set(x, 0.5, z);
+      scene.add(t);
+      for (let i = 0; i < 3; i++) {
+        const c = new T.Mesh(new T.ConeGeometry(1.9 - i * 0.5, 2.1, 10), green);
+        c.position.set(x, 1.8 + i * 1.2, z);
+        const s = new T.Mesh(new T.ConeGeometry(1.2 - i * 0.35, 0.9, 10), cap);
+        s.position.set(x, 2.5 + i * 1.2, z);
+        scene.add(c, s);
+      }
+    }
   }
-  const white = flat('#ffffff', { fog: false });
+  if (place === 'beach') {
+    // The sea behind the sand, a pale line of surf, and palm trees.
+    const sea = new T.Mesh(new T.PlaneGeometry(200, 60), flat('#33b4e8'));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, 0, -50);
+    const surf = new T.Mesh(new T.PlaneGeometry(200, 1.6), flat('#e9fbff'));
+    surf.rotation.x = -Math.PI / 2;
+    surf.position.set(0, 0.01, -19.6);
+    scene.add(sea, surf);
+    const trunk = flat('#9a6b3f');
+    const leaf = flat('#3fae4f');
+    for (const [x, z, lean] of [
+      [-13, -15, 0.15],
+      [-9, -18, -0.1],
+      [13, -16, -0.15],
+      [18, -19, 0.1],
+    ]) {
+      const t = new T.Mesh(new T.CylinderGeometry(0.2, 0.3, 3.4, 8), trunk);
+      t.position.set(x, 1.7, z);
+      t.rotation.z = lean;
+      scene.add(t);
+      for (let i = 0; i < 6; i++) {
+        const l = new T.Mesh(new T.ConeGeometry(0.45, 2.6, 4), leaf);
+        l.position.set(x - lean * 3.4, 3.5, z);
+        l.rotation.set(0, (i / 6) * Math.PI * 2, 1.25, 'YXZ');
+        l.translateY(1.5);
+        scene.add(l);
+      }
+    }
+  }
+  if (place === 'crater') {
+    // A ring of rock around a glowing lava pool.
+    const rock = flat('#5e3b2e');
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = new T.Mesh(new T.ConeGeometry(3 + (i % 3), 7 + (i % 4) * 2, 6), rock);
+      r.position.set(Math.cos(a) * 34, 3, Math.sin(a) * 34 - 6);
+      scene.add(r);
+    }
+    const lava = new T.Mesh(new T.CircleGeometry(6, 32), flat('#ff7a2b'));
+    lava.rotation.x = -Math.PI / 2;
+    lava.position.set(-1, 0.02, -26);
+    const core = new T.Mesh(new T.CircleGeometry(3.4, 32), flat('#ffd23f'));
+    core.rotation.x = -Math.PI / 2;
+    core.position.set(-1, 0.03, -26);
+    scene.add(lava, core);
+  }
+  const white = flat(place === 'crater' ? '#8d7a86' : '#ffffff', { fog: false });
   const clouds = [cloud(-13, 12.5, -34, 1.7, white), cloud(3, 15, -38, 2.1, white), cloud(17, 11.5, -32, 1.5, white)];
   scene.add(...clouds);
+  return clouds;
+}
+
+export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: Worn = {}, place: DinoPlace = 'grass'): ArenaHandle {
+  const { scene, key, floor } = baseScene();
+  const clouds = arenaScenery(scene, place);
   // A sandy battle pad with an orange ring under each fighter.
   const padMat = flat('#f3e3b8');
   const ringMat = flat('#ffb84d');
@@ -182,7 +299,9 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: W
 
   const camera = new T.PerspectiveCamera(36, 2, 0.1, 140);
   const camHome = new T.Vector3();
-  const look = new T.Vector3(0, 1.5, 0);
+  // Big Boss Boomer is 1.6 times Rusty's size: the camera stands back and looks higher for him.
+  const BIG = kind === 'spino' ? 1.35 : 1;
+  const look = new T.Vector3(0, 1.5 * BIG + (BIG > 1 ? 0.6 : 0), 0);
   const show = makeShow(scene, camera);
   const shield = shieldBubble(scene, BIP_AT, camera);
   const { fx, glowMat, sparks, wait } = show;
@@ -261,7 +380,7 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: W
       // Keep both fighters in view on a narrow screen.
       const halfW = 6.6;
       const tanH = Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      const dist = Math.max(10, halfW / tanH);
+      const dist = Math.max(10, halfW / tanH) * BIG;
       camHome.set(0, 2.2 + dist * 0.2, dist);
       camera.position.copy(camHome);
       camera.lookAt(look);
@@ -312,7 +431,8 @@ export function showArena(el: HTMLElement, kind: Kind, entered: boolean, worn: W
     setMood: (m) => bipRig.mood!(m),
     async intro() {
       await O.play('enter');
-      show.shake(0.5);
+      // Boomer's landing shakes the ground harder.
+      show.shake(kind === 'spino' ? 1.2 : 0.5);
     },
     async attack(move) {
       attacking = true;

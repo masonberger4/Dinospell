@@ -60,7 +60,7 @@ function play(game: 'dino' | 'ninja' | 'dig' | 'volcano' | 'egg', taps: (i: numb
     meters.push(meter);
     supers.push(charged.super);
     if (game === 'dino') {
-      for (let k = 0; k < wrongTaps; k++) dino = bump(dino).state;
+      for (let k = 0; k < wrongTaps; k++) dino = bump(dino);
       const t = dinoTurn(round, dino, outcome, wrongTaps);
       ({ round, state: dino } = t);
       won = dino.won;

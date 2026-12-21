@@ -540,4 +540,246 @@ export function bip(worn: Worn = {}): Rig {
   };
 }
 
-export const MODELS = { rex: rusty, triceratops: clank, raptor: zippy };
+// ---------------------------------------------------------------- Puff (duck-bill)
+/** A mint robot duck-bill: a flat bill, a crest that puffs steam, and a waddle. */
+export function puff(): Rig {
+  const M = robotMats('#7fe0c0', '#58c4a2', '#2f8f78', '#e4fff4');
+  const bill = mat('#ffd36b');
+  const steam = mat('#ffffff');
+  const root = new T.Group();
+  const body = grp(root, 0, 2.1, 0);
+  rbox(body, 2.1, 1.7, 1.6, 0.74, M.plate).rotation.z = -0.15;
+  rbox(body, 1.3, 1.1, 1.38, 0.5, M.belly, -0.4, -0.35, 0);
+  const head = grp(body, -0.95, 0.95, 0);
+  rbox(head, 1.3, 1.1, 1.2, 0.46, M.plate, -0.35, 0.15, 0);
+  // The flat duck bill, with two nostrils.
+  rbox(head, 1.0, 0.34, 0.95, 0.15, bill, -1.25, -0.08, 0);
+  for (const z of [0.2, -0.2]) ball(head, 0.06, M.dark, -1.55, 0.04, z);
+  // A tall crest with three steam puffs that grow and drift up from its tip.
+  rbox(head, 0.34, 0.9, 0.5, 0.15, M.dark, 0.1, 0.95, 0).rotation.z = -0.3;
+  const puffs = [0, 1, 2].map(() => ball(head, 0.2, steam, 0.15, 1.5, 0));
+  const look = eyes(sideSpots(head, -0.4, 0.4, 0.62, 0.26, M.dark), 0.26, '#2fa8ff', '#b8e6ff', sideBrows(head, -0.45, 0.78, 0.45, 0.58, M.dark));
+  const jaw = grp(head, -0.6, -0.3, 0);
+  rbox(jaw, 0.9, 0.2, 0.8, 0.08, bill, -0.6, -0.02, 0);
+  const arms: T.Group[] = [];
+  for (const z of [0.78, -0.78]) {
+    const a = grp(body, -0.8, -0.3, z);
+    arms.push(a);
+    limb(a, [0, 0], [-0.25, -0.4], 0.13, z > 0 ? M.plate : M.shade);
+  }
+  const legs: T.Group[] = [];
+  for (const z of [0.6, -0.6]) {
+    const L = grp(body, 0.2, -0.4, z);
+    legs.push(L);
+    const m = z > 0 ? M.plate : M.shade;
+    ball(L, 0.55, m, -0.05, -0.25, 0, 1, 1.1, 0.65);
+    limb(L, [-0.1, -0.7], [-0.05, -1.25], 0.22, m);
+    rbox(L, 1.0, 0.3, 0.7, 0.14, bill, -0.3, -1.5, 0);
+  }
+  const tail = tailChain(body, 0.95, -0.1, 3, 0.55, 0.95, M.plate, 0.1);
+  finish(root, 0.98);
+  let face: Face = 'normal';
+  return {
+    root,
+    flash: [M.plate, M.shade, M.dark, M.belly, bill],
+    mouth: new T.Vector3(-2.7, 2.85, 0),
+    chest: new T.Vector3(-0.6, 2.2, 0),
+    crown: new T.Vector3(-1.4, 4.4, 0),
+    front: 2.8,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
+    idle(t, fx) {
+      const breath = Math.sin(t * 1.7);
+      body.position.y = 2.1 + breath * 0.03 - fx.sit * 0.8;
+      body.rotation.z = Math.sin(t * 2.4) * 0.025 * (1 + fx.walk * 3) - fx.sit * 0.25;
+      head.rotation.z = Math.sin(t * 1.2) * 0.05 + fx.head + Math.sin(t * 11) * 0.12 * fx.wave + fx.sit * 0.2;
+      jaw.rotation.z = Math.max(0, Math.sin(t * 0.9)) * 0.08 + fx.jaw * 0.5 + (face === 'bye' ? 0.18 : 0);
+      puffs.forEach((p, i) => {
+        const k = (t * 0.5 + i / 3) % 1;
+        p.position.y = 1.4 + k * 1.1;
+        p.position.x = 0.15 + k * 0.3;
+        p.scale.setScalar(0.4 + Math.sin(k * Math.PI) * 0.9);
+      });
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.5 - i * 0.4) * 0.09 + Math.sin(t * 10 - i) * 0.12 * fx.wave));
+      walkLegs(legs, fx.walk);
+      legs.forEach((L) => (L.rotation.z -= fx.sit * 1.25));
+      arms.forEach((a, i) => (a.rotation.z = -fx.arms * 1.6 - (i ? 0 : fx.wave * (1.7 + Math.sin(t * 13) * 0.5))));
+      look.spin(t);
+    },
+  };
+}
+
+// ------------------------------------------------------------ Glimmer (long-neck)
+/** A lilac robot long-neck on four legs, with crystals that glimmer on its back and flanks. */
+export function glimmer(): Rig {
+  const M = robotMats('#c3a4f2', '#a283d8', '#6a4cab', '#f3eaff');
+  const gem = mat('#8ff3ff', '#5fe3ff', 0.9);
+  const root = new T.Group();
+  const body = grp(root, 0, 1.8, 0);
+  rbox(body, 2.4, 1.3, 1.5, 0.6, M.plate);
+  rbox(body, 1.7, 0.5, 1.3, 0.25, M.belly, 0, -0.5, 0);
+  // Crystal spots down the back and on each flank.
+  const gems: T.Mesh[] = [];
+  for (const [x, y, z] of [
+    [-0.7, 0.72, 0],
+    [0, 0.8, 0],
+    [0.7, 0.72, 0],
+    [-0.4, 0.1, 0.77],
+    [0.5, 0.2, 0.77],
+    [-0.4, 0.1, -0.77],
+    [0.5, 0.2, -0.77],
+  ])
+    gems.push(cone(body, 0.16, 0.42, gem, x, y, z, 0, z > 0 ? Math.PI / 2 : z < 0 ? -Math.PI / 2 : 0));
+  const legs: T.Group[] = [];
+  for (const [x, z] of [
+    [-0.75, 0.58],
+    [0.75, -0.58],
+    [-0.75, -0.58],
+    [0.75, 0.58],
+  ]) {
+    const L = grp(body, x, -0.45, z);
+    legs.push(L);
+    rbox(L, 0.55, 1.0, 0.5, 0.22, z > 0 ? M.plate : M.shade, 0, -0.55, 0);
+    rbox(L, 0.7, 0.28, 0.62, 0.12, M.dark, -0.04, -1.1, 0);
+  }
+  // The long neck: four leaning segments, the head on the last.
+  const neck: T.Group[] = [];
+  let np: T.Object3D = grp(body, -1.0, 0.4, 0);
+  for (let i = 0; i < 4; i++) {
+    const g = grp(np, i ? -0.2 : 0, i ? 0.55 : 0, 0);
+    g.rotation.z = i ? -0.08 : 0.45;
+    rbox(g, 0.62 - i * 0.05, 0.85, 0.6 - i * 0.05, 0.22, i % 2 ? M.shade : M.plate, 0, 0.3, 0);
+    neck.push(g);
+    np = g;
+  }
+  const head = grp(np, -0.15, 0.85, 0);
+  rbox(head, 1.0, 0.8, 0.9, 0.34, M.plate, -0.25, 0, 0);
+  rbox(head, 0.6, 0.5, 0.7, 0.2, M.plate, -0.8, -0.1, 0);
+  ball(head, 0.07, M.dark, -1.1, 0, 0.14);
+  ball(head, 0.07, M.dark, -1.1, 0, -0.14);
+  cone(head, 0.12, 0.4, gem, 0.1, 0.55, 0, -0.2);
+  const look = eyes(sideSpots(head, -0.35, 0.15, 0.46, 0.19, M.dark), 0.19, '#b04dff', '#e6b8ff', sideBrows(head, -0.38, 0.45, 0.33, 0.4, M.dark));
+  const jaw = grp(head, -0.2, -0.3, 0);
+  rbox(jaw, 0.7, 0.16, 0.55, 0.07, M.shade, -0.35, -0.04, 0);
+  const tail = tailChain(body, 1.1, 0, 4, 0.5, 0.7, M.plate, -0.1);
+  finish(root, 0.9);
+  let face: Face = 'normal';
+  return {
+    root,
+    flash: [M.plate, M.shade, M.dark, M.belly],
+    mouth: new T.Vector3(-3.1, 5.1, 0),
+    chest: new T.Vector3(-0.8, 2.0, 0),
+    crown: new T.Vector3(-2.2, 6.2, 0),
+    front: 3.1,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
+    idle(t, fx) {
+      const breath = Math.sin(t * 1.3);
+      body.position.y = 1.8 + breath * 0.025 - fx.sit * 0.7;
+      neck.forEach((g, i) => {
+        g.rotation.z = (i ? -0.08 : 0.45) + Math.sin(t * 0.9 - i * 0.5) * 0.04 + fx.head * 0.35 - (i ? 0 : fx.sit * 0.3);
+      });
+      head.rotation.z = Math.sin(t * 1.1) * 0.05 + fx.head * 0.4 + Math.sin(t * 11) * 0.14 * fx.wave + fx.sit * 0.2;
+      jaw.rotation.z = Math.max(0, Math.sin(t * 0.8)) * 0.08 + fx.jaw * 0.45 + (face === 'bye' ? 0.2 : 0);
+      gem.emissiveIntensity = 0.7 + Math.sin(t * 3.2) * 0.35;
+      gems.forEach((g, i) => g.scale.setScalar(1 + Math.sin(t * 3.2 + i * 1.1) * 0.12));
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.4 - i * 0.5) * 0.08 + Math.sin(t * 12 - i) * 0.22 * fx.wave));
+      legs.forEach((L, i) => {
+        const walk = Math.sin(fx.walk * Math.PI * 2 + (i % 2) * Math.PI) * 0.28 * Math.min(1, fx.walk * 4);
+        L.rotation.z = walk + fx.sit * (L.position.x < 0 ? -1.1 : 1.1);
+      });
+      legs[0].rotation.z -= fx.wave * (0.9 + Math.sin(t * 13) * 0.35);
+      look.spin(t);
+    },
+  };
+}
+
+// ----------------------------------------------------- Big Boss Boomer (spinosaurus)
+/** A giant robot spinosaurus, 1.6 times Rusty's size, with a loudspeaker sail. Grumpy and silly, never scary. */
+export function boomer(): Rig {
+  const M = robotMats('#f08a4b', '#d46a2d', '#7a3a1c', '#ffe2c4');
+  const sail = mat('#ffb04d');
+  const speaker = mat('#2d2f3a');
+  const root = new T.Group();
+  const body = grp(root, 0, 2.05, 0);
+  rbox(body, 2.2, 1.75, 1.65, 0.78, M.plate).rotation.z = -0.18;
+  rbox(body, 1.35, 1.1, 1.4, 0.5, M.belly, -0.5, -0.38, 0);
+  // The sail: a tall fan on the back with two loudspeaker cones.
+  const fan = grp(body, 0, 0.95, 0);
+  rbox(fan, 1.9, 1.5, 0.16, 0.06, sail, 0, 0.7, 0).rotation.z = -0.15;
+  const cones: T.Mesh[] = [];
+  for (const [x, y, r] of [
+    [-0.35, 0.95, 0.5],
+    [0.4, 0.75, 0.4],
+  ]) {
+    for (const z of [0.1, -0.1]) {
+      const c = cyl(fan, r, 0.08, speaker, x, y, z, 20);
+      ball(fan, r * 0.4, M.bolt, x, y, z * 1.3);
+      if (z > 0) cones.push(c);
+    }
+  }
+  const head = grp(body, -1.05, 0.9, 0);
+  rbox(head, 1.3, 1.05, 1.1, 0.42, M.plate, -0.4, 0.1, 0);
+  // A long, narrow snout.
+  rbox(head, 1.5, 0.55, 0.7, 0.2, M.plate, -1.45, -0.1, 0);
+  for (const z of [0.18, -0.18]) ball(head, 0.07, M.dark, -2.15, 0.08, z);
+  for (const z of [0.3, -0.3]) for (const x of [-2.0, -1.7, -1.4, -1.1]) cone(head, 0.08, 0.26, M.white, x, -0.45, z, Math.PI);
+  const look = eyes(sideSpots(head, -0.5, 0.35, 0.57, 0.24, M.dark), 0.24, '#ffd23f', '#fff1a8', sideBrows(head, -0.55, 0.72, 0.4, 0.56, M.dark));
+  const jaw = grp(head, -0.2, -0.4, 0);
+  rbox(jaw, 1.7, 0.3, 0.6, 0.12, M.shade, -0.9, -0.1, 0);
+  for (const z of [0.24, -0.24]) for (const x of [-1.5, -1.2, -0.9]) cone(jaw, 0.07, 0.22, M.white, x, 0.1, z);
+  const arms: T.Group[] = [];
+  for (const z of [0.8, -0.8]) {
+    const a = grp(body, -0.95, -0.25, z);
+    arms.push(a);
+    limb(a, [0, 0], [-0.3, -0.3], 0.14, z > 0 ? M.plate : M.shade);
+    for (const dz of [-0.08, 0.08]) cone(a, 0.06, 0.22, M.white, -0.42, -0.44, dz, 2.3);
+  }
+  const legs: T.Group[] = [];
+  for (const z of [0.8, -0.8]) {
+    const L = grp(body, 0.3, -0.3, z);
+    legs.push(L);
+    const m = z > 0 ? M.plate : M.shade;
+    ball(L, 0.62, m, -0.05, -0.3, 0, 1, 1.15, 0.62);
+    limb(L, [-0.25, -0.8], [0.05, -1.3], 0.24, m);
+    cyl(L, 0.25, 0.54, M.steel, -0.25, -0.8, 0, 14);
+    rbox(L, 1.1, 0.4, 0.75, 0.18, M.dark, -0.22, -1.55, 0);
+    for (const dz of [-0.24, 0, 0.24]) cone(L, 0.1, 0.28, M.white, -0.84, -1.6, dz, Math.PI / 2);
+  }
+  const tail = tailChain(body, 0.85, -0.1, 4, 0.6, 1.15, M.plate, 0.08, sail);
+  finish(root, 1.52);
+  let face: Face = 'normal';
+  return {
+    root,
+    flash: [M.plate, M.shade, M.dark, M.belly, sail],
+    mouth: new T.Vector3(-4.6, 4.5, 0),
+    chest: new T.Vector3(-1.0, 3.5, 0),
+    crown: new T.Vector3(-2.4, 6.5, 0),
+    front: 4.8,
+    face(f) {
+      face = f ?? 'normal';
+      look.set(face);
+    },
+    idle(t, fx) {
+      const breath = Math.sin(t * 1.5);
+      body.position.y = 2.05 + breath * 0.03 - fx.sit * 0.8;
+      body.rotation.z = -fx.sit * 0.25;
+      body.scale.set(1 - breath * 0.012, 1 + breath * 0.015, 1 - breath * 0.012);
+      head.rotation.z = 0.05 + Math.sin(t * 1.0) * 0.05 + fx.head + Math.sin(t * 11) * 0.12 * fx.wave + fx.sit * 0.2;
+      jaw.rotation.z = 0.06 + Math.max(0, Math.sin(t * 0.8)) * 0.08 + fx.jaw * 0.6 + (face === 'bye' ? 0.18 : 0);
+      // The speakers thump with the breath.
+      cones.forEach((c, i) => c.scale.setScalar(1 + Math.max(0, Math.sin(t * 3 + i)) * 0.08));
+      tail.forEach((g, i) => (g.rotation.y = Math.sin(t * 1.2 - i * 0.35) * 0.07 + Math.sin(t * 10 - i) * 0.1 * fx.wave));
+      walkLegs(legs, fx.walk);
+      legs.forEach((L) => (L.rotation.z -= fx.sit * 1.25));
+      arms.forEach((a, i) => (a.rotation.z = -fx.arms * 1.6 - (i ? 0 : fx.wave * (1.7 + Math.sin(t * 13) * 0.5))));
+      look.spin(t);
+    },
+  };
+}
+
+export const MODELS = { rex: rusty, triceratops: clank, raptor: zippy, duckbill: puff, longneck: glimmer, spino: boomer };

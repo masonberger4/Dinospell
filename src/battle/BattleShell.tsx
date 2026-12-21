@@ -7,6 +7,7 @@ import { BipFlat } from '../components/BipFlat';
 import { stickerById } from '../components/Stickers';
 import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
+import type { DinoPlace } from './dinoBattle';
 import type { ArenaHandle, Move } from '../three/views';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L, SHORT_OPENING_AFTER, nextReaction, type Line } from '../lines';
@@ -28,6 +29,9 @@ interface Props {
   /** The opponent already stomped in (coming back from a bonus sound mid-battle). */
   /** Times this opponent was beaten before: from the 4th battle its opening is short. */
   beaten?: number;
+  /** The arena, and whether the child has never fought in it before. */
+  place?: DinoPlace;
+  newPlace?: boolean;
   entered: boolean;
   onEntered: () => void;
   card: Card | null;
@@ -73,6 +77,15 @@ export function BattleShell(p: Props) {
   const returning = beaten >= SHORT_OPENING_AFTER;
   /** The opponent's reaction to the last hit, said at the start of the next question. */
   const reaction = useRef<Line | null>(null);
+  /** What the opponent says on arriving: its return line, Boomer's own opening, or the usual one. */
+  const opening = () => (returning ? L.oppBack(p.opponent.id, beaten) : p.opponent.boss ? L.boomerIntro() : L.oppIntro(p.opponent.name));
+  /** Boomer's roar: three steps. */
+  const roar = async () => {
+    for (let i = 0; i < 3; i++) {
+      sfx.roar();
+      await new Promise((r) => setTimeout(r, 450));
+    }
+  };
   const finishIntro = () => {
     if (entered.current) return;
     entered.current = true;
@@ -108,13 +121,17 @@ export function BattleShell(p: Props) {
       .then(async (v) => {
         if (!live || !el.current) return;
         if (!v.webglOk()) throw new Error('no webgl');
-        arena.current = v.showArena(el.current, p.opponent.kind, p.entered, worn);
+        arena.current = v.showArena(el.current, p.opponent.kind, p.entered, worn, p.place);
         arena.current.setShield(shieldRef.current);
         if (p.entered) return;
-        setTimeout(sfx.stomp, 300);
+        setTimeout(p.opponent.boss ? sfx.boom : sfx.stomp, 300);
         await arena.current.intro();
         if (!live || introCut.current) return;
-        await say(returning ? L.oppBack(p.opponent.id, beaten) : L.oppIntro(p.opponent.name));
+        if (p.opponent.boss) await roar();
+        if (!live || introCut.current) return;
+        await say(opening());
+        if (!live || introCut.current) return;
+        if (p.newPlace && p.place && p.place !== 'grass') await say(L.newPlace(p.place));
         if (!live || introCut.current) return;
         if (!returning) await say(L.battleGo());
         if (live && !introCut.current) finishIntro();
@@ -123,7 +140,7 @@ export function BattleShell(p: Props) {
         if (!live) return;
         setFlat(true);
         if (!p.entered) {
-          await say(returning ? L.oppBack(p.opponent.id, beaten) : L.oppIntro(p.opponent.name));
+          await say(opening());
           if (live && !introCut.current) finishIntro();
         }
       });

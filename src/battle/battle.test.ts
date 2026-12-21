@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_IDS, drawAttack, nextAttack, type AttackId } from './attacks';
-import { BIP_HEARTS, EMPTY_HEARTS, bump, emptyRecord, hit, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
+import { EMPTY_HEARTS, bump, emptyRecord, hit, pickOpponent, recordWin, startBattle, type Opponent } from './battle';
 import { OPPONENTS } from './dinoBattle';
 
 const rusty = OPPONENTS[0];
-const boss: Opponent = { id: 'boomer', name: 'Boomer', kind: 'rex', hearts: 10, unlockAt: 12, boss: true };
+const boss: Opponent = { id: 'brute', name: 'Brute', kind: 'rex', hearts: 10, unlockAt: 12, boss: true };
 
 /** Play a normal battle of `n` questions; `misses[i]` wrong taps before question i. */
 function play(n: number, misses: number[] = []) {
   let s = startBattle(rusty);
   const hearts: number[] = [];
   for (let i = 0; i < n; i++) {
-    for (let m = 0; m < (misses[i] ?? 0); m++) s = bump(s).state;
+    for (let m = 0; m < (misses[i] ?? 0); m++) s = bump(s);
     s = hit(s, i + 1, n - i - 1);
     hearts.push(s.opp);
   }
@@ -52,30 +52,33 @@ describe('normal battle', () => {
 
   it('Bip cannot be knocked out: the shield comes up at 1 heart', () => {
     let s = startBattle(rusty);
-    for (let i = 0; i < 6; i++) s = bump(s).state;
+    for (let i = 0; i < 6; i++) s = bump(s);
     expect(s.bip).toBe(1);
     expect(s.shield).toBe(true);
   });
 });
 
+// Asked for (Trophy room plan, part 2): Big Boss Boomer's hearts fall with the round like every opponent's,
+// he falls on the round's last question, Bip's shield works, and the boss restart rule is gone.
 describe('boss battle', () => {
-  it('loses one heart a hit and can be beaten', () => {
-    let s = startBattle(boss);
-    for (let i = 0; i < 9; i++) s = hit(s, i + 1, 5);
-    expect(s.opp).toBe(1);
-    s = hit(s, 10, 0);
-    expect(s.won).toBe(true);
+  it('Boomer falls on the round’s last question, and never before it', () => {
+    const boomer = OPPONENTS.find((o) => o.id === 'boomer')!;
+    for (const n of [5, 10]) {
+      let s = startBattle(boomer);
+      for (let i = 0; i < n; i++) {
+        s = hit(s, i + 1, n - i - 1);
+        expect(s.won, `question ${i + 1} of ${n}`).toBe(i === n - 1);
+      }
+    }
   });
 
-  it('restarts with full hearts on both sides when Bip runs out', () => {
-    let s = startBattle(boss);
-    s = hit(s, 1, 9);
-    let retry = false;
-    for (let i = 0; i < BIP_HEARTS; i++) ({ state: s, retry } = bump(s));
-    expect(retry).toBe(true);
-    expect(s.bip).toBe(BIP_HEARTS);
-    expect(s.opp).toBe(10);
-    expect(s.retries).toBe(1);
+  it('Bip never drops below 1 heart against a boss and the fight never restarts', () => {
+    const boomer = OPPONENTS.find((o) => o.id === 'boomer')!;
+    let s = startBattle(boomer);
+    for (let i = 0; i < 12; i++) s = bump(s);
+    expect(s.bip).toBe(1);
+    expect(s.shield).toBe(true);
+    expect(s.opp).toBe(s.oppMax);
   });
 });
 

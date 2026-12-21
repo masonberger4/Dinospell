@@ -18,7 +18,7 @@ import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows
 // Gentle on purpose: bots pop into harmless bits, bosses are grumpy, not
 // scary. All original characters.
 
-export type NinjaPlace = 'roof' | 'bamboo';
+export type NinjaPlace = 'roof' | 'bamboo' | 'castle';
 
 // -------------------------------------------------------------- Gloom Bot
 // Deep blue with a gray rain cloud, on purpose: the rooftop is lavender and the
@@ -246,6 +246,81 @@ function roofScene(scene: T.Scene) {
   scene.add(merged(lamps, flat('#ff8f4d')), merged(posts, flat('#6a55a8')));
 }
 
+/** A castle courtyard under the moon: stone floor, towers with battlements, torches and stars. */
+function castleScene(scene: T.Scene) {
+  scene.background = gradient([
+    [0, '#1d1f5a'],
+    [0.55, '#4a4a9c'],
+    [1, '#9b8fd6'],
+  ]);
+  scene.fog = new T.Fog('#6a62b8', 30, 90);
+  const moon = new T.Mesh(new T.CircleGeometry(4.2, 32), flat('#fff8dc', { fog: false }));
+  moon.position.set(-16, 11, -55);
+  const glow = new T.Mesh(new T.CircleGeometry(6.4, 32), flat('#d9d4ff', { fog: false, transparent: true, opacity: 0.35 }));
+  glow.position.set(-16, 11, -55.1);
+  scene.add(glow, moon);
+  // Stars: small squares in one merged mesh.
+  const dots: T.Mesh[] = [];
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 40; i++) {
+    const d = new T.Mesh(new T.PlaneGeometry(0.35, 0.35));
+    d.position.set((rnd() - 0.5) * 90, 8 + rnd() * 24, -54);
+    dots.push(d);
+  }
+  scene.add(merged(dots, flat('#ffffff', { fog: false })));
+  // The courtyard: a stone slab with rows of paving.
+  const floor = new T.Mesh(new T.CircleGeometry(60, 48), flat('#8a86b4'));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.01;
+  scene.add(floor);
+  const lines: T.Mesh[] = [];
+  for (let i = 0; i < 12; i++) {
+    const l = new T.Mesh(new T.PlaneGeometry(60, 0.12));
+    l.rotation.x = -Math.PI / 2;
+    l.position.set(0, 0.005, -8 + i * 1.6 + (i % 2) * 0.2);
+    lines.push(l);
+  }
+  scene.add(merged(lines, flat('#6f6b9c')));
+  // Towers and a wall behind the fighters, with battlements.
+  const walls: T.Mesh[] = [];
+  const caps: T.Mesh[] = [];
+  const wall = new T.Mesh(new T.BoxGeometry(90, 5, 1.6));
+  wall.position.set(0, 2.5, -30);
+  walls.push(wall);
+  for (let x = -44; x <= 44; x += 2.4) {
+    const m = new T.Mesh(new T.BoxGeometry(1.2, 1.1, 1.6));
+    m.position.set(x, 5.55, -30);
+    walls.push(m);
+  }
+  for (const [x, h] of [
+    [-22, 13],
+    [-6, 17],
+    [12, 14],
+    [27, 11],
+  ]) {
+    const t = new T.Mesh(new T.CylinderGeometry(2.4, 2.6, h, 12));
+    t.position.set(x, h / 2, -34);
+    walls.push(t);
+    const c = new T.Mesh(new T.ConeGeometry(3.2, 4.2, 12));
+    c.position.set(x, h + 2.1, -34);
+    caps.push(c);
+  }
+  scene.add(merged(walls, flat('#6b66a8')), merged(caps, flat('#b0486a')));
+  // Torches on posts, glowing warm; the left pair stands wide of Bip.
+  const posts: T.Mesh[] = [];
+  const fires: T.Mesh[] = [];
+  for (const x of [-12, -8, 6, 11]) {
+    const p = new T.Mesh(new T.BoxGeometry(0.2, 2.8, 0.2));
+    p.position.set(x, 1.4, -9);
+    posts.push(p);
+    const f = new T.Mesh(new T.ConeGeometry(0.42, 1.1, 8));
+    f.position.set(x, 3.3, -9);
+    fires.push(f);
+  }
+  scene.add(merged(posts, flat('#4a3f66')), merged(fires, flat('#ffb347')));
+}
+
 /** A bamboo forest in the morning. */
 function bambooScene(scene: T.Scene) {
   scene.background = gradient([
@@ -364,6 +439,7 @@ function starGeometry(): T.BufferGeometry {
 export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind, worn: Worn = {}): NinjaHandle {
   const { scene, key, floor } = baseScene();
   if (place === 'roof') roofScene(scene);
+  else if (place === 'castle') castleScene(scene);
   else bambooScene(scene);
   floor.position.y = 0.01;
 
