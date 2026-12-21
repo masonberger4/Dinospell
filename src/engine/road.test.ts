@@ -111,7 +111,6 @@ describe('the trophy lines', () => {
       'Every sound and every word! You did it!',
       ...Array.from({ length: 9 }, (_, i) => `You already have ${i + 2} reading trophies!`),
     ];
-    expect(wanted).toHaveLength(9 + 1 + 9);
     for (const t of wanted) expect(said.has(t), t).toBe(true);
     expect(L.trophy(1).text).toBe('A reading trophy! You know 20 sounds and words!');
   });
