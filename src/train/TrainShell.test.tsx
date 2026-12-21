@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newCard } from '../engine/scheduler';
 import { ALL_SOUNDS } from '../content';
 import { TrainShell } from './TrainShell';
+import css from '../index.css?raw';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -103,6 +104,27 @@ describe('loading the ship train', () => {
     for (const l of 'ship') tap(crate(l));
     await settle(3200);
     expect(onAnswer).toHaveBeenCalledWith('shown', 2);
+  });
+});
+
+// Source: a bug fix. The crate's own border and shadow came later in the stylesheet than the glow's,
+// so after a second wrong car the right car only pulsed, with no sun border or ring.
+describe('the glowing car', () => {
+  it('draws the sun border and ring of the glow over the crate look', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = css;
+    document.head.append(sheet);
+    try {
+      render('ship');
+      tap(crates().find((c) => !'ship'.includes(c.textContent!))!);
+      tap(crate('p'));
+      await settle(0);
+      const look = getComputedStyle(crate('s'));
+      expect(look.borderTopColor).toBe('#ffc94d');
+      expect(look.boxShadow).toContain('0 0 0 10px rgba(255, 201, 77, 0.5)');
+    } finally {
+      sheet.remove();
+    }
   });
 });
 
