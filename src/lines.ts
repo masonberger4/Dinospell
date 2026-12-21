@@ -129,6 +129,7 @@ export const L = {
   // Bip's outfits
   outfitBought: (): Line => ({ text: 'Ooh! Do you like it?' }),
   outfitWorn: (): Line => ({ text: 'I love it! Thank you!' }),
+  outfitBand: (): Line => ({ text: 'I wear headbands in Ninja Bip!' }),
   outfitSave: (): Line => ({ text: "That one needs more stars. Let's save up for it!" }),
   outfitReady: (): Line => ({ text: 'We have enough stars for it now!' }),
   // Volcano run
@@ -264,7 +265,7 @@ export function allLines(): Line[] {
   for (const k of KINDS) out.push(L.newBaby(k.name), L.baby(k.name));
   for (let n = 1; n <= MAX_HATCHED_LINE; n++) out.push(L.hatched(n));
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
-  out.push(L.outfitBought(), L.outfitWorn(), L.outfitSave(), L.outfitReady());
+  out.push(L.outfitBought(), L.outfitWorn(), L.outfitBand(), L.outfitSave(), L.outfitReady());
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
   for (const t of TREASURES) out.push(L.treasure(t.name));
   out.push(L.digIntro(), L.digBrush(), L.digBlow(), L.digReveal(), L.museumWelcome(), L.museumShadow());

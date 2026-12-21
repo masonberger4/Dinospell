@@ -6,10 +6,10 @@ import { WornContext } from '../wornContext';
 import { BipFlat } from './BipFlat';
 import type { Mood } from '../three/models';
 
-const draw = (worn: Worn, mood: Mood = 'happy') =>
+const draw = (worn: Worn, mood: Mood = 'happy', band = false) =>
   renderToStaticMarkup(
     <WornContext.Provider value={worn}>
-      <BipFlat mood={mood} />
+      <BipFlat mood={mood} band={band} />
     </WornContext.Provider>,
   );
 
@@ -42,5 +42,10 @@ describe('flat Bip', () => {
   it('bursts 8 trail shapes when he cheers, and not when he is happy', () => {
     expect(draw({ trail: 'trail:hearts' }, 'cheer').match(/trail-bit/g)).toHaveLength(8);
     expect(draw({ trail: 'trail:hearts' }, 'happy')).not.toContain('trail-bit');
+  });
+
+  it('wears the worn headband only when the shop asks to show it', () => {
+    expect(draw({ band: 'band:gold' }, 'happy', true)).toContain('#ffc23a');
+    expect(draw({ band: 'band:gold' })).not.toContain('#ffc23a');
   });
 });

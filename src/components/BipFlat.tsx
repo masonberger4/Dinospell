@@ -1,7 +1,7 @@
 // Bip: Dinospell's original robot dinosaur guide.
 import { useContext, type CSSProperties, type ReactNode } from 'react';
 import type { Mood } from '../three/models';
-import { keyOf, PAINTS, TRAILS, type TrailShape } from '../outfits';
+import { BANDS, keyOf, PAINTS, TRAILS, type TrailShape } from '../outfits';
 import { WornContext } from '../wornContext';
 
 /** How far each hat reaches above the head's top edge (y 44), in drawing units. */
@@ -89,7 +89,7 @@ const SPECKS: [number, number, string][] = [
   [124, 120, '#fff'],
 ];
 
-export function BipFlat({ mood = 'happy', size = 220, fill = false }: { mood?: Mood; size?: number; fill?: boolean }) {
+export function BipFlat({ mood = 'happy', size = 220, fill = false, band = false }: { mood?: Mood; size?: number; fill?: boolean; band?: boolean }) {
   const worn = useContext(WornContext);
   const paint = PAINTS[keyOf(worn.paint, 'teal')] ?? PAINTS.teal;
   const hat = keyOf(worn.hat, '');
@@ -156,6 +156,13 @@ export function BipFlat({ mood = 'happy', size = 220, fill = false }: { mood?: M
       {/* snout bolts */}
       <circle cx="226" cy="64" r="4" fill={paint.shade} />
       <circle cx="226" cy="98" r="4" fill={paint.shade} />
+      {/* Ninja Bip's headband, shown in the shop when one was just tapped */}
+      {band && (
+        <>
+          <rect x="128" y="50" width="112" height="10" rx="4" fill={BANDS[keyOf(worn.band, 'red')] ?? BANDS.red} />
+          <path d="M130 54 L104 44 M130 56 L106 64" stroke={BANDS[keyOf(worn.band, 'red')] ?? BANDS.red} strokeWidth="7" strokeLinecap="round" />
+        </>
+      )}
       {/* a hat, with the antenna standing on top of it */}
       {rise > 0 && <Hat id={hat} />}
       <g transform={rise ? `translate(${184 - 168} ${-rise + 4})` : undefined}>

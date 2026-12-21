@@ -78,22 +78,26 @@ export function BipShelf({
   progress,
   onChange,
   onMood,
+  onBand,
 }: {
   progress: Progress;
   onChange: (p: Progress) => void;
   onMood: (m: 'happy' | 'cheer' | 'think') => void;
+  /** Whether the shop's Bip wears the headband: only while a headband tile was the last tapped. */
+  onBand: (show: boolean) => void;
 }) {
   const [just, setJust] = useState<string | null>(null);
   const have = progress.outfits ?? emptyOutfits();
 
   const tap = (item: Outfit) => {
+    onBand(item.slot === 'band');
     if (have.owned.includes(item.id)) {
       const wearing = have.worn[item.slot] === item.id;
       onChange({ ...progress, outfits: wearOutfit(have, item.slot, item.id) });
       if (!wearing) {
         beep.yes();
         onMood('cheer');
-        say(L.outfitWorn());
+        say(item.slot === 'band' ? L.outfitBand() : L.outfitWorn());
       }
       return;
     }
@@ -108,11 +112,14 @@ export function BipShelf({
       onMood('cheer');
       setJust(item.id);
       onChange({ ...progress, stars: r.stars, outfits: r.outfits });
-      say(L.outfitBought());
+      say(item.slot === 'band' ? L.outfitBand() : L.outfitBought());
     }
   };
 
-  const takeOff = (slot: Slot) => onChange({ ...progress, outfits: wearOutfit(have, slot, undefined) });
+  const takeOff = (slot: Slot) => {
+    onBand(slot === 'band');
+    onChange({ ...progress, outfits: wearOutfit(have, slot, undefined) });
+  };
 
   return (
     <div className="bip-shelf">

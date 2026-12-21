@@ -8,6 +8,7 @@ import { bambooBot, bonk, chomp, goggle, lanternBot, poofBot, spinnerBot, stego,
 import { mount, type View } from './stage';
 import { BANDS, keyOf, type Worn } from '../outfits';
 import { makeTrail } from './trail';
+import { headband } from './wear';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, starGeo } from './show';
 
 // Ninja Bip: Bip in a headband throws ninja stars at a boss's minions, goofy
@@ -353,36 +354,6 @@ function starGeometry(): T.BufferGeometry {
   const g = new T.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false, curveSegments: 6 });
   g.translate(0, 0, -0.03);
   return g;
-}
-
-/** Ninja Bip's headband, in the worn color (red unless another is worn): a band around his screen head, with a knot and two tails behind. */
-function headband(head: T.Group, color: string): T.Group[] {
-  const cloth = mat(color);
-  const loop = (w: number, d: number, r: number, into: T.Shape | T.Path) => {
-    into.moveTo(-w / 2 + r, -d / 2);
-    into.lineTo(w / 2 - r, -d / 2);
-    into.absarc(w / 2 - r, -d / 2 + r, r, -Math.PI / 2, 0, false);
-    into.lineTo(w / 2, d / 2 - r);
-    into.absarc(w / 2 - r, d / 2 - r, r, 0, Math.PI / 2, false);
-    into.lineTo(-w / 2 + r, d / 2);
-    into.absarc(-w / 2 + r, d / 2 - r, r, Math.PI / 2, Math.PI, false);
-    into.lineTo(-w / 2, -d / 2 + r);
-    into.absarc(-w / 2 + r, -d / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-  };
-  const ring = new T.Shape();
-  loop(1.05, 1.46, 0.3, ring);
-  const hole = new T.Path();
-  loop(0.9, 1.3, 0.24, hole);
-  ring.holes.push(hole);
-  const band = put(head, new T.ExtrudeGeometry(ring, { depth: 0.15, bevelEnabled: false, curveSegments: 5 }), cloth, 0, 0.31, 0);
-  band.rotation.x = -Math.PI / 2;
-  ball(head, 0.12, cloth, 0.56, 0.38, 0);
-  return [1, -1].map((s) => {
-    const g = grp(head, 0.58, 0.38, s * 0.06);
-    rbox(g, 0.6, 0.14, 0.04, 0.018, cloth, 0.3, 0, 0);
-    g.rotation.z = -0.5 - s * 0.15;
-    return g;
-  });
 }
 
 /**

@@ -6,8 +6,8 @@ import { mount, type View } from './stage';
 import { MOVES, type Kit } from './moves';
 import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, shadows, shieldBubble, type Action } from './show';
 import type { AttackId } from '../battle/attacks';
-import { keyOf, type Worn } from '../outfits';
-import { HAT_TOP } from './wear';
+import { BANDS, keyOf, type Worn } from '../outfits';
+import { HAT_TOP, headband } from './wear';
 import { makeTrail } from './trail';
 export { webglOk } from './stage';
 export type { Action } from './show';
@@ -21,11 +21,13 @@ export interface BipHandle {
   unmount(): void;
 }
 
-export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle {
+/** `band` shows Ninja Bip's headband too, for the shop to show a headband just tapped. */
+export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}, band = false): BipHandle {
   const { scene, floor } = baseScene();
   floor.visible = false;
   const rig = bip(worn);
   scene.add(rig.root);
+  const tails = band ? headband(rig.head!, BANDS[keyOf(worn.band, 'red')] ?? BANDS.red) : [];
   // A drawn shadow, kept small enough to sit whole inside the view; a cast
   // one falls to the side and gets cut off at the view's edge.
   const b = blob(2.7);
@@ -49,6 +51,7 @@ export function showBip(el: HTMLElement, mood: Mood, worn: Worn = {}): BipHandle
     update(_t, dt) {
       now += dt;
       actor.update(now);
+      tails.forEach((g, i) => (g.rotation.y = Math.sin(now * 7 + i * 1.3) * 0.35));
       if (burstNext) {
         burstNext = false;
         burstChest();

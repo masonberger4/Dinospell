@@ -126,6 +126,7 @@ export function Shop({
   // The shop opens on the tab used last, and on stickers the first time.
   const [tab, setTabState] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'bip' ? 'bip' : 'stickers'));
   // Bip cheers for a moment, then rests, so the next outfit's cheer shows its trail again.
+  const [showBand, setShowBand] = useState(false);
   const calm = useRef<number | undefined>(undefined);
   const outfitMood = (m: 'happy' | 'cheer' | 'think') => {
     window.clearTimeout(calm.current);
@@ -158,7 +159,7 @@ export function Shop({
   return (
     <main className="shop">
       <div className="shop-head">
-        <Bip mood={mood} size={130} />
+        <Bip mood={mood} size={130} band={showBand} />
         <button className="scene-btn" onClick={onScene} aria-label="My picture">
           🖼️
         </button>
@@ -171,7 +172,7 @@ export function Shop({
           </button>
         ))}
       </div>
-      {tab === 'bip' && <BipShelf progress={progress} onChange={onChange} onMood={outfitMood} />}
+      {tab === 'bip' && <BipShelf progress={progress} onChange={onChange} onMood={outfitMood} onBand={setShowBand} />}
       {tab === 'stickers' && (
       <div className="shop-grid">
         {STICKERS.map((st) => {

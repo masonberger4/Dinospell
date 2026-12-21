@@ -31,9 +31,9 @@ describe('the outfit catalog', () => {
     for (const x of outfitsIn('trail')) expect(TRAILS[x.id.slice(6)]?.colors.length).toBeGreaterThan(0);
   });
 
-  it('has the four new voice lines in allLines()', () => {
+  it('has the five new voice lines in allLines()', () => {
     const texts = allLines().map((l) => l.text);
-    for (const t of ['Ooh! Do you like it?', 'I love it! Thank you!', "That one needs more stars. Let's save up for it!", 'We have enough stars for it now!'])
+    for (const t of ['Ooh! Do you like it?', 'I love it! Thank you!', "That one needs more stars. Let's save up for it!", 'We have enough stars for it now!', 'I wear headbands in Ninja Bip!'])
       expect(texts).toContain(t);
   });
 });
