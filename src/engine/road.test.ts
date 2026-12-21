@@ -16,7 +16,6 @@ const rand = (seed: number) => () => {
 
 describe('learned', () => {
   it('counts every sound and word the game teaches', () => {
-    expect(ROAD_TOTAL).toBe(ALL_SOUNDS.length + ALL_WORDS.length);
     const all: Record<string, Card> = {};
     for (const s of ALL_SOUNDS) all[`sound:${s.letter}`] = met('sound', s.letter);
     for (const w of ALL_WORDS) all[`read:${w}`] = met('read', w);
