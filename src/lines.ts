@@ -12,11 +12,12 @@ import { ROAD_LIST, TROPHY_COUNT, TROPHY_MARKS, type RoadUnlock, type TrophyMome
 
 export interface Line {
   text: string;
-  slow?: boolean;
   /** A pure letter sound: played from its clean clip in public/sounds, not the voice model. */
   pure?: boolean;
   /** The pure sound's clip id (public/sounds/<clip>.mp3). */
   clip?: string;
+  /** A word the child learns: played from public/words/<word>.mp3 (scripts/make_words.py), not made with Bip's sentences. */
+  word?: string;
   /** Play the clip twice with a pause: "sss ... sss". */
   twice?: boolean;
 }
@@ -31,7 +32,12 @@ const pureOnce = (letter: string, clip?: string): Line => {
 };
 /** The sound said twice, slowly and clearly: "sss ... sss". */
 const pureTwice = (letter: string): Line => ({ ...pureOnce(letter), twice: true });
-const likeWord = (letter: string): Line => ({ text: `Like ${soundOf(letter).keyword}.` });
+const likeWord = (letter: string): Line => {
+  const { keyword } = soundOf(letter);
+  return { text: `Like ${keyword}.`, word: `like-${keyword}` };
+};
+/** A word on its own, from its own clip, so it sounds the same wherever it is said. */
+const wordLine = (word: string): Line => ({ text: `${word}.`, word });
 
 export const L = {
   /** The sound once, for blending a word sound by sound; `clip` swaps in another clip for this word. */
@@ -53,8 +59,10 @@ export const L = {
     const s = soundOf(letter);
     const [short, long] = s.pair!;
     return [
-      { text: `Listen. ${short}.` },
-      { text: `Now add magic e. ${long}!` },
+      { text: 'Listen.' },
+      wordLine(short),
+      { text: 'Now add magic e.' },
+      wordLine(long),
       { text: 'Tap a word to hear it.' },
     ];
   },
@@ -80,9 +88,8 @@ export const L = {
   meetTap: (): Line => ({ text: 'Tap the letter to hear it again.' }),
   huntPrompt: (letter: string): Speech => [{ text: 'Find the letter that says:' }, pureTwice(letter), likeWord(letter)],
   huntHint: (letter: string): Speech => [{ text: 'Listen.' }, pureTwice(letter), likeWord(letter)],
-  blendPrompt: (word: string): Line => ({ text: `Which word says... ${word}?` }),
-  word: (word: string): Line => ({ text: `${word}.` }),
-  wordSlow: (word: string): Line => ({ text: `${word}.`, slow: true }),
+  blendPrompt: (word: string): Speech => [{ text: 'Which word says:' }, wordLine(word)],
+  word: wordLine,
   showIt: (): Line => ({ text: 'This one! Tap it.' }),
   start: (): Line => ({ text: "Let's play!" }),
   shop: (): Line => ({ text: 'Welcome to the sticker shop! Tap a sticker to buy it with your stars.' }),
@@ -299,7 +306,8 @@ export const MAX_HATCHED_LINE = 11;
 /** Max stars in one session that get a recorded finish line. */
 export const MAX_STARS_LINE = 40;
 
-export function allLines(): Line[] {
+/** Everything the game can say. */
+function spokenLines(): Line[] {
   const out: Speech[] = [];
   for (const { letter } of ALL_SOUNDS) {
     out.push(L.pure(letter), L.sound(letter), L.meetIntro(letter), L.huntPrompt(letter), L.huntHint(letter));
@@ -307,7 +315,7 @@ export function allLines(): Line[] {
   for (const { letter, pair } of ALL_SOUNDS) {
     if (pair) out.push(L.magicDemo(letter), L.shortLong(letter), L.word(pair[0]), L.word(pair[1]));
   }
-  for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w), L.wordSlow(w));
+  for (const w of ALL_WORDS) out.push(L.blendPrompt(w), L.word(w));
   out.push({ text: 'Do you know this one?' }, L.tryKnown(), L.tryTeach(), L.checkIntro(), L.checkGo(), L.checkWin());
   out.push(L.bonus(), L.meetTap(), L.showIt(), L.start());
   for (const texts of [...Object.values(PRAISE), ...Object.values(STREAK_LINES), ...Object.values(REACTIONS), ...Object.values(OPP_RETURN)]) {
@@ -339,12 +347,17 @@ export function allLines(): Line[] {
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   out.push(L.boomerIntro(), ...Object.keys(PLACE_LINES).map((id) => L.newPlace(id)));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
-  // Pure sounds are clips in public/sounds, not made by the voice model.
-  return out.flat().filter((l) => !l.pure);
+  return out.flat();
 }
 
+/** The lines scripts/make_voice.py makes. Pure sounds are clips in public/sounds and words are clips in public/words. */
+export const allLines = (): Line[] => spokenLines().filter((l) => !l.pure && !l.word);
+
+/** Every word clip the game can ask for, by name in public/words. */
+export const wordClips = (): string[] => [...new Set(spokenLines().flatMap((l) => l.word ?? []))];
+
 /** The key a clip is stored under. */
-export const lineKey = (l: Line) => `${l.pure ? 'pure|' : ''}${l.slow ? 'slow|' : ''}${l.text}`;
+export const lineKey = (l: Line) => `${l.pure ? 'pure|' : ''}${l.text}`;
 
 /** What a voice without Kokoro's markup should read: "[sss](/sss/)" becomes "sss". */
 export const plainText = (text: string) => text.replace(/\[([^\]]+)\]\(\/[^)]*\/\)/g, '$1');

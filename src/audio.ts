@@ -2,6 +2,7 @@ import { lineKey, plainText, type Line, type Speech } from './lines';
 
 // Bip's voice: pre-made Kokoro clips (natural voice, no effect), with the
 // browser's built-in speech as a backup for any line without a clip.
+// Words the child learns play from public/words (scripts/make_words.py).
 // Pure letter sounds play clean clips from public/sounds (scripts/make_sounds.py).
 
 let voice: SpeechSynthesisVoice | null = null;
@@ -37,7 +38,7 @@ const manifestReady = fetch('./voice/manifest.json', { cache: 'no-cache' })
   .catch(() => {});
 
 /** Clip URL with its content hash, so a re-made clip is fetched fresh after a deploy. */
-function clipUrl(dir: 'sounds' | 'voice', file: string): string {
+function clipUrl(dir: 'sounds' | 'voice' | 'words', file: string): string {
   const v = __AUDIO_VERSIONS__[dir][file];
   return v ? `./${dir}/${file}?v=${v}` : `./${dir}/${file}`;
 }
@@ -75,12 +76,13 @@ async function sayLine(line: Line, id: number): Promise<void> {
     // A pure sound is never read by the browser voice: it would say the letter's name.
     if (ok || line.pure) return;
   }
+  if (line.word && (await playClip(clipUrl('words', `${line.word}.mp3`)))) return;
   const file = manifest[lineKey(line)];
   if (file) {
     const ok = await playClip(clipUrl('voice', file));
     if (ok) return;
   }
-  return speak(plainText(line.text), line.slow || line.pure);
+  return speak(plainText(line.text), line.pure);
 }
 
 function playClip(src: string): Promise<boolean> {

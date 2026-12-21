@@ -22,7 +22,6 @@ import tempfile
 
 VOICE = os.environ.get("BIP_VOICE", "af_heart")
 SPEED = float(os.environ.get("BIP_SPEED", "0.92"))
-SLOW_SPEED = float(os.environ.get("BIP_SLOW_SPEED", "0.72"))
 # Pure letter sounds: extra slow, louder, and clean (no robot effect) so they are easy to hear.
 PURE_SPEED = float(os.environ.get("BIP_PURE_SPEED", "0.55"))
 PURE_FILTER = os.environ.get("BIP_PURE_FILTER", "volume=1.8,alimiter=limit=0.95")
@@ -33,7 +32,7 @@ RATE = 24000
 
 
 def file_for(key: str) -> str:
-    settings = f"{VOICE}|{SPEED}|{SLOW_SPEED}|{EFFECT}"
+    settings = f"{VOICE}|{SPEED}|0.72|{EFFECT}"  # 0.72: a slow speed no longer used, kept so clip names stay the same
     if key.startswith("pure|"):
         settings = f"{VOICE}|{PURE_SPEED}|{PURE_FILTER}"
     return hashlib.sha1(f"{settings}|{key}".encode()).hexdigest()[:12] + ".mp3"
@@ -76,7 +75,7 @@ def main() -> None:
         if os.path.exists(dest):
             continue
         pure = line.get("pure", False)
-        speed = PURE_SPEED if pure else SLOW_SPEED if line["slow"] else SPEED
+        speed = PURE_SPEED if pure else SPEED
         chunks = [a for _, _, a in pipe(line["text"], voice=VOICE, speed=speed) if a is not None]
         audio = np.concatenate([np.asarray(c, dtype=np.float32) for c in chunks]) if chunks else np.zeros(0, dtype=np.float32)
         # Kokoro sometimes returns nothing for a line (a short one such as "Teamwork! That's it!"): never ship it as a missing clip.
