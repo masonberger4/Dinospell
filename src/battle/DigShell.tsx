@@ -267,8 +267,8 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
       onPointerDownCapture={() => {
         brushing.current = buried;
       }}
-      onPointerMoveCapture={() => {
-        if (brushing.current) brushedAt.current = performance.now();
+      onPointerMoveCapture={(e) => {
+        if (brushing.current && e.buttons) brushedAt.current = performance.now();
       }}
       onPointerUpCapture={() => {
         if (brushing.current) brushedAt.current = performance.now();
