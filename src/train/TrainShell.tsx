@@ -4,6 +4,7 @@ import type { Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
 import { StationIcon } from '../components/Icons';
 import { stickerById } from '../components/Stickers';
+import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
@@ -40,6 +41,7 @@ export function TrainShell(p: Props) {
   const [ready, setReady] = useState(p.entered);
   const [showPrize, setShowPrize] = useState(false);
   const [prizeShown, setPrizeShown] = useState(false);
+  const gift = useGift();
   const entered = useRef(p.entered);
   const introCut = useRef(false);
   const gone = useRef(false);
@@ -71,8 +73,9 @@ export function TrainShell(p: Props) {
       await say(L.trainStation());
       if (gone.current) return;
       setPrizeShown(true);
-      sfx.sparkle();
       beep.win();
+      await gift.ask(() => gone.current);
+      if (gone.current) return;
       await say(L.prize());
       if (gone.current) return;
       await say(L.finish(p.reward!.stars));
@@ -105,8 +108,14 @@ export function TrainShell(p: Props) {
       )}
       {showPrize && p.reward && (
         <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
-          <div className="prize-sticker">{sticker?.art ?? '🎁'}</div>
-          <div className="prize-stars">+{p.reward.stars} ⭐</div>
+          <PresentPick
+            art={sticker?.art ?? '🎁'}
+            asked={gift.asked}
+            onPick={() => {}}
+            onOpened={gift.open}
+            onAskAgain={() => void say(L.pickGift(WRAPPING))}
+          />
+          {gift.opened && <div className="prize-stars">+{p.reward.stars} ⭐</div>}
           <div className="home-buttons">
             <button className="play" onClick={p.onHome} aria-label="Done">
               ✔

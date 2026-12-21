@@ -26,7 +26,7 @@ vi.mock('../audio', () => {
     }),
     stopSpeaking: vi.fn(),
     beep: { tap: vi.fn(), yes: vi.fn(), oops: vi.fn(), win: vi.fn() },
-    sfx: { clank: vi.fn(), chug: vi.fn(), whistle: vi.fn(), sparkle: vi.fn() },
+    sfx: { clank: vi.fn(), chug: vi.fn(), whistle: vi.fn(), sparkle: vi.fn(), spring: vi.fn(), pop: vi.fn() },
   };
 });
 
@@ -123,5 +123,55 @@ describe('a sound train', () => {
     tap(crate('t'));
     await settle(2600);
     expect(onAnswer).toHaveBeenCalledWith('clean', 0);
+  });
+});
+
+// Source: the pick-a-present plan, approved for Sticker Station too: a tap on a box opens it, the
+// sticker and stars show, then "You won a sticker!" and the stars line.
+describe('the sticker station', () => {
+  it('a tap on a present opens it, shows the sticker and stars, and says the prize lines', async () => {
+    act(() =>
+      root.render(
+        <TrainShell card={null} qKey={2} introduced={introduced} asked={10} limit={10} entered onEntered={() => {}} onAnswer={onAnswer}
+          reward={{ stars: 7, sticker: 'none' }} onHome={() => {}} onScene={() => {}} />,
+      ),
+    );
+    await settle(20);
+    expect(voice.log).toEqual(['Next stop, Sticker Station!', 'Pick a present!']);
+    expect(host.querySelector('.prize-sticker')).toBeNull();
+    tap(host.querySelector<HTMLButtonElement>('button[aria-label="Present 1"]')!);
+    for (let i = 0; i < 100 && !host.querySelector('.prize-sticker'); i++) await settle(50);
+    await settle(20);
+    expect(host.querySelector('.prize-sticker')?.textContent).toBe('🎁');
+    expect(host.querySelector('.prize-stars')?.textContent).toBe('+7 ⭐');
+    expect(voice.log.slice(2)).toEqual(['You won a sticker!', 'ROAR! Great job! You earned 7 stars!']);
+  });
+});
+
+// Source: the pick-a-present plan: with no tap the boxes wiggle 5 s after Bip's line and he says it
+// once more at 12 s; nothing opens by itself.
+describe('the sticker station, with no tap', () => {
+  it('wiggles at 5 s, asks again once at 12 s, and never opens a box', async () => {
+    vi.useFakeTimers();
+    try {
+      act(() =>
+        root.render(
+          <TrainShell card={null} qKey={2} introduced={introduced} asked={10} limit={10} entered onEntered={() => {}} onAnswer={onAnswer}
+            reward={{ stars: 7, sticker: 'none' }} onHome={() => {}} onScene={() => {}} />,
+        ),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(10));
+      expect(voice.log).toEqual(['Next stop, Sticker Station!', 'Pick a present!']);
+      expect(host.querySelector('.wiggle')).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(5000));
+      expect(host.querySelectorAll('.present-box.wiggle').length).toBe(3);
+      await act(async () => vi.advanceTimersByTimeAsync(7100));
+      expect(voice.log).toEqual(['Next stop, Sticker Station!', 'Pick a present!', 'Pick a present!']);
+      await act(async () => vi.advanceTimersByTimeAsync(30000));
+      expect(voice.log.length).toBe(3);
+      expect(host.querySelector('.prize-sticker')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,6 +4,7 @@ import { BlendIt, SoundHunt } from '../components/Activities';
 import { load3d, type Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
 import { stickerById } from '../components/Stickers';
+import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
 import type { NinjaHandle, NinjaPlace } from '../three/ninja';
 import { beep, say, sfx, stopSpeaking } from '../audio';
@@ -53,6 +54,7 @@ export function NinjaShell(p: Props) {
   // The prize's buttons come as soon as the mission is won; its picture waits for the boss to leave.
   const [showPrize, setShowPrize] = useState(false);
   const [prizeShown, setPrizeShown] = useState(false);
+  const gift = useGift();
   const attack = useRef<Promise<void>>(Promise.resolve());
   const ended = useRef(false);
   const gone = useRef(false);
@@ -190,7 +192,8 @@ export function NinjaShell(p: Props) {
       beep.win();
       stage.current?.cheer();
       setPrizeShown(true);
-      sfx.sparkle();
+      await gift.ask(() => gone.current);
+      if (gone.current) return;
       await say(L.ninjaWin(p.boss));
       if (gone.current) return;
       await say(L.finish(p.reward!.stars));
@@ -266,8 +269,14 @@ export function NinjaShell(p: Props) {
       </div>
       {showPrize && p.reward && (
         <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
-          <div className="prize-sticker">{sticker?.art ?? '🎁'}</div>
-          <div className="prize-stars">+{p.reward.stars} ⭐</div>
+          <PresentPick
+            art={sticker?.art ?? '🎁'}
+            asked={gift.asked}
+            onPick={() => {}}
+            onOpened={gift.open}
+            onAskAgain={() => void say(L.pickGift(WRAPPING))}
+          />
+          {gift.opened && <div className="prize-stars">+{p.reward.stars} ⭐</div>}
           <div className="home-buttons">
             <button className="play" onClick={p.onHome} aria-label="Done">
               ✔

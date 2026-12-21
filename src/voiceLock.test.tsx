@@ -121,6 +121,14 @@ const tile = (text: string) => tiles().find((b) => b.textContent === text);
 const otherTile = (text: string) => tiles().find((b) => b.textContent !== text);
 const wrongTiles = (text: string) => tiles().filter((b) => b.textContent !== text);
 const label = (s: Speech | Line) => voice.label(s);
+/** The boxes of the pick-a-present win screen, by their button names. */
+const boxes = () => [...host.querySelectorAll<HTMLButtonElement>('button.present-box')];
+/** Tap a box and wait out its slide, shake and lid (about 1.7 s) until the sticker has popped out. */
+const openBox = async (n: number) => {
+  await press(host.querySelector(`button[aria-label="Present ${n}"]`));
+  for (let i = 0; i < 100 && !host.querySelector('.prize-sticker'); i++) await act(async () => new Promise((r) => setTimeout(r, 50)));
+  await settle();
+};
 
 describe('Sound hunt and Blend it (both battles)', () => {
   it('while Bip talks: a right tap during "Find the letter that says..." counts', async () => {
@@ -275,9 +283,9 @@ describe('Dino Battle', () => {
   });
 
   // Intent (a defect: in `npm run dev` the prize never showed its sticker and stars, while
-  // the production build did). The dev server runs the app in React's StrictMode
-  // (main.tsx), which mounts, unmounts and mounts again on the first render.
-  it('in StrictMode, as npm run dev runs it: the sticker and stars show once Bip says "You beat ..."', async () => {
+  // the production build did; now the sticker waits in a box). The dev server runs the app in
+  // React's StrictMode (main.tsx), which mounts, unmounts and mounts again on the first render.
+  it('in StrictMode, as npm run dev runs it: three boxes show once Bip says "You beat ...", and Bip asks for one', async () => {
     const o = OPPONENTS[0];
     await show(
       <StrictMode>
@@ -290,7 +298,45 @@ describe('Dino Battle', () => {
     expect(prize()?.classList.contains('prize-wait'), 'hidden while the opponent leaves').toBe(true);
     await finishLine();
     expect(prize()?.classList.contains('prize-wait'), 'shown once the opponent has gone').toBe(false);
+    expect(saying()).toBe(label(L.pickGift('present')));
+    expect(boxes().map((b) => b.getAttribute('aria-label'))).toEqual(['Present 1', 'Present 2', 'Present 3']);
+    expect(host.querySelector('.prize-sticker'), 'the sticker waits in its box').toBeNull();
+    expect(host.querySelector('.prize-stars')).toBeNull();
+  });
+
+  // Intent (the pick-a-present plan: a tap opens a box, the sticker and the stars show, then the
+  // lines that followed the sticker before: "You won a sticker!" and the stars line).
+  it('a tap on a present cuts Bip short, opens it, shows the sticker and stars, and says the prize lines', async () => {
+    const o = OPPONENTS[0];
+    await show(
+      <BattleShell opponent={o} state={{ ...startBattle(o), opp: 0, won: true }} entered onEntered={vi.fn()} card={null} qKey={9}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={{ stars: 10, sticker: 'none' }} onHome={vi.fn()} onScene={vi.fn()} />,
+    );
+    await finishLine();
+    await openBox(2);
+    const { stopSpeaking } = await import('./audio');
+    expect(stopSpeaking).toHaveBeenCalled();
+    expect(host.querySelector('.prize-sticker')?.textContent).toBe('🎁');
+    expect(host.querySelector('.prize-stars')?.textContent).toBe('+10 ⭐');
     expect(saying()).toBe(label(L.prize()));
+    await finishLine();
+    expect(saying()).toBe(label(L.finish(10)));
+  });
+
+  // Intent (the plan: nothing opens by itself; Done keeps the sticker saved at the win).
+  it('without a tap the boxes stay shut, and Done still goes home', async () => {
+    const o = OPPONENTS[0];
+    const onHome = vi.fn();
+    await show(
+      <BattleShell opponent={o} state={{ ...startBattle(o), opp: 0, won: true }} entered onEntered={vi.fn()} card={null} qKey={9}
+        introduced={introduced} onAnswer={vi.fn()} onMiss={vi.fn()} reward={{ stars: 10, sticker: 'none' }} onHome={onHome} onScene={vi.fn()} />,
+    );
+    await finishLine();
+    await finishLine();
+    expect(boxes().length).toBe(3);
+    expect(host.querySelector('.prize-sticker')).toBeNull();
+    await press(host.querySelector('button[aria-label="Done"]'));
+    expect(onHome).toHaveBeenCalled();
   });
 });
 
@@ -413,6 +459,21 @@ describe('Ninja Bip', () => {
     await finishLine();
     expect(prize()?.classList.contains('prize-wait'), 'shown once the boss has gone').toBe(false);
     expect(beep.win).toHaveBeenCalledTimes(1);
+    expect(saying()).toBe(label(L.pickGift('present')));
+    expect(boxes().length).toBe(3);
+  });
+
+  // Intent (the pick-a-present plan: after the tap, the boss's win line and the stars line).
+  it('a tap on a present opens it, shows the sticker and stars, and says the boss win line then the stars line', async () => {
+    const won = { ...startNinja(), phase: 'boss' as const, popped: 5, boss: 0, won: true };
+    await show(<NinjaShell {...ninjaProps} state={won} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'none' }} />);
+    await finishLine();
+    await openBox(3);
+    expect(host.querySelector('.prize-sticker')?.textContent).toBe('🎁');
+    expect(host.querySelector('.prize-stars')?.textContent).toBe('+10 ⭐');
+    expect(saying()).toBe(label(L.ninjaWin(NINJA_BOSSES[0])));
+    await finishLine();
+    expect(saying()).toBe(label(L.finish(10)));
   });
 
   // Intent (a defect: in `npm run dev` a mission built its 3D arena twice, and Bip began
