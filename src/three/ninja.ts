@@ -572,15 +572,15 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     m.scale.setScalar(big ? 1.4 : team ? 0.5 : 0.7);
     const from = B.point(new T.Vector3(-0.7, 1.0, -0.75));
     // With a bought trail the star leaves that instead of the plain ring.
-    const ringTrail = new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
-    if (!trail) m.add(ringTrail);
+    const ringTrail = trail ? null : new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
+    if (ringTrail) m.add(ringTrail);
     flyingOn = true;
     let dropped = 0;
     return fx(big ? 0.55 : 0.38, m, (p) => {
       m.position.lerpVectors(from, to(), p);
       m.position.y += Math.sin(Math.PI * p) * 0.5;
       m.rotation.z = -p * Math.PI * 7;
-      (ringTrail.material as T.MeshBasicMaterial).opacity = 0.6 * (1 - p);
+      if (ringTrail) (ringTrail.material as T.MeshBasicMaterial).opacity = 0.6 * (1 - p);
       flying.copy(m.position);
       if (p >= 1) flyingOn = false;
       // The sparkle trail: gold and white bits left along the throw.

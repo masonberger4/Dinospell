@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { flat } from './kit';
-import { TRAILS, type TrailShape } from '../outfits';
+import { keyOf, TRAILS, type TrailShape } from '../outfits';
 import { trailCap } from './stage';
 
 // Bip's bought trail: hearts, bubbles, notes, snow or rainbow dots. All of
@@ -55,7 +55,7 @@ export interface Trail {
 
 /** The worn trail in a scene, or null when none is worn. */
 export function makeTrail(scene: T.Scene, camera: T.Camera, id: string | undefined): Trail | null {
-  const def = id ? TRAILS[id.slice(id.indexOf(':') + 1)] : undefined;
+  const def = id ? TRAILS[keyOf(id, '')] : undefined;
   if (!def) return null;
   const mesh = new T.InstancedMesh(shapeGeometry(def.shape), flat('#ffffff', { side: T.DoubleSide }), TRAIL_MAX);
   mesh.frustumCulled = false;
