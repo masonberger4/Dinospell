@@ -56,8 +56,8 @@ export function showBip(el: HTMLElement, mood: Mood): BipHandle {
 
 // ---------------------------------------------------------------- the arena
 export type Kind = keyof typeof MODELS;
-/** An attack from the list, or the small yellow team attack after a shown answer. */
-export type Move = AttackId | 'team';
+/** An attack from the list, the small white team attack after a shown answer, or the gold super move. */
+export type Move = AttackId | 'team' | 'super';
 
 export interface ArenaHandle {
   setMood(m: Mood): void;

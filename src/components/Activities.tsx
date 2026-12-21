@@ -3,7 +3,7 @@ import { soundOf, graphemes, blendClip, letterParts, showLetter } from '../conte
 import { blendDistractors, huntChoices, huntPartner, longOf, shuffle } from '../choices';
 import { classify, type Card, type Outcome } from '../engine/scheduler';
 import { beep, say, stopSpeaking } from '../audio';
-import { L } from '../lines';
+import { L, type Speech } from '../lines';
 import { Bip, type Mood } from './Bip';
 
 /** "Meet the sound": introduce a new letter-sound with its picture cue. */
@@ -118,7 +118,7 @@ interface QuestionProps {
   /** The answer's outcome, and how many wrong taps came before the right one. */
   onDone: (outcome: Outcome, wrongTaps: number) => void;
   /** In a battle: no Bip of its own (Bip is in the arena), and each wrong tap is reported. */
-  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean, tile: { choice: string; index: number }) => void; onTap?: () => void };
+  battle?: { onMood: (m: Mood) => void; onMiss: () => void; onRight: (shown: boolean, tile: { choice: string; index: number }, wrongTaps: number) => Speech | void; onTap?: () => void };
   /** Bip is still talking about something else (a battle's opening): the question is asked once he is done. */
   muted?: boolean;
 }
@@ -179,11 +179,12 @@ function useLadder(
       answered.current = true;
       beep.yes();
       setMood('cheer');
-      battle?.onRight(shown, tile);
       const wrongTaps = wrongRef.current.length;
+      // A super move says its own line in place of the praise.
+      const superLine = battle?.onRight(shown, tile, wrongTaps);
       const outcome = shown ? 'shown' : classify(wrongTaps, performance.now() - start.current, slowIsHint);
       const praise = L.praise(shown ? 'shown' : wrongTaps ? 'tried' : 'clean');
-      await say(praise);
+      await say(superLine || praise);
       // In Sound hunt a slow right answer is a hint for the boxes; only a wrong tap brings the card back.
       onDone(outcome, wrongTaps);
       return;

@@ -91,6 +91,10 @@ export const L = {
   // Ninja Bip
   ninjaGo: (): Line => ({ text: 'Tap the right answer to throw a star!' }),
   tryAgain: (): Line => ({ text: "Let's try again!" }),
+  // Power meter: the third pip's super move, said in place of the praise
+  superMove: (): Line => ({ text: 'Super move!' }),
+  superStar: (): Line => ({ text: 'Super star!' }),
+  superTrain: (): Line => ({ text: 'Super train!' }),
   // Letter train
   trainGo: (): Line => ({ text: 'All aboard the Letter Train! Load the letters to spell each word.' }),
   trainSpell: (): Line => ({ text: "Let's spell..." }),
@@ -134,6 +138,7 @@ export function allLines(): Line[] {
   out.push(L.shop(), L.needStars(), L.bought(), L.scene());
   out.push(L.training(), L.battleGo(), L.prize(), L.pickGift('present'), L.pickGift('chest'));
   out.push(L.ninjaGo(), L.tryAgain());
+  out.push(L.superMove(), L.superStar(), L.superTrain());
   out.push(L.trainGo(), L.trainSpell(), L.trainNext(), L.trainStation());
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
