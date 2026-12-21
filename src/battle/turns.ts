@@ -35,7 +35,7 @@ export function ninjaTurn(r: Round, s: NinjaState, outcome: Outcome, wrongTaps: 
 /** Volcano run: Bip crosses the stream, and reaches the volcano on the round's last question. A wrong tap never takes a stream back. */
 export function volcanoTurn(r: Round, s: VolcanoState, outcome: Outcome, wrongTaps: number): Turn<VolcanoState> {
   const { round, bonus } = answerRound(r, outcome, wrongTaps);
-  return { round, state: volcanoCross(s, questionsLeft(round), wrongTaps === 0), bonus };
+  return { round, state: volcanoCross(s, questionsLeft(round)), bonus };
 }
 
 /** Fossil dig: the right answer sends bones to the wall; the skeleton is finished on the round's last question. */

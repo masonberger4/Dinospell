@@ -9,11 +9,9 @@ import {
   nextTreasure,
   recordVolcano,
   startVolcano,
-  superJumpNext,
   TREASURES,
   volcanoCross,
   volcanoSize,
-  type VolcanoState,
 } from './volcano';
 
 const seeded = (seed = 1) => () => {
@@ -37,15 +35,13 @@ function play(p: Progress, taps: (n: number) => number, seed = 1) {
   let round = startRound(planSession(p, seeded(seed)));
   let state = startVolcano();
   const crossed: number[] = [];
-  const supers: boolean[] = [];
   let n = 0;
   while (round.current && !state.won) {
     const wrongTaps = taps(n++);
-    supers.push(superJumpNext(state));
     ({ round, state } = volcanoTurn(round, state, classify(wrongTaps, 2000), wrongTaps));
     crossed.push(state.crossed);
   }
-  return { round, state, crossed, supers, answered: n };
+  return { round, state, crossed, answered: n };
 }
 
 const starts: [string, () => Progress][] = [
@@ -78,25 +74,13 @@ describe.each(starts)('Volcano run, %s', (_name, start) => {
   });
 });
 
-// Source: this plan, rule 7 (three right first taps in a row make the next jump a super jump, for show only).
-describe('super jump', () => {
-  const ok = (s: VolcanoState) => volcanoCross(s, 5, true);
-  it('comes after three right first taps in a row, and uses the streak up', () => {
-    let s = startVolcano();
-    const flags: boolean[] = [];
-    for (let i = 0; i < 5; i++) {
-      flags.push(superJumpNext(s));
-      s = ok(s);
-    }
-    expect(flags).toEqual([false, false, false, true, false]);
-  });
-
-  it('a wrong tap breaks the streak but crosses the stream all the same', () => {
-    let s = ok(ok(startVolcano()));
-    s = volcanoCross(s, 5, false);
-    expect(s.streak).toBe(0);
-    expect(s.crossed).toBe(3);
-    expect(superJumpNext(ok(ok(s)))).toBe(false);
+// Source: the power meter plan ("the old rule of a super jump after 3 right first taps in a row goes"):
+// a wrong tap crosses the stream all the same, and nothing but the stream count is kept.
+describe('a stream is crossed', () => {
+  it('by every answer alike, with no streak kept', () => {
+    const s = volcanoCross(volcanoCross(startVolcano(), 5), 4);
+    expect(s).toEqual({ crossed: 2, won: false });
+    expect(volcanoCross(s, 0)).toEqual({ crossed: 3, won: true });
   });
 });
 

@@ -2,32 +2,22 @@
 // Each question is one lava stream. A right tap crosses it; nothing ever takes
 // a stream back, so a run is exactly as long as the round.
 
-/** Right first taps in a row after which the next jump is a super jump. */
-export const SUPER_STREAK = 3;
-
 export interface VolcanoState {
   /** Streams crossed so far. */
   crossed: number;
-  /** Right first taps in a row, toward a super jump. */
-  streak: number;
   /** The last stream is crossed: Bip is at the volcano. */
   won: boolean;
 }
 
-export const startVolcano = (): VolcanoState => ({ crossed: 0, streak: 0, won: false });
-
-/** The jump about to happen is a super jump (for show only). */
-export const superJumpNext = (s: VolcanoState) => !s.won && s.streak >= SUPER_STREAK;
+export const startVolcano = (): VolcanoState => ({ crossed: 0, won: false });
 
 /**
  * A stream is crossed. `left` is the questions still to ask after this one;
- * the run is won when there are none. `firstTap`: no wrong tap came first.
- * A super jump uses the streak up.
+ * the run is won when there are none. Super jumps belong to the power meter, not here.
  */
-export function volcanoCross(s: VolcanoState, left: number, firstTap: boolean): VolcanoState {
+export function volcanoCross(s: VolcanoState, left: number): VolcanoState {
   if (s.won) return s;
-  const streak = firstTap ? (superJumpNext(s) ? 0 : s.streak + 1) : 0;
-  return { crossed: s.crossed + 1, streak, won: left <= 0 };
+  return { crossed: s.crossed + 1, won: left <= 0 };
 }
 
 /** How big the volcano ahead is, 0 to 1: stones crossed over crossed plus questions left. */
