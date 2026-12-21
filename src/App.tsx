@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { DinoIcon, FullscreenIcon, HomeIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
+import { DigIcon, DinoIcon, FullscreenIcon, HomeIcon, MuseumIcon, NinjaIcon, PictureIcon, ShopIcon, TrainIcon, VolcanoIcon } from './components/Icons';
 import { Bip } from './components/Bip';
 import { MeetSound } from './components/Activities';
 import { Parent } from './components/Parent';
-import { Scene, Shop, STICKERS } from './components/Stickers';
+import { fossilStickerId, Scene, Shop, STICKERS } from './components/Stickers';
 import { BattleShell, type Reward } from './battle/BattleShell';
 import { NinjaShell } from './battle/NinjaShell';
+import { DigShell } from './battle/DigShell';
+import { Museum } from './components/Museum';
+import { emptyDig, isGold, pickFossil, recordDig, startDig, type DigState, type Fossil } from './battle/dig';
 import { TrainShell } from './train/TrainShell';
 import { VolcanoShell } from './battle/VolcanoShell';
 import { emptyVolcano, nextTreasure, recordVolcano, startVolcano, type VolcanoState } from './battle/volcano';
@@ -13,7 +16,7 @@ import { emptyNinja, ninjaBump, startNinja, type NinjaState } from './battle/nin
 import { bossArena, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin, type NinjaBoss } from './battle/ninjaBosses';
 import { bump, pickOpponent, recordWin, startBattle, type BattleState, type Opponent } from './battle/battle';
 import { OPPONENTS } from './battle/dinoBattle';
-import { dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
+import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
 import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
 import { answerRound, introducedLetters, planSession, questionsLeft, startRound, type Progress, type Round } from './engine/session';
@@ -23,9 +26,9 @@ import { L } from './lines';
 import { enterFullscreen, fullscreenSupported, isFullscreen, onFullscreenChange } from './fullscreen';
 import './index.css';
 
-type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene';
+type Screen = 'loading' | 'home' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum';
 /** The battle game a session is played as. */
-type Game = 'dino' | 'ninja' | 'train' | 'volcano';
+type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig';
 
 export default function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -68,6 +71,15 @@ export default function App() {
     meterRef.current = m;
     setMeterState(m);
   };
+  // Or one Fossil dig: the skeleton in the wall, whether it ends gold, and the bones on it.
+  const [fossil, setFossil] = useState<Fossil>(() => pickFossil(emptyDig()));
+  const [goldDig, setGoldDig] = useState(false);
+  const [dig, setDigState] = useState<DigState>(startDig);
+  const digRef = useRef(dig);
+  const setDig = (d: DigState) => {
+    digRef.current = d;
+    setDigState(d);
+  };
   const [entered, setEntered] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
   const startedAt = useRef(0);
@@ -85,6 +97,11 @@ export default function App() {
     setNinja(startNinja());
     setVolcano(startVolcano());
     setMeter(emptyMeter());
+    const digs = progress.digs ?? emptyDig();
+    const f = pickFossil(digs);
+    setDig(startDig());
+    setFossil(f);
+    setGoldDig(isGold(recordDig(digs, f.id), f.id));
     setNinjaBoss(pickNinjaBoss(progress.ninja ?? emptyNinja()));
     enterFullscreen();
     beep.tap();
@@ -121,6 +138,11 @@ export default function App() {
       // A train that leaves is the round's next question: it has no hearts to lose.
       ({ round: r, bonus } = answerRound(before, outcome, wrongTaps));
       won = !r.current;
+    } else if (game === 'dig') {
+      const t = digTurn(before, digRef.current, outcome, wrongTaps);
+      setDig(t.state);
+      ({ round: r, bonus } = t);
+      won = t.state.won;
     } else if (game === 'volcano') {
       const t = volcanoTurn(before, volcanoRef.current, outcome, wrongTaps);
       setVolcano(t.state);
@@ -158,18 +180,23 @@ export default function App() {
     const ninjaWin = game === 'ninja';
     const trainWin = game === 'train';
     const volcanoWin = game === 'volcano';
+    const digWin = game === 'dig';
     const treasure = volcanoWin ? nextTreasure(progress.volcano?.found ?? []) : null;
-    const sticker = treasure
-      ? treasure.id
-      : ninjaWin
-        ? ninjaBoss.sticker
-        : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
+    // A dig gives its skeleton as the sticker, and no random one.
+    const sticker = digWin
+      ? fossilStickerId(fossil.id)
+      : treasure
+        ? treasure.id
+        : ninjaWin
+          ? ninjaBoss.sticker
+          : STICKERS[Math.floor(Math.random() * STICKERS.length)].id;
     const p: Progress = {
       ...progress,
       cards: plan.cards,
       tray: [...(progress.tray ?? []), sticker],
-      battles: ninjaWin || trainWin || volcanoWin ? progress.battles : recordWin(progress.battles, opponent),
+      battles: ninjaWin || trainWin || volcanoWin || digWin ? progress.battles : recordWin(progress.battles, opponent),
       ninja: ninjaWin ? recordNinjaWin(progress.ninja ?? emptyNinja(), ninjaBoss) : progress.ninja,
+      ...(digWin ? { digs: recordDig(progress.digs ?? emptyDig(), fossil.id) } : {}),
       ...(treasure ? { volcano: recordVolcano(progress.volcano ?? emptyVolcano(), treasure) } : {}),
       sessions: plan.session,
       // Only sound trains say how well sounds are known; with none, a slower spelling round leaves it as it was.
@@ -196,6 +223,10 @@ export default function App() {
     setProgress(p);
     saveProgress(p);
   };
+  const goMuseum = () => {
+    stopSpeaking();
+    setScreen('museum');
+  };
   const goShop = () => {
     stopSpeaking();
     setScreen('shop');
@@ -220,7 +251,7 @@ export default function App() {
         <span className="stars">⭐ {progress.stars}</span>
         <FullscreenButton />
         {screen === 'home' && <HoldGear onOpen={() => setScreen('parent')} />}
-        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene') && (
+        {(screen === 'play' || screen === 'meet' || screen === 'shop' || screen === 'scene' || screen === 'museum') && (
           <button
             className="home-btn"
             aria-label="Home"
@@ -253,6 +284,9 @@ export default function App() {
             <button className="play play-volcano" onClick={() => startSession('volcano')} aria-label="Play volcano run">
               <VolcanoIcon />
             </button>
+            <button className="play play-dig" onClick={() => startSession('dig')} aria-label="Play Fossil dig">
+              <DigIcon />
+            </button>
           </div>
           <div className="home-places">
             <button className="round shop-round" onClick={() => { enterFullscreen(); goShop(); }} aria-label="Sticker shop">
@@ -260,6 +294,9 @@ export default function App() {
             </button>
             <button className="round scene-round" onClick={() => { enterFullscreen(); goScene(); }} aria-label="My picture">
               <PictureIcon />
+            </button>
+            <button className="round museum-round" onClick={() => { enterFullscreen(); goMuseum(); }} aria-label="Museum">
+              <MuseumIcon />
             </button>
           </div>
         </main>
@@ -270,7 +307,7 @@ export default function App() {
           key={plan.meet[meetIdx]}
           letter={plan.meet[meetIdx]}
           bonus={plan.bonusFrom !== undefined && meetIdx >= plan.bonusFrom}
-          training={game !== 'train' && meetIdx === 0 && !entered}
+          training={game !== 'train' && game !== 'dig' && meetIdx === 0 && !entered}
           volcano={game === 'volcano'}
           onNext={() => {
             beep.tap();
@@ -357,6 +394,30 @@ export default function App() {
         />
       )}
 
+      {screen === 'play' && plan && game === 'dig' && (
+        <DigShell
+          key={plan.session}
+          fossil={fossil}
+          gold={goldDig}
+          state={dig}
+          entered={entered}
+          onEntered={() => setEntered(true)}
+          card={card}
+          qKey={qKey}
+          introduced={introduced}
+          onAnswer={answer}
+          reward={reward}
+          onHome={() => {
+            stopSpeaking();
+            setScreen('home');
+          }}
+          onMuseum={() => {
+            enterFullscreen();
+            goMuseum();
+          }}
+        />
+      )}
+
       {screen === 'play' && plan && game === 'dino' && (
         <BattleShell
           key={plan.session}
@@ -383,6 +444,7 @@ export default function App() {
         />
       )}
 
+      {screen === 'museum' && <Museum digs={progress.digs ?? emptyDig()} />}
       {screen === 'shop' && <Shop progress={progress} onChange={changeProgress} onScene={goScene} />}
       {screen === 'scene' && <Scene progress={progress} onChange={changeProgress} onShop={goShop} />}
 

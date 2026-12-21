@@ -5,6 +5,8 @@ import { beep, say } from '../audio';
 import { L } from '../lines';
 import { Bip } from './Bip';
 import { FireGemSticker, FlameBootsSticker, GoldenFootprintSticker, LavaRockBuddySticker, SmileyVolcanoSticker } from './VolcanoStickers';
+import { FOSSILS } from '../battle/dig';
+import { FossilSticker } from './Fossils';
 import { BonkSticker, ChompSticker, StegoSticker, SwoopSticker } from './BossStickers';
 
 export interface Sticker {
@@ -71,8 +73,20 @@ export const TREASURE_STICKERS: Sticker[] = [
   s(<GoldenFootprintSticker />, 'golden footprint', 0),
 ];
 
+/** Fossil dig's skeletons, one sticker each: never in the shop, only given by a finished dig. */
+export const fossilStickerId = (fossilId: string) => `fossil-${fossilId}`;
+export const FOSSIL_STICKERS: Sticker[] = FOSSILS.map((f) => ({
+  id: fossilStickerId(f.id),
+  art: <FossilSticker id={f.id} />,
+  name: `${f.name} skeleton`,
+  price: 0,
+}));
+
 export const stickerById = (id: string) =>
-  STICKERS.find((x) => x.id === id) ?? BOSS_STICKERS.find((x) => x.id === id) ?? TREASURE_STICKERS.find((x) => x.id === id);
+  STICKERS.find((x) => x.id === id) ??
+  BOSS_STICKERS.find((x) => x.id === id) ??
+  TREASURE_STICKERS.find((x) => x.id === id) ??
+  FOSSIL_STICKERS.find((x) => x.id === id);
 
 /** The shop: tap a sticker to buy it with stars. Bought stickers wait in the tray on the scene. */
 export function Shop({

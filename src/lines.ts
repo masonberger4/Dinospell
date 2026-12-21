@@ -3,6 +3,7 @@
 import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
 import { OPPONENTS } from './battle/dinoBattle';
 import { TREASURES } from './battle/volcano';
+import { FOSSILS, type Fossil } from './battle/dig';
 import { NINJA_BOSSES, type NinjaBoss } from './battle/ninjaBosses';
 
 export interface Line {
@@ -120,6 +121,16 @@ export const L = {
   ninjaWin: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? 'You beat Captain Grumble! You won his special sticker!' : `You beat ${b.name}! You won the ${b.name} sticker!`,
   }),
+  // Fossil dig
+  digIntro: (): Line => ({ text: "Let's dig for fossils! Brush away the sand, then dig up the one I say." }),
+  digBrush: (): Line => ({ text: 'Brush the sand with your finger!' }),
+  digBlow: (): Line => ({ text: 'Let me help. Whoosh!' }),
+  digReveal: (): Line => ({ text: 'A whole skeleton! Who is it?' }),
+  digFound: (f: Fossil): Line => ({ text: `You found a ${f.name}! It goes in your museum!` }),
+  digGold: (f: Fossil): Line => ({ text: `A golden ${f.name}! So shiny!` }),
+  museumWelcome: (): Line => ({ text: 'Welcome to your museum! Tap a skeleton to hear about it.' }),
+  museumShadow: (): Line => ({ text: 'That one is still buried. Dig again to find it!' }),
+  fossilFact: (f: Fossil): Line => ({ text: `${f.name}! ${f.fact}` }),
 };
 
 /** Max stars in one session that get a recorded finish line. */
@@ -143,6 +154,8 @@ export function allLines(): Line[] {
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
   for (const t of TREASURES) out.push(L.treasure(t.name));
+  out.push(L.digIntro(), L.digBrush(), L.digBlow(), L.digReveal(), L.museumWelcome(), L.museumShadow());
+  for (const f of FOSSILS) out.push(L.digFound(f), L.digGold(f), L.fossilFact(f));
   for (const o of OPPONENTS) out.push(L.oppIntro(o.name), L.victory(o.name));
   for (let n = 1; n <= MAX_STARS_LINE; n++) out.push(L.finish(n));
   // Pure sounds are clips in public/sounds, not made by the voice model.

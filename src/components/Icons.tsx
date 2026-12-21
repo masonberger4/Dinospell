@@ -148,3 +148,32 @@ export function StationIcon(p: SVGProps<SVGSVGElement>) {
     </Svg>
   );
 }
+
+/** Fossil dig: a bone and a brush. */
+export function DigIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M12 44 40 16" stroke={INK} strokeWidth="13" strokeLinecap="round" fill="none" />
+      <path d="M12 44 40 16" stroke="#f7eedb" strokeWidth="7" strokeLinecap="round" fill="none" />
+      <circle cx="42" cy="12" r="6" fill="#f7eedb" stroke={INK} strokeWidth="3.5" />
+      <circle cx="48" cy="19" r="6" fill="#f7eedb" stroke={INK} strokeWidth="3.5" />
+      <circle cx="10" cy="48" r="5" fill="#f7eedb" stroke={INK} strokeWidth="3.5" />
+      <path d="M24 56 52 28" stroke={INK} strokeWidth="8" strokeLinecap="round" />
+      <path d="M24 56 52 28" stroke="#c98a4b" strokeWidth="3" strokeLinecap="round" />
+      <path d="M18 62l-6-6 8-6 6 6z" fill="#ffd43b" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+
+/** The museum: a roof on columns. */
+export function MuseumIcon(p: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...p}>
+      <path d="M6 24 32 8l26 16z" fill="#fff4e0" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M16 28v22M28 28v22M40 28v22M52 28v22" stroke={INK} strokeWidth="8" strokeLinecap="round" />
+      <path d="M16 28v22M28 28v22M40 28v22M52 28v22" stroke="#fff4e0" strokeWidth="3" strokeLinecap="round" />
+      <path d="M6 56h52" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+    </Svg>
+  );
+}
