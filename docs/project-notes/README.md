@@ -1,6 +1,6 @@
 # Project notes
 
-What the owner decided for Dinospell, and what was learned while building it. These notes are a public copy of the project's private notes, with personal details and private links left out. Copied 2026-12-21, at commit `7d06691`.
+What the owner decided for Dinospell, and what was learned while building it. These notes are a public copy of the project's private notes, with personal details and private links left out. Copied 2026-12-21, at commit `ae6da16`.
 
 | Read | Before |
 | --- | --- |
