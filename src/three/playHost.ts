@@ -42,7 +42,18 @@ export interface PlayScene {
   /** Every frame: the scene's own clock, actors and shows. The host moves the camera and the letters after it. */
   update(t: number, dt: number): void;
   setShadows?(on: boolean): void;
+  /**
+   * The scene's own things that must be seen to play, each as a box in the world: its
+   * characters, and whatever shows the question. The layout check (scripts/check-layout.ts)
+   * fails when one is outside the scene's part of the screen.
+   */
+  shown?(): { name: string; box: T.Box3 }[];
   dispose(): void;
+}
+
+/** One of the scene's own things, as the box it covers on the page in CSS pixels. */
+export interface ShownThing extends Rect {
+  name: string;
 }
 
 /** A letter's place on the page, for the measuring check. */
@@ -65,6 +76,8 @@ export interface Play<S extends PlayScene = PlayScene> {
   release(): void;
   /** Where every letter is on the page now, in CSS pixels. */
   measure(): MeasuredLetter[];
+  /** Where the things the scene says must be seen are on the page now. */
+  shown(): ShownThing[];
   unmount(): void;
 }
 
@@ -374,6 +387,23 @@ export function mountPlay<S extends PlayScene>(el: HTMLElement, make: (kit: Play
       return letters.faces(new Lens(camera, w, h)).map((f) => {
         const b = buttons.get(f.key)?.getBoundingClientRect();
         return { ...f, x: f.x + box.left, y: f.y + box.top, button: b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null };
+      });
+    },
+    shown() {
+      const box = el.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      const corner = new T.Vector3();
+      return (play.shown?.() ?? []).map(({ name, box: b }) => {
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let i = 0; i < 8; i++) {
+          corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
+          xs.push(((corner.x + 1) / 2) * w + box.left);
+          ys.push(((1 - corner.y) / 2) * h + box.top);
+        }
+        const x = Math.min(...xs);
+        const y = Math.min(...ys);
+        return { name, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
       });
     },
     unmount() {

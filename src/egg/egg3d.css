@@ -1,0 +1,90 @@
+/* ---------- Egg hatch while its picture is 3D (EggShell.tsx, src/three/eggScene.ts) ---------- */
+/* The nest, Bip and the word are in the 3D picture behind the frame. What is left on the page
+   is what a child or a grown-up reads at a glance: the power meter and the New! badge. */
+.game-frame .egg-stage.egg-3d {
+  display: block;
+}
+/* A letter egg dragged anywhere over the picture is dropped on the egg. */
+.egg-3d .egg-drop {
+  position: absolute;
+  inset: 0;
+}
+.egg-3d .egg-meter3d {
+  position: absolute;
+  left: clamp(4px, 1.6cqw, 12px);
+  top: clamp(4px, 1.6cqw, 12px);
+  display: flex;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+.egg-play.super .egg-meter3d .pip.full {
+  background: linear-gradient(135deg, #ff6b6b, #ffc94d, #2bb5b5, #5b4ba8);
+  box-shadow: 0 0 10px 3px rgba(91, 75, 168, 0.5);
+}
+/* Beside the baby as it looks out of its shell, once the shell has popped. */
+.egg-3d .new-badge.egg-new3d {
+  top: 6%;
+  right: clamp(4px, 3cqw, 28px);
+  font-size: clamp(16px, 9cqh, 26px);
+  animation: egg-new3d 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) 0.9s backwards;
+}
+@keyframes egg-new3d {
+  from {
+    transform: rotate(10deg) scale(0);
+  }
+}
+
+/* The round's last egg: the whole picture is the button. */
+.egg-3d .golden-egg.golden-tap {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  border-radius: 24px;
+  animation: none;
+  filter: none;
+  cursor: pointer;
+}
+.egg-3d .golden-egg.golden-tap:focus-visible {
+  outline: 4px solid var(--ink, #123);
+  outline-offset: -6px;
+}
+/* The stars and the way on, where the answers were. */
+.game-frame .gf-answers.golden-answers {
+  container-type: size;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(4px, 3cqh, 16px);
+  text-align: center;
+}
+.golden-answers > * {
+  animation: fade-in 0.4s 1.2s backwards;
+}
+.golden-answers .prize-stars {
+  font-size: clamp(28px, 16cqh, 48px);
+  line-height: 1.1;
+  padding: 2px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.golden-answers .prize-hatched {
+  font-size: clamp(20px, min(11cqh, 7.5cqw), 36px);
+  line-height: 1.15;
+  padding: 2px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.golden-answers .home-buttons {
+  gap: clamp(14px, 8cqw, 40px);
+}
+.golden-answers .home-buttons :is(.play, .round) {
+  width: clamp(64px, 34cqh, 100px);
+  height: clamp(64px, 34cqh, 100px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .egg-3d .new-badge.egg-new3d,
+  .golden-answers > * {
+    animation-duration: 0.01s;
+  }
+}

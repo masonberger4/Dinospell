@@ -732,7 +732,8 @@ export class LetterSet {
       if (away.lengthSq() < 1e-6) away.set(0, 0, -1);
       away.normalize();
       const side = X_FLAT.crossVectors(away, UP).normalize();
-      const stand = o.mode === 'seat' && raised > 0.08 * o.h;
+      // A letter a finger is dragging has left its stand behind.
+      const stand = o.mode === 'seat' && !o.held && raised > 0.08 * o.h;
       const base = P.copy(foot).addScaledVector(away, o.deep / 2);
       const high = Math.max(0, base.y - this.ground);
       base.y = this.ground;

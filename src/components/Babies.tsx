@@ -1,20 +1,8 @@
 // Egg hatch's babies: 8 kinds in 3 colors, flat SVG, each facing right on a 100 by 100 drawing.
 import type { ReactNode } from 'react';
-import { kindName, parseBaby, type BabyColor, type Kind } from '../egg/babies';
+import { BABY_PALETTES as PALETTES, kindName, parseBaby, type BabyPalette as Palette, type Kind } from '../egg/babies';
 
 const INK = '#2b2d42';
-
-interface Palette {
-  main: string;
-  light: string;
-  dark: string;
-}
-
-const PALETTES: Record<BabyColor, Palette> = {
-  teal: { main: '#2bb5b5', light: '#aeece6', dark: '#1a7f80' },
-  yellow: { main: '#ffc94d', light: '#fff0b8', dark: '#d9962a' },
-  purple: { main: '#9775fa', light: '#dcd0ff', dark: '#6741d9' },
-};
 
 const eye = (cx: number, cy: number, r = 5) => (
   <g>

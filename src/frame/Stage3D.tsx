@@ -15,6 +15,9 @@
 // `mode` is 'wait' while three.js loads, then 'on', or 'off' where there is no 3D: no WebGL
 // (the tests' browser has none), a scene that failed to build, or a game that asked for flat.
 // In 'wait' and 'off' the game draws its flat picture and its buttons look as they always did.
+//
+// A game whose picture cannot change halfway through a question passes `hold` while that is
+// so: a scene that finishes loading meanwhile waits, and shows when `hold` is false again.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Play, PlayKit, PlayOpts, PlayScene } from '../three/playHost';
 import './stage3d.css';
@@ -32,6 +35,8 @@ export interface Stage3D<S extends PlayScene> {
 export interface Stage3DOpts extends PlayOpts {
   /** Play flat, whatever the device can do. */
   off?: boolean;
+  /** Not now: stay in 'wait', with the flat picture, until this is false. A scene already showing stays. */
+  hold?: boolean;
 }
 
 /**
@@ -43,28 +48,44 @@ export function useStage3D<S extends PlayScene>(load: () => Promise<(kit: PlayKi
   const loader = useRef(load);
   const [play, setPlay] = useState<Play<S> | null>(null);
   const [failed, setFailed] = useState(false);
-  const { off = false, tiles, paint } = opts;
+  const [ready, setReady] = useState<{ host: typeof import('../three/playHost'); make: (kit: PlayKit) => S } | null>(null);
+  const { off = false, tiles, paint, hold = false } = opts;
 
+  // Bring three.js and the scene's own code.
   useEffect(() => {
     if (off) return;
     let live = true;
-    let mounted: Play<S> | null = null;
     Promise.all([import('../three/playHost'), loader.current()])
       .then(([host, make]) => {
-        if (!live || !el.current) return;
+        if (!live) return;
         if (!host.webglOk()) throw new Error('no 3D here');
-        mounted = host.mountPlay(el.current, make, { tiles, paint });
-        setPlay(mounted);
+        setReady({ host, make });
       })
       .catch(() => {
         if (live) setFailed(true);
       });
     return () => {
       live = false;
-      mounted?.unmount();
+    };
+  }, [off]);
+
+  // Show it, once the game is ready for its picture to change.
+  const wait = hold && !play;
+  useEffect(() => {
+    if (off || !ready || wait || !el.current) return;
+    let mounted: Play<S>;
+    try {
+      mounted = ready.host.mountPlay(el.current, ready.make, { tiles, paint });
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setPlay(mounted);
+    return () => {
+      mounted.unmount();
       setPlay(null);
     };
-  }, [off, tiles, paint]);
+  }, [off, ready, wait, tiles, paint]);
 
   const mode: Mode3D = off || failed ? 'off' : play ? 'on' : 'wait';
   return {

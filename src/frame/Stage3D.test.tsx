@@ -25,8 +25,8 @@ vi.mock('../three/playHost', () => ({
 const make = () => ({}) as PlayScene;
 let seen: Mode3D[] = [];
 
-function Game({ load, off, onPick }: { load: () => Promise<typeof make>; off?: boolean; onPick: (l: string) => void }) {
-  const s3 = useStage3D(load, { off });
+function Game({ load, off, hold, onPick }: { load: () => Promise<typeof make>; off?: boolean; hold?: boolean; onPick: (l: string) => void }) {
+  const s3 = useStage3D(load, { off, hold });
   seen.push(s3.mode);
   return (
     <GameFrame>
@@ -117,6 +117,23 @@ describe('useStage3D', () => {
     expect(tiles().map((t) => t.textContent)).toEqual(['s', 'sh', 'ing']);
     act(() => tiles()[2].click());
     expect(onPick).toHaveBeenCalledWith('ing');
+  });
+
+  it('waits to show a picture while the game holds it, and keeps one that is already showing', async () => {
+    host.ok = true;
+    await act(async () => root.render(<Game load={() => Promise.resolve(make)} hold onPick={onPick} />));
+    await settle();
+    // Loaded, but the game is halfway through a question: still flat.
+    expect(seen.at(-1)).toBe('wait');
+    expect(host.mounted).toHaveLength(0);
+    expect(box.querySelector('.flat-picture')).toBeTruthy();
+    await act(async () => root.render(<Game load={() => Promise.resolve(make)} onPick={onPick} />));
+    expect(seen.at(-1)).toBe('on');
+    expect(host.mounted).toHaveLength(1);
+    // Holding again does not take a showing picture away.
+    await act(async () => root.render(<Game load={() => Promise.resolve(make)} hold onPick={onPick} />));
+    expect(seen.at(-1)).toBe('on');
+    expect(host.mounted[0].unmount).not.toHaveBeenCalled();
   });
 
   it('takes the picture away when the game closes', async () => {
