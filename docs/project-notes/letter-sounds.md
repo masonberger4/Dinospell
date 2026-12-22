@@ -11,7 +11,7 @@
 - The owner's ear decides. Offer clips side by side; measurements once favoured the voice model over the recordings the owner preferred.
 
 ## Now
-- All 38 clips are Kitkit School recordings (Apache 2.0 and CC BY 4.0, credited in the game). `scripts/import_kitkit.py` makes them again.
+- All 51 clips, 13 of them added for the letter teams, are Kitkit School recordings (Apache 2.0 and CC BY 4.0, credited in the game). `scripts/import_kitkit.py` makes them again.
 - Kitkit School has a second take of most sounds. The owner chose it for all 22 sounds offered.
 - `scripts/check_sounds.py` accepts a, u, th (thumb) and ng as chosen by ear.
 
