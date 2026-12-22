@@ -18,8 +18,18 @@ Progress is version 2. New features add optional fields and leave the version al
 - `src/three/riverBip.ts` acts out every act in `src/lava/river.ts`, inside its time in `ACT_MS`. The scene gives it the spots and the lava's height, and moves the wrong rock by its `ride`.
 - To watch the moves: `npx vite -c preview/river-bip/vite.config.ts`.
 - The front flip, the spin out of the lava, the steam off his head and the giggle's bobbing are the builder's choices. The giggle has no sound of its own.
+- The 3D view is `src/lava/River3D.tsx`, with the flat picture as its backup. The green banks, blue sky, smiling volcano, pale stones and yellow next rock are the builder's choices. To see it: `npm run dev`, then `/preview/lava.html?words=pig,ship,sheep`.
+
+## Answer letters in a 3D scene
+`README.md` explains how a game uses them.
+- The real buttons stay where the frame puts them, and each 3D body is placed from its button. So a letter is never smaller than the flat tile, and taps, the keyboard and the tests work as before.
+- At rest the letter is the button's own text. It is painted in 3D only while it moves. The builder chose this, and that resting letters draw in front of the scenery.
+- `npm run check:letters` measures the letters at five screen sizes. It takes about six minutes and is not part of the pull request checks. It does not cover Lava river yet, and neither does `npm run check:layout`.
+- Give a new question a new box element for its tiles (a React `key`), because the frame remembers the fullest list it has fitted in a box.
+- A button whose letter has flown stays empty for as long as it is on the page.
 
 ## Lessons for 3D scenes
+- Watch the cost of Bip: he is drawn twice while his shadow is on.
 - three.js draws a see-through double-sided material twice. Keep glow meshes one-sided.
 - three.js sizes Points as if the view were 90 degrees tall. Divide by `tan(fov / 2)`.
 - Put flat ground layers under y = 0, where `baseScene()` has its shadow floor, or they hide the shadows.

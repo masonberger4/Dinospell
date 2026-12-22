@@ -30,8 +30,9 @@
 - The builder reads this as letters on 3D objects that are at least as big as today's tiles, face the player and hold still.
 - Order: phone fit, the places kit and the show kit; then letters you can tap in a 3D scene; then Egg hatch; then the other four games; then a final check. The owner sees it when all of it is done.
 - The phone fit is merged and in all five games ([devices.md](devices.md)).
-- The places kit is merged and no game uses it yet: `src/three/places.ts`, with a test page in `preview/places.html`. It has a meadow, beach, snow, canyon and cave. The builder chose to have both of the last two.
-- The show kit is merged and no game uses it yet: `src/three/director.ts` and `src/three/bursts.ts`, with a test page in `preview/show/`. A show lasts at most 3 seconds, a tap skips it, and it always finishes any step that changes the game.
+- The places kit is merged: `src/three/places.ts`, with a test page in `preview/places.html`. It has a meadow, beach, snow, canyon and cave. The builder chose to have both of the last two.
+- Tappable 3D letters are merged ([battle-build.md](battle-build.md)). Egg hatch is the first of the five games being rebuilt with them.
+- The show kit is merged: `src/three/director.ts` and `src/three/bursts.ts`, with a test page in `preview/show/`. A show lasts at most 3 seconds, a tap skips it, and it always finishes any step that changes the game.
 
 ## Never tested
 - The level check has not been tried with a real child.
