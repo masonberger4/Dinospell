@@ -1,11 +1,12 @@
 # Project notes
 
-What the owner decided for Dinospell, and what was learned while building it. These notes are a public copy of the project's private notes, with personal details and private links left out. Copied 2026-12-21, at commit `ae6da16`.
+What the owner decided for Dinospell, and what was learned while building it. These notes are a public copy of the project's private notes, with personal details and private links left out. Copied 2026-12-22, at commit `f5b6714`.
 
 | Read | Before |
 | --- | --- |
 | [decisions.md](decisions.md) | choosing anything: method, voice, look, rewards, cost |
 | [plan.md](plan.md) | building: what exists, what is not built, how merging and deploying work |
+| [devices.md](devices.md) | changing layout or screen sizes |
 | [content-stages.md](content-stages.md) | changing sounds, words or stages |
 | [letter-sounds.md](letter-sounds.md) | touching the pure letter sounds |
 | [voice-audio.md](voice-audio.md) | touching Bip's spoken lines or how audio loads |

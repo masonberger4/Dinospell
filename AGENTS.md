@@ -7,6 +7,7 @@ A free browser phonics game for a 4-year-old, guided by Bip, a small robot dinos
 
 - `docs/project-notes/decisions.md`: method, voice, look, rewards, cost
 - `docs/project-notes/plan.md`: what is built and not built, pacing, deploying
+- `docs/project-notes/devices.md`: phones, tablets and screen sizes
 - `docs/project-notes/content-stages.md`: sounds, words and stages
 - `docs/project-notes/letter-sounds.md`: the pure letter sounds
 - `docs/project-notes/voice-audio.md`: Bip's spoken lines and how audio loads
