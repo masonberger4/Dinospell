@@ -1,0 +1,56 @@
+/* ---------- The 3D picture behind a framed game (Stage3D.tsx) ---------- */
+/* One picture runs behind the scene and the answers both, so a letter can fly from one into
+   the other. Upright, that is everything under the top bar. */
+.game-frame .gf-stage3d {
+  grid-area: scene-start / 1 / answers-end / -1;
+  position: relative;
+  z-index: 0;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  /* Nothing in the picture is tapped: the buttons over it are. */
+  pointer-events: none;
+}
+/* A phone on its side: the answers run the whole height beside the top bar, so the picture does too. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .game-frame .gf-stage3d {
+    grid-area: 1 / 1 / -1 / -1;
+    border-radius: 18px;
+  }
+}
+.gf-stage3d .stage3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The frame's own parts sit on top of the picture. */
+.game-frame[data-gf3d] :is(.gf-top, .gf-scene, .gf-answers) {
+  z-index: 1;
+}
+
+/* ---------- The answer buttons while their letters are 3D ---------- */
+/* A button keeps its place, its size, its taps and its focus ring. Only its look goes: the 3D
+   body stands exactly where it is. Each game styles its own tiles, so these must win. */
+.game-frame[data-gf3d] .gf-answers button.tile {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  /* The 3D letter does its own arriving, shaking and glowing, and a button that moved by
+     itself would take its letter with it. */
+  animation: none !important;
+  color: var(--gf3d-ink, #123) !important;
+}
+/* At rest the letter is the button's own text, as sharp as the screen can draw it. While the
+   letter moves, and until the picture has caught up with a new button, the picture draws it. */
+.game-frame[data-gf3d] .gf-answers button.tile:not([data-l3d='rest']),
+.game-frame[data-gf3d] .gf-answers button.tile:not([data-l3d='rest']) * {
+  color: transparent !important;
+}
+.game-frame[data-gf3d] .gf-answers button.tile:focus-visible {
+  outline: 4px solid var(--ink, #123);
+  outline-offset: 3px;
+}
