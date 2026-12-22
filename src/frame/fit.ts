@@ -87,6 +87,9 @@ export interface TileLook {
   widest?: number;
 }
 
+/** A square letter tile, as in Dino Battle. */
+export const SQUARE_TILE: TileLook = { aspect: 1, letters: 0.64, words: 0.55, max: 128 };
+
 /** Room each side of a label inside its tile, border included, as a share of the tile's height. */
 export const LABEL_ROOM = 0.36;
 

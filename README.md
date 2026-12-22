@@ -29,7 +29,14 @@ npm install
 npm run dev     # local dev server
 npm test        # adaptive model tests
 npm run build   # production build in dist/
+npm run check:layout   # every framed game fits one screen, at phone, tablet and laptop sizes
 ```
+
+`npm run check:layout` opens Dino Battle, Ninja Bip, Letter train, Egg hatch and Fossil dig in a real browser at 390x664, 844x340, 320x568, 768x1024 and 1280x800 and fails when anything needed to answer is off-screen, squashed, cut off or under something else (`scripts/check-layout.ts`). `npm test` cannot do this, because its test browser has no layout. It needs Chromium once: `npx playwright install chromium`. It is not part of the pull request checks.
+
+## One screen, no scrolling
+
+Those five games sit in one shared frame (`src/frame/`): a top bar for the game's own progress marks, the scene, and the answers with the speaker button beside them. Upright, on a tablet and on a laptop the scene is above the answers; on a phone held on its side the scene is on the left and the answers on the right. The frame measures the room the answers have and makes the tiles as big as fit, all the same height, in as few rows as will do; a letter team's tile is wider than a one-letter tile. Inside a scene, sizes follow the scene's own box. Volcano run is not in the frame.
 
 Pushing to `main` deploys to GitHub Pages (Settings → Pages → Source: GitHub Actions).
 

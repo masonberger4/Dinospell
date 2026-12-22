@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "check:layout": "npm run build && tsx scripts/check-layout.ts",
     "build:attack-preview": "vite build -c preview/vite.config.ts"
   },
   "dependencies": {

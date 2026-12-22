@@ -8,17 +8,19 @@
 // `npm test` cannot do this: its test browser has no layout. This needs Chromium once:
 //   npx playwright install chromium
 //
-// Each game is opened twice at each size, from two made-up saves: one whose round asks only
-// sounds (the ones with the most letters, such as or and a-e) and one whose round asks only
-// the longest words. Nothing here is anyone's real progress.
+// Each game is opened at each size from made-up saves: one whose round asks only sounds (the
+// ones with the most letters, such as igh and a-e), one whose round asks only the longest
+// words, and for the spelling games one whose words end in a letter team spelled as one piece
+// (the ing of "sing"). Nothing here is anyone's real progress.
 import { existsSync, mkdirSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright';
 import { preview } from 'vite';
 import { ALL_SOUNDS, ALL_WORDS, showLetter } from '../src/content';
 import { emptyProgress, type Progress } from '../src/engine/session';
 import type { Card, CardKind } from '../src/engine/scheduler';
+import { wordCars } from '../src/train/train';
 
-type Ask = 'sound' | 'word';
+type Ask = 'sound' | 'word' | 'team';
 
 /** A mark that shows progress: it must keep its shape. `ratio` is width / height. */
 interface Mark {
@@ -32,6 +34,8 @@ interface Mark {
 interface Game {
   /** The label of its button on the home screen. */
   play: string;
+  /** A spelling game: it builds words a letter at a time, so a letter team is one wide piece. */
+  spells?: boolean;
   /** The buttons a child answers with. */
   answers: string;
   /** The speaker button that says the question again. */
@@ -72,6 +76,7 @@ const GAMES: Record<string, Game> = {
   },
   train: {
     play: 'Play Letter train',
+    spells: true,
     answers: '.tile.crate',
     speaker: '.yard .replay',
     scene: { '.track': [200, 60], '.engine': [56, 50], '.flatcar': [32, 32] },
@@ -82,13 +87,14 @@ const GAMES: Record<string, Game> = {
     apart: [['.flatcar', '.engine']],
     marks: [
       // A word's cars are square; a sound's one car is as wide as its sound.
-      { sel: '.flatcar:not([data-car])', min: 32, ratio: [0.9, 1.15], optional: true },
+      { sel: '.flatcar:not([data-car], .chunk)', min: 32, ratio: [0.9, 1.15], optional: true },
       { sel: '.train-map .stop', min: 18, ratio: [0.9, 1.1] },
       { sel: '.train-map .station', min: 24, ratio: [0.8, 1.25] },
     ],
   },
   egg: {
     play: 'Play Egg hatch',
+    spells: true,
     answers: '.tile.egg-tile',
     speaker: '.egg-replay',
     scene: { '.egg-stage': [200, 120], '.egg-nest': [140, 120], '.egg-bip': [60, 50], '.egg-space': [34, 34] },
@@ -149,8 +155,11 @@ function save(ask: Ask): Progress {
   const due = ask === 'sound' ? [...sounds].sort(byLength).slice(0, 10) : [];
   for (const l of sounds) put(due.includes(l) ? again(known('sound', l)) : known('sound', l));
   // The five longest words are not met yet, so they are the round's new words, and the next
-  // five are due: ten questions, every one a long word.
-  const long = ask === 'word' ? [...ALL_WORDS].sort(byLength).slice(0, 10) : [];
+  // five are due: ten questions, every one a long word. For `team`, only words with a letter
+  // team that is spelled as one piece.
+  const team = (w: string) => wordCars(w).some((c) => c.letter.length > 2);
+  const pool = ask === 'team' ? ALL_WORDS.filter(team) : ALL_WORDS;
+  const long = ask === 'sound' ? [] : [...pool].sort(byLength).slice(0, 10);
   for (const w of ALL_WORDS) {
     const i = long.indexOf(w);
     if (i >= 0 && i < 5) continue;
@@ -364,7 +373,8 @@ async function main() {
   const jobs: (() => Promise<string[]>)[] = [];
   for (const name of only) {
     if (!GAMES[name]) throw new Error(`No game called ${name}. Games: ${Object.keys(GAMES).join(', ')}`);
-    for (const size of sizes) for (const ask of ['sound', 'word'] as const) jobs.push(() => check(browser, url!, name, size, ask, shots));
+    const asks: Ask[] = GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word'];
+    for (const size of sizes) for (const ask of asks) jobs.push(() => check(browser, url!, name, size, ask, shots));
   }
   // A few at a time: each page draws a 3D scene without a graphics card.
   const failed: string[] = [];

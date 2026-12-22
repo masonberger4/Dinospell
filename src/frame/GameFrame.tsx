@@ -13,12 +13,9 @@
 // button and answer tiles in <FrameAnswers>; they may sit inside the game's own wrappers, as
 // long as each wrapper has the class `gf-through`. The frame then sizes the answer tiles to
 // the room they have: the biggest tiles that fit, all the same height, in as few rows as will do.
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
-import { packTiles, tileShape, tileWidth, type TileLook } from './fit';
+import { useCallback, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import { SQUARE_TILE, packTiles, tileShape, tileWidth, type TileLook } from './fit';
 import './frame.css';
-
-/** A square letter tile, as in Dino Battle. */
-export const SQUARE_TILE: TileLook = { aspect: 1, letters: 0.64, words: 0.55, max: 128 };
 
 interface Props extends Omit<ComponentProps<'div'>, 'children'> {
   /** The game's own bar above the scene: its stops, its eggs. */
@@ -30,9 +27,7 @@ interface Props extends Omit<ComponentProps<'div'>, 'children'> {
 
 export function GameFrame({ top, tile = SQUARE_TILE, className = '', children, ...rest }: Props) {
   const frame = useRef<HTMLDivElement>(null);
-  const fit = useFit(frame, tile);
-  // A new question brings new tiles: they are sized in the same pass, before anything is drawn.
-  useLayoutEffect(fit);
+  useFit(frame, tile);
   return (
     <div {...rest} ref={frame} className={`game-frame ${top ? '' : 'gf-no-top'} ${className}`}>
       {top && <div className="gf-top">{top}</div>}
@@ -83,7 +78,7 @@ function labelEm(tile: HTMLElement): number {
  * their size while it is asked: the fit is for the fullest the box has been, so nothing
  * grows when a tile is used up.
  */
-function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () => void {
+function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): void {
   const state = useRef<{ box: HTMLElement | null; fullest: number[]; last: string; sizes: ResizeObserver | null; adds: MutationObserver | null }>({
     box: null,
     fullest: [],
@@ -92,9 +87,8 @@ function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () =
     adds: null,
   });
   const lookNow = useRef(look);
-  lookNow.current = look;
 
-  const fit = useRef(() => {
+  const fit = useCallback(() => {
     const s = state.current;
     const root = frame.current;
     // No layout to measure (the tests' browser): the tiles keep the sizes frame.css falls back to.
@@ -142,7 +136,7 @@ function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () =
       t.style.setProperty('--gf-tw', `${tileWidth(shapes[i].aspect, size)}px`);
       t.style.setProperty('--gf-font', `${Math.round(size * shapes[i].letters)}px`);
     });
-  }).current;
+  }, [frame]);
 
   useLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
@@ -169,5 +163,9 @@ function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () =
     };
   }, [fit]);
 
-  return fit;
+  // A new question brings new tiles: they are sized in the same pass, before anything is drawn.
+  useLayoutEffect(() => {
+    lookNow.current = look;
+    fit();
+  });
 }
