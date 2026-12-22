@@ -1,0 +1,9 @@
+/* ---------- Letter train while its picture is 3D (TrainShell.tsx, src/three/trainScene.ts) ---------- */
+/* The engine, the cars, the track and the place are in the 3D picture behind the frame. What
+   is left on the page is the power meter in its corner. */
+.game-frame .train-scene.train-3d {
+  display: block;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
