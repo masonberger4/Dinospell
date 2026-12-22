@@ -6,38 +6,45 @@ import { ACT_MS, type RiverViewProps } from './river';
 
 /** Lava river drawn flat in SVG and CSS (lava.css). Devices without 3D play with this one. */
 export function RiverFlat(p: RiverViewProps) {
-  const ms = p.act === 'stand' ? 0 : ACT_MS[p.act];
-  const inLava = p.act === 'under' || p.act === 'back';
   return (
-    <div className="river" style={{ '--rocks': p.rocks.length } as CSSProperties}>
-      <div className="river-scene">
-        <Backdrop />
-        <Volcano size={p.volcano} />
-        {p.won && <Confetti />}
-        <div className="river-lava" aria-hidden="true" />
-        <div className="river-bank river-near" />
-        <div className="river-bank river-far" />
-        {p.rocks.map((r, i) => (
-          <div key={`${p.river}-${i}`} className={`river-rock ${r.state} ${r.lit ? 'lit' : ''}`} style={spot(i + 1)}>
-            {r.letter && <span className={`rock-letter ${r.letter.length > 2 ? 'chunk' : ''}`}>{showLetter(r.letter)}</span>}
-          </div>
-        ))}
-        <div className="river-bip" data-at={p.at} data-act={p.act} style={{ ...spot(p.at, p.rocks.length), transitionDuration: `${ms}ms` }}>
-          <div key={p.act} className={`river-bip-in ${p.act}`} style={{ animationDuration: `${ms}ms` }}>
-            <BipFlat mood={p.mood} fill />
-          </div>
-          {inLava && <Splash key={`splash ${p.act}`} steam={p.act === 'back'} />}
-        </div>
-      </div>
+    <div className="river">
+      <RiverPicture {...p} />
       <div className="river-tray">
         {p.speaker}
-        <div className={`river-choices ${p.act === 'sink' || inLava ? 'wait' : ''}`}>
+        <div className={`river-choices ${p.act === 'sink' || p.act === 'under' || p.act === 'back' ? 'wait' : ''}`}>
           {p.choices.map((c) => (
             <button key={c.id} className={`tile river-tile ${c.state} ${c.glow ? 'glow' : ''}`} onClick={() => p.onPick(c.id)}>
               {showLetter(c.letter)}
             </button>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The flat picture alone, without its letters. River3D shows it while the 3D one loads. */
+export function RiverPicture(p: RiverViewProps) {
+  const ms = p.act === 'stand' ? 0 : ACT_MS[p.act];
+  const inLava = p.act === 'under' || p.act === 'back';
+  return (
+    <div className="river-scene" style={{ '--rocks': p.rocks.length } as CSSProperties}>
+      <Backdrop />
+      <Volcano size={p.volcano} />
+      {p.won && <Confetti />}
+      <div className="river-lava" aria-hidden="true" />
+      <div className="river-bank river-near" />
+      <div className="river-bank river-far" />
+      {p.rocks.map((r, i) => (
+        <div key={`${p.river}-${i}`} className={`river-rock ${r.state} ${r.lit ? 'lit' : ''}`} style={spot(i + 1)}>
+          {r.letter && <span className={`rock-letter ${r.letter.length > 2 ? 'chunk' : ''}`}>{showLetter(r.letter)}</span>}
+        </div>
+      ))}
+      <div className="river-bip" data-at={p.at} data-act={p.act} style={{ ...spot(p.at, p.rocks.length), transitionDuration: `${ms}ms` }}>
+        <div key={p.act} className={`river-bip-in ${p.act}`} style={{ animationDuration: `${ms}ms` }}>
+          <BipFlat mood={p.mood} fill />
+        </div>
+        {inLava && <Splash key={`splash ${p.act}`} steam={p.act === 'back'} />}
       </div>
     </div>
   );
