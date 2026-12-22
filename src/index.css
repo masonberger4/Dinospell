@@ -905,6 +905,8 @@ header {
 }
 .battle-panel .choices {
   gap: 24px;
+  /* Room for the speaker button on the left, so no answer sits under it. */
+  padding: 0 84px;
 }
 .battle-panel .tile {
   min-width: 128px;
@@ -1504,8 +1506,9 @@ header {
   width: 100%;
   justify-content: center;
 }
-.vol-lava .choices {
+.vol-lava .battle-panel .choices {
   flex-wrap: nowrap;
+  padding: 0;
   gap: clamp(8px, 2vw, 24px);
 }
 /* A stone: the answer tile as a rock over the lava. It rises when Bip stops at the edge. */
@@ -2757,5 +2760,124 @@ header {
   .room-art > svg,
   .room-art > img {
     height: 62px;
+  }
+}
+
+/* ---------- Narrow screens (a phone or small tablet held upright) ---------- */
+/* The speaker button gets its own place beside the game, never on top of it. */
+@media (max-width: 640px) {
+  .battle-panel .activity {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .battle-panel .replay {
+    position: static;
+    transform: none;
+    flex: 0 0 auto;
+  }
+  .battle-panel .choices {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  /* Volcano run: the stones sit low in the lava, with the button above them. */
+  .vol-lava .battle-panel .activity {
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 16px;
+  }
+  .vol-lava .battle-panel .choices {
+    flex: 0 0 auto;
+  }
+  .vol-lava .battle-panel .replay {
+    position: absolute;
+    top: 6px;
+    width: 56px;
+    height: 56px;
+  }
+  /* Letter train: with the button in the row, the crates fit side by side. */
+  .yard {
+    gap: 12px;
+  }
+  .yard .replay {
+    position: static;
+    transform: none;
+    flex: 0 0 auto;
+  }
+  .crates {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  /* Egg hatch: Bip with the button under him, and the nest in the width that is left. */
+  .egg-stage {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    justify-items: center;
+    gap: 10px 16px;
+  }
+  .egg-bip > .bip {
+    width: clamp(90px, 28vw, 150px);
+    height: auto;
+  }
+  .egg-nest {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+  }
+  .egg-replay {
+    position: static;
+    transform: none;
+  }
+  .egg-space {
+    width: clamp(34px, 10.5vw, 60px);
+  }
+  .egg-spaces {
+    left: 0;
+    right: 0;
+    gap: 4px;
+  }
+}
+@media (max-width: 480px) {
+  .tile.crate {
+    min-width: 72px;
+    height: 80px;
+    padding: 0 12px;
+    font-size: 48px;
+  }
+  .yard .replay,
+  .battle-panel .replay {
+    width: 60px;
+    height: 60px;
+    font-size: 30px;
+  }
+  .battle-panel .choices {
+    gap: 14px;
+  }
+  .battle-panel:not(.vol-lava *) .tile {
+    min-width: 96px;
+    height: 96px;
+    padding: 0 16px;
+    font-size: 60px;
+  }
+  .battle-panel:not(.vol-lava *) .tile.word {
+    height: 80px;
+    font-size: 44px;
+    letter-spacing: 3px;
+  }
+}
+/* A phone on its side: the lava is too shallow for the button above the stones, so it goes on Bip's bank. */
+@media (max-height: 479px) {
+  .vol-lava .battle-panel .replay {
+    left: calc(8px - clamp(70px, 11vw, 130px));
+    top: 50%;
+    transform: translateY(-50%);
+    width: 56px;
+    height: 56px;
   }
 }
