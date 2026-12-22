@@ -80,6 +80,14 @@ const GAMES: Record<string, Game> = {
     ],
     apart: [['.hud-opp', '.hud-bip']],
     marks: [{ sel: '.hud .heart', min: 14, ratio: [0.8, 1.25] }],
+    in3d: {
+      scene: { '.arena': [200, 120], '.hud-opp': [60, 30], '.hud-bip': [60, 30] },
+      inside: [
+        ['.hud-opp', '.arena'],
+        ['.hud-bip', '.arena'],
+      ],
+      shown: { Bip: [16, 30], 'the opponent': [30, 40] },
+    },
   },
   ninja: {
     play: 'Play Ninja Bip',

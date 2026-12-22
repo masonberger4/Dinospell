@@ -49,6 +49,9 @@ vi.mock('./audio', () => {
     sfx: Object.fromEntries(names.map((n) => [n, vi.fn()])),
   };
 });
+// A game whose 3D picture sits behind its frame (Dino Battle, Volcano run) plays flat from the
+// start here, as on a device without WebGL: no waiting for the 3D code to load and fail.
+vi.mock('./frame/Stage3D', () => ({ useStage3D: () => ({ mode: 'off', play: null, stage: null }) }));
 // No WebGL here: the battles take their flat-drawing path, as on a device without it,
 // unless a test turns on the stand-in Ninja Bip arena, which counts the arenas built
 // and finishes each of its moves at once.
