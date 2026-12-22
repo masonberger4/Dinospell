@@ -36,7 +36,7 @@ class StandInAudio {
 vi.useFakeTimers();
 vi.stubGlobal('Audio', StandInAudio);
 vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => manifest }));
-const { say, stopSpeaking } = await import('./audio');
+const { say, stopSpeaking, gapBetween } = await import('./audio');
 afterAll(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -92,5 +92,17 @@ describe('Next on Meet the sound stops the introduction for good', () => {
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(StandInAudio.started.slice(before).map(label)).toEqual([lineKey(opening)]);
+  });
+});
+
+describe('the wait between two lines', () => {
+  // Intent (a bug fixed here): silence inside the clips added to these waits, so "Which word says:" and its
+  // word were 0.85 s apart. The clips are now trimmed, and a line that leads into a sound or word runs into it.
+  it('is shorter before the sound or word a line leads into than between two sentences', () => {
+    const [leadIn, sound] = L.huntPrompt('t') as Line[];
+    const [which, word] = L.blendPrompt('pin') as Line[];
+    const sentences = gapBetween(L.prize(), L.finish(5));
+    expect(gapBetween(leadIn, sound)).toBeLessThan(sentences);
+    expect(gapBetween(which, word)).toBeLessThan(sentences);
   });
 });

@@ -2,6 +2,7 @@
 
 Usage: python scripts/make_voice.py lines.json public/voice
        python scripts/make_voice.py --check lines.json public/voice
+       python scripts/make_voice.py --tidy public/voice
 
 Reads the lines from scripts/list-lines.ts, makes one MP3 per line (skipping
 clips that already exist), removes clips no longer
@@ -11,6 +12,8 @@ Runs in GitHub Actions (.github/workflows/voice.yml); no API keys or accounts.
 --check makes nothing and needs no voice model: it prints needed=true when a
 line has no clip, a clip was made with other settings, or a clip is no longer
 used, and needed=false otherwise.
+
+--tidy re-trims the clips already in the folder (needs only numpy and ffmpeg).
 """
 
 import hashlib
@@ -18,7 +21,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 
 VOICE = os.environ.get("BIP_VOICE", "af_heart")
 SPEED = float(os.environ.get("BIP_SPEED", "0.92"))
@@ -29,6 +31,11 @@ PURE_FILTER = os.environ.get("BIP_PURE_FILTER", "volume=1.8,alimiter=limit=0.95"
 # Set BIP_EFFECT to an ffmpeg audio filter to add one back.
 EFFECT = os.environ.get("BIP_EFFECT", "anull")
 RATE = 24000
+# Kokoro leaves about 0.4 s of silence before a line and 0.55 s after it, which made Bip slow to
+# answer and put a second of dead air between lines. Every clip is cut to this much instead.
+EDGE = 0.1  # seconds
+# As loud as the word clips (scripts/make_words.py), which play right after a line.
+TARGET_MEAN, MAX_PEAK = -20.0, -1.5  # dB
 
 
 def file_for(key: str) -> str:
@@ -50,14 +57,55 @@ def check(lines: list, out_dir: str) -> None:
     print(f"needed={'true' if to_make or unused else 'false'}")
 
 
+def tidy(audio):
+    """The line with EDGE seconds of silence at each end, at the loudness of the word clips."""
+    import numpy as np
+
+    hop = RATE // 200  # 5 ms
+    n = len(audio) // hop
+    power = (audio[: n * hop].reshape(n, hop) ** 2).mean(1)
+    # 45 dB under the loudest moment, so a soft first "h" or last "s" is not cut off.
+    loud = np.flatnonzero(power > power.max() * 10 ** -4.5)
+    audio = audio[loud[0] * hop : (loud[-1] + 1) * hop].copy()
+    fade = hop
+    audio[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
+    audio[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
+    mean = 10 * np.log10(power[power > power.max() * 1e-4].mean())
+    gain = min(TARGET_MEAN - mean, MAX_PEAK - 20 * np.log10(np.abs(audio).max()))
+    pad = np.zeros(int(RATE * EDGE), dtype=np.float32)
+    return np.concatenate([pad, audio * 10 ** (gain / 20), pad]).astype(np.float32)
+
+
+def encode(audio, dest: str, effect: str) -> None:
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-",
+         "-af", effect, "-ac", "1", "-b:a", "96k", dest],
+        input=audio.tobytes(), check=True,
+    )
+
+
+def tidy_folder(out_dir: str) -> None:
+    import numpy as np
+
+    for f in sorted(os.listdir(out_dir)):
+        if not f.endswith(".mp3"):
+            continue
+        path = os.path.join(out_dir, f)
+        raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-"],
+                             capture_output=True, check=True).stdout
+        encode(tidy(np.frombuffer(raw, np.float32)), path, "anull")
+
+
 def main() -> None:
+    if sys.argv[1] == "--tidy":
+        tidy_folder(sys.argv[2])
+        return
     if sys.argv[1] == "--check":
         lines_path, out_dir = sys.argv[2], sys.argv[3]
         check(json.load(open(lines_path, encoding="utf-8")), out_dir)
         return
     # The voice model and its audio libraries load only when clips are made, so --check runs without them.
     import numpy as np
-    import soundfile as sf
     from kokoro import KPipeline
 
     lines_path, out_dir = sys.argv[1], sys.argv[2]
@@ -83,15 +131,7 @@ def main() -> None:
             silent.append(line["key"])
             del manifest[line["key"]]
             continue
-        pad = np.zeros(int(RATE * 0.08), dtype=np.float32)
-        audio = np.concatenate([pad, audio, pad])
-        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-            sf.write(tmp.name, audio, RATE)
-            subprocess.run(
-                ["ffmpeg", "-loglevel", "error", "-y", "-i", tmp.name, "-af", PURE_FILTER if pure else EFFECT,
-                 "-ac", "1", "-b:a", "64k", dest],
-                check=True,
-            )
+        encode(audio if pure else tidy(audio), dest, PURE_FILTER if pure else EFFECT)
         made += 1
 
     if silent:

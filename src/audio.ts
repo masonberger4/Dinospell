@@ -48,6 +48,17 @@ let current: HTMLAudioElement | null = null;
 /** Goes up with every say() and stopSpeaking(): a say whose id is no longer current plays nothing more. */
 let speechId = 0;
 
+/**
+ * Milliseconds to wait between two lines. The clips add a little silence of their own (about 0.1 s
+ * at each end of Bip's, 0.15 s before a word or letter sound), so the pause heard is longer.
+ */
+export function gapBetween(before: Line, after: Line): number {
+  if (before.pure) return 450; // room for the letter sound to stand alone
+  if (after.pure) return 200; // "This letter says:" leads straight into the sound
+  if (after.word) return 100; // "Which word says:" leads straight into the word
+  return 250; // one sentence, a breath, the next
+}
+
 /** Speak in Bip's voice: one line, or several in a row. Resolves when finished, or when stopped. */
 export async function say(speech: Speech): Promise<void> {
   // The id is taken after this wait, not at the call: when a press swaps
@@ -58,7 +69,7 @@ export async function say(speech: Speech): Promise<void> {
   const id = speechId;
   const lines = Array.isArray(speech) ? speech : [speech];
   for (let i = 0; i < lines.length; i++) {
-    if (i > 0) await new Promise((r) => setTimeout(r, lines[i].pure || lines[i - 1].pure ? 450 : 120));
+    if (i > 0) await new Promise((r) => setTimeout(r, gapBetween(lines[i - 1], lines[i])));
     // Checked after the gap: a stop or a newer say can come during it, and
     // this say must not play its next line over the newer one.
     if (id !== speechId) return;
