@@ -15,7 +15,7 @@
 The rules, spoken lines, sounds and a flat screen are merged, but the app does not use them yet. Next come the 3D scene, Bip's 3D moves, and putting it in the game.
 
 Volcano run will be changed into this game. The old Volcano run stays live until the 3D version is ready, with no flat release first.
-- Three rivers a round, then the volcano and the treasure. Each river spells one word, one letter per rock.
+- Three rivers a round, then the volcano and the treasure. Each river spells one word, one letter per rock. An ending such as ing is one rock.
 - A wrong rock is a silly plop into the lava, never scary. Bip pops back out onto the rock he was standing on.
 - Three hearts for each river. A fall takes one, and with none left the river starts over.
 - Same home button and name. Treasures already found are kept.
