@@ -3,7 +3,7 @@ import { lineKey, plainText, type Line, type Speech } from './lines';
 // Bip's voice: pre-made Kokoro clips (natural voice, no effect), with the
 // browser's built-in speech as a backup for any line without a clip.
 // Words the child learns play from public/words (scripts/make_words.py).
-// Pure letter sounds play clean clips from public/sounds (scripts/make_sounds.py).
+// Pure letter sounds play clean clips from public/sounds (scripts/import_kitkit.py).
 
 let voice: SpeechSynthesisVoice | null = null;
 
