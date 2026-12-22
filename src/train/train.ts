@@ -1,6 +1,6 @@
 // Letter train rules: which cars a word needs, which spare cars wait in the yard, which cars
 // wait in the shed, and how wrong cars make an outcome. No React, so the tests can play them.
-import { ALL_SOUNDS, blendClip, letterParts, soundOf } from '../content';
+import { ALL_SOUNDS, blendClip, letterParts, sameSound, showLetter, soundOf } from '../content';
 import { huntChoices, shuffle, type Random } from '../choices';
 import type { Card, Outcome } from '../engine/scheduler';
 
@@ -60,9 +60,26 @@ export function shedCars(cars: Car[]): boolean[] {
 }
 
 /**
+ * Letters that would spell a sound of the word another taught way: the i and u of ir and ur beside
+ * "her", the a of ea beside "feet". The child cannot tell by ear that such a spare is wrong.
+ */
+function otherSpellings(cars: Car[]): Set<string> {
+  const out = new Set<string>();
+  for (const { sound } of cars) {
+    const shown = showLetter(sound);
+    if (shown.length < 2) continue;
+    for (const s of ALL_SOUNDS) {
+      const other = showLetter(s.letter);
+      if (sameSound(sound, s.letter) && other.length === shown.length) for (const l of other) if (!shown.includes(l)) out.add(l);
+    }
+  }
+  return out;
+}
+
+/**
  * Spare letters for a word's yard: one vowel not in the word when one is met, then
  * consonants, all from met sounds. A spare never sounds like a car of the word, and never
- * like another spare, so there are fewer spares rather than a twin.
+ * like another spare, nor would it spell the word's sound another way, so there are fewer spares rather than a twin.
  */
 export function spareLetters(word: string, introduced: string[], count: number, random: Random = Math.random): string[] {
   const cars = wordCars(word);
@@ -73,7 +90,7 @@ export function spareLetters(word: string, introduced: string[], count: number, 
     if (own) taken.add(own);
     if (c.clip) taken.add(c.clip);
   }
-  const letters = new Set(word);
+  const letters = new Set([...word, ...otherSpellings(cars)]);
   const pool = shuffle(
     introduced.filter((l) => l.length === 1 && !letters.has(l) && letterClip(l) !== undefined),
     random,

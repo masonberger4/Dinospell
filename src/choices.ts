@@ -1,4 +1,4 @@
-import { ALL_SOUNDS, ALL_WORDS, graphemes, soundOf, sameSound, spell, vowelPartner, wordReady, wordSoundKey } from './content';
+import { ALL_SOUNDS, ALL_WORDS, graphemes, soundOf, confusable, spell, vowelPartner, wordReady, wordSoundKey } from './content';
 
 export type Random = () => number;
 
@@ -24,12 +24,12 @@ export function huntPartner(target: string, introduced: string[]): string | unde
 
 /**
  * Sound hunt tiles: the right letter, its short/long partner if met, then random met
- * letters, never two tiles that make the same sound. Fewer than 3 tiles if nothing else is left.
+ * letters, never two tiles that can make the same sound. Fewer than 3 tiles if nothing else is left.
  */
 export function huntChoices(target: string, introduced: string[], random: Random = Math.random): string[] {
   const picks = [target];
   const add = (l: string | undefined) => {
-    if (l && picks.length < 3 && !picks.some((p) => sameSound(p, l))) picks.push(l);
+    if (l && picks.length < 3 && !picks.some((p) => confusable(p, l))) picks.push(l);
   };
   add(huntPartner(target, introduced));
   for (const l of shuffle(introduced, random)) add(l);

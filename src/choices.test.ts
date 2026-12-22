@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SOUNDS, ALL_WORDS, SOUND_ORDER, graphemes, sameSound, soundOf, wordReady, wordSoundKey } from './content';
+import { ALL_SOUNDS, ALL_WORDS, SOUND_ORDER, confusable, graphemes, sameSound, showLetter, soundOf, wordReady, wordSoundKey } from './content';
 import { blendDistractors, huntChoices } from './choices';
 
 // Source for every test here: the captain's ask — "sometimes letters that sound the same will appear at the same time
@@ -18,18 +18,25 @@ function seeded(seed: number): () => number {
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 describe('same-sound groups', () => {
-  it('are exactly these 8, typed out', () => {
+  it('are exactly these 15, typed out', () => {
     const groups = new Map<string, string[]>();
     for (const s of ALL_SOUNDS) groups.set(s.clip, [...(groups.get(s.clip) ?? []), s.letter]);
     const shared = [...groups.values()].filter((g) => g.length > 1).map((g) => [...g].sort()).sort((a, b) => a[0].localeCompare(b[0]));
     expect(shared).toEqual([
-      ['a_e', 'ai'],
+      ['a_e', 'ai', 'ay'],
       ['c', 'ck', 'k'],
-      ['f', 'ff'],
-      ['i_e', 'igh'],
+      ['ch', 'tch'],
+      ['ea', 'ee'],
+      ['er', 'ir', 'ur'],
+      ['ew', 'oo', 'ue'],
+      ['f', 'ff', 'ph'],
+      ['i_e', 'ie', 'igh'],
       ['l', 'll'],
-      ['o_e', 'oa'],
+      ['o_e', 'oa', 'ow2'],
+      ['oi', 'oy'],
+      ['ou', 'ow'],
       ['s', 'ss'],
+      ['w', 'wh'],
       ['z', 'zz'],
     ]);
     expect(sameSound('s', 'ss')).toBe(true);
@@ -51,6 +58,20 @@ describe('Sound hunt choices', () => {
         }
       }
     }
+  });
+  // oo is "moon" and "book", ow is "cow" and "snow": a tile that can also make the sound asked for is a second right answer.
+  it('never show two tiles that could both be right', () => {
+    for (const target of ['oo', 'oo2', 'ow', 'ow2', 'oa', 'o_e', 'ou', 'u_e', 'ew', 'aw', 'ng', 'ing', 'er', 'wh', 'tch'])
+      for (let seed = 1; seed <= 60; seed++) {
+        const tiles = huntChoices(target, SOUND_ORDER, seeded(seed));
+        expect(tiles).toHaveLength(3);
+        expect(new Set(tiles.map(showLetter)).size).toBe(3);
+        for (const t of tiles) if (t !== target) expect(confusable(t, target), `${t} beside ${target}`).toBe(false);
+      }
+    expect(confusable('oa', 'ow')).toBe(true);
+    expect(confusable('ow', 'oa')).toBe(true);
+    expect(confusable('ng', 'ing')).toBe(true);
+    expect(confusable('ing', 'ang')).toBe(false);
   });
   it('still adds the short or long vowel partner', () => {
     const introduced = SOUND_ORDER;
@@ -80,6 +101,9 @@ describe('Blend it choices', () => {
       const tiles = [ 'sat', ...blendDistractors('sat', introduced, seeded(seed))];
       expect(new Set(tiles.map(wordSoundKey)).size).toBe(tiles.length);
     }
+  });
+  it('hears an ending chunk and its separate sounds as the same: king and a made-up cing', () => {
+    expect(wordSoundKey('king')).toBe(wordSoundKey('cing'));
   });
   it('counts the word\'s own swaps: nose says z', () => {
     expect(wordSoundKey('nose')).not.toBe(wordSoundKey('nope'));

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProgress } from '../engine/session';
 import { allLines } from '../lines';
+import { TROPHY_COUNT } from '../engine/road';
 import { collections, cups, dinoTiles, ninjaTiles, placeTiles } from './roomTiles';
 
 const save = (patch: object) => ({ ...emptyProgress(), ...patch });
@@ -47,9 +48,9 @@ describe('the trophy room tiles', () => {
     expect(t.find((x) => x.id === 'snow')!.need).toBe('Trophy 7');
   });
 
-  it('draws ten cups, with the count still to go on the next one', () => {
+  it('draws a cup for every trophy, with the count still to go on the next one', () => {
     const c = cups(save({ trophies: 2 }));
-    expect(c).toHaveLength(10);
+    expect(c).toHaveLength(TROPHY_COUNT);
     expect(c.filter((x) => x.earned).map((x) => x.n)).toEqual([1, 2]);
     expect(c[2].toGo).toBe(60);
     expect(c[3].toGo).toBeNull();
