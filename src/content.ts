@@ -236,7 +236,7 @@ export const STAGES: Stage[] = [
     ],
     words: [
       'fur', 'turn', 'burn', 'hurt', 'surf', 'blue', 'glue', 'true', 'clue', 'when', 'whip', 'whale',
-      'white', 'wheel', 'phone', 'graph', 'morph', 'dolphin', 'match', 'catch', 'hatch', 'patch', 'fetch',
+      'white', 'wheel', 'phone', 'graph', 'morph', 'humph', 'match', 'catch', 'hatch', 'patch', 'fetch',
     ],
   },
 ];

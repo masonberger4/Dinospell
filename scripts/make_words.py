@@ -109,7 +109,6 @@ dip dˈɪp
 dirt dˈɜɹt
 dog dˈɔɡ
 doll dˈɑl
-dolphin dˈɑlfən
 down dˈWn
 draw dɹˈɔ
 dream dɹˈim
@@ -167,6 +166,7 @@ hop hˈɑp
 hope hˈOp
 hug hˈʌɡ
 hung hˈʌŋ
+humph hˈʌmf
 hurt hˈɜɹt
 in ˈɪn
 insect ˈɪnsˌɛkt
