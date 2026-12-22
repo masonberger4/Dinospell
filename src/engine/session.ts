@@ -3,6 +3,7 @@ import { emptyRecord, type BattleRecord } from '../battle/battle';
 import type { NinjaRecord } from '../battle/ninja';
 import { loadNinja } from '../battle/ninjaBosses';
 import { loadDig, type DigRecord } from '../battle/dig';
+import { RIVERS } from '../battle/lava';
 import { loadVolcano, type VolcanoRecord } from '../battle/volcano';
 import { loadBabies, type Babies } from '../egg/babies';
 import { loadOutfits, type Outfits } from '../outfits';
@@ -17,6 +18,7 @@ import {
   newSoundsAllowed,
   newWordsAllowed,
   returnMissed,
+  weakest,
   type Card,
   type Outcome,
   type Planned,
@@ -143,6 +145,13 @@ export function readingStage(cards: Record<string, Card>): number | null {
   return stages.length ? Math.max(...stages) : null;
 }
 
+/** Words of a kind not asked yet whose sounds are all met, in the order new words are picked. */
+function unseenWords(cards: Record<string, Card>, introduced: Set<string>, kind: 'read' | 'spell'): string[] {
+  return WORDS_NEWEST_FIRST.filter(
+    (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`${kind}:${w}`]?.seen,
+  );
+}
+
 /** What a round asks: Sound hunt and Blend it (`mixed`, Dino Battle and Ninja Bip), or sound and spelling cards (`train`, Letter train and Egg hatch). */
 export type RoundMode = 'mixed' | 'train';
 
@@ -170,9 +179,7 @@ export function planSession(progress: Progress, rand: () => number = Math.random
   // older words still come later, a stage at a time. A train round opens words for spelling
   // by the same rule, each word's spelling card kept apart from its reading card.
   const wordKind = mode === 'train' ? 'spell' : 'read';
-  const readyWords = WORDS_NEWEST_FIRST.filter(
-    (w) => wordReady(w, introduced) && stageOpen(stageOf(w), introduced) && !cards[`${wordKind}:${w}`]?.seen,
-  );
+  const readyWords = unseenWords(cards, introduced, wordKind);
   const missedWords = Object.values(cards).filter((c) => c.kind === wordKind && c.seen && c.box === 0).length;
   const newWords = Math.min(newWordsAllowed(progress.lastAccuracy, missedWords), MAX_NEW - meet.length);
   for (const w of readyWords.slice(0, newWords)) {
@@ -184,6 +191,48 @@ export function planSession(progress: Progress, rand: () => number = Math.random
   // Reading cards are asked only in mixed rounds, spelling cards only in train rounds.
   const askable = Object.values(cards).filter((c) => (mode === 'train' ? c.kind !== 'read' : c.kind !== 'spell'));
   const queue = buildQueue(askable, session, newIds, SESSION_QUESTIONS, rand);
+  return { session, meet, queue, cards };
+}
+
+/**
+ * A Lava river round: one spelling word per river, in the engine's usual order, with
+ * the same share of new words as a full round. When review words run short, more new
+ * words fill the rivers, then words not due yet. Only a child with too few words to
+ * spell gets sound cards. It teaches no new sounds, except to a child who has not yet
+ * met the three needed to have something to choose between.
+ */
+export function planRivers(progress: Progress, rand: () => number = Math.random): SessionPlan {
+  const session = progress.sessions + 1;
+  const cards: Record<string, Card> = { ...progress.cards };
+  const introduced = introducedLetters(cards);
+  const queue: QueueItem[] = [];
+  const room = () => RIVERS - queue.length;
+  const add = (items: QueueItem[]) => {
+    for (const q of items) if (room() > 0 && !queue.some((x) => x.cardId === q.cardId)) queue.push(q);
+  };
+  const ask = (c: Card): QueueItem => ({ cardId: c.id, step: 0 });
+  const open = (kind: 'sound' | 'spell', target: string): Card => {
+    const id = `${kind}:${target}`;
+    return (cards[id] ??= newCard(kind, target));
+  };
+  const seen = (kind: 'sound' | 'spell') => Object.values(cards).filter((c) => c.kind === kind && c.seen);
+
+  // A sound met on the Meet the sound screen is always asked that round, so these go first.
+  const meet = SOUND_ORDER.filter((l) => !introduced.has(l)).slice(0, Math.max(0, 3 - introduced.size));
+  add(meet.map((l) => ask(open('sound', l))));
+
+  const words = seen('spell');
+  const ready = unseenWords(cards, introduced, 'spell');
+  const missed = words.filter((c) => c.box === 0).length;
+  const share = Math.ceil((newWordsAllowed(progress.lastAccuracy, missed) * RIVERS) / SESSION_QUESTIONS);
+  const fresh = ready.slice(0, Math.min(share, room())).map((w) => open('spell', w));
+  add(buildQueue([...words, ...fresh], session, fresh.map((c) => c.id), room(), rand));
+  add(ready.slice(fresh.length, fresh.length + room()).map((w) => ask(open('spell', w))));
+  add(weakest(words, words.length).map(ask));
+
+  const sounds = seen('sound');
+  add(buildQueue(sounds, session, [], room(), rand));
+  add(weakest(sounds, sounds.length).map(ask));
   return { session, meet, queue, cards };
 }
 
