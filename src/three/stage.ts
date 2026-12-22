@@ -35,12 +35,21 @@ let renderer: T.WebGLRenderer | null = null;
 let failed = false;
 let ink: OutlineEffect | null = null;
 let level = Math.min(LEVELS.length - 1, Number(localStorage.getItem(KEY)) || 0);
-let active: { el: HTMLElement; view: View; ro: ResizeObserver } | null = null;
+let active: { el: HTMLElement; view: View; ro: ResizeObserver; drawn: boolean } | null = null;
 let raf = 0;
 
 /** Numbers a test can read: quality level and recent frames per second. */
 const stats = { level, fps: 0, frames: 0, calls: 0, triangles: 0 };
 (window as unknown as { __dino3d: typeof stats }).__dino3d = stats;
+
+// With ?fps in the address a small readout at the foot of the screen shows the speed and the quality step,
+// for trying a real phone or tablet, where nothing else can be read.
+const readout =
+  typeof document !== 'undefined' && new URLSearchParams(location.search).has('fps') ? document.createElement('output') : null;
+if (readout) {
+  readout.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;white-space:nowrap;padding:2px 8px;border-radius:8px;background:#000a;color:#fff;font:600 12px system-ui;pointer-events:none';
+  readout.textContent = 'measuring';
+}
 
 /** The most trail shapes in flight: fewer at the lowest quality step. */
 export const trailCap = () => (level === LEVELS.length - 1 ? 24 : 48);
@@ -83,8 +92,28 @@ function setLevel(n: number) {
   renderer?.setPixelRatio(LEVELS[n].pixelRatio);
   if (active) {
     active.view.setShadows(LEVELS[n].shadows);
-    sizeTo(active.el, active.view);
+    resized();
   }
+}
+
+/** One frame of the view on screen, with the counts a test reads. */
+function draw(R: T.WebGLRenderer) {
+  if (!active) return;
+  R.info.reset();
+  (inkPass(R) ?? R).render(active.view.scene, active.view.camera);
+  active.drawn = true;
+  stats.calls = R.info.render.calls;
+  stats.triangles = R.info.render.triangles;
+}
+
+/**
+ * The picture's size changed (the screen turned, or quality stepped down). Sizing the canvas wipes
+ * it, and this runs after the frame's draw, so draw again or the screen shows one blank frame.
+ */
+function resized() {
+  if (!active || !renderer) return;
+  sizeTo(active.el, active.view);
+  if (active.drawn) draw(renderer);
 }
 
 function sizeTo(el: HTMLElement, view: View) {
@@ -119,10 +148,11 @@ export function mount(el: HTMLElement, view: View): () => void {
   if (!R) return () => {};
   if (active) unmountActive();
   el.appendChild(R.domElement);
+  if (readout) document.body.appendChild(readout);
   view.setShadows(LEVELS[level].shadows);
-  const ro = new ResizeObserver(() => active && sizeTo(active.el, active.view));
+  const ro = new ResizeObserver(resized);
   ro.observe(el);
-  active = { el, view, ro };
+  active = { el, view, ro, drawn: false };
   sizeTo(el, view);
   loop();
   return () => {
@@ -134,7 +164,8 @@ export function mount(el: HTMLElement, view: View): () => void {
 function unmountActive() {
   if (!active) return;
   active.ro.disconnect();
-  active.el.contains(renderer!.domElement) && active.el.removeChild(renderer!.domElement);
+  if (active.el.contains(renderer!.domElement)) active.el.removeChild(renderer!.domElement);
+  readout?.remove();
   active = null;
   cancelAnimationFrame(raf);
 }
@@ -152,17 +183,15 @@ function loop() {
     last = now;
     const t = Math.max(0, (now - start) / 1000);
     active.view.update(t, dt);
-    renderer.info.reset();
-    (inkPass(renderer) ?? renderer).render(active.view.scene, active.view.camera);
+    draw(renderer);
     stats.frames++;
-    stats.calls = renderer.info.render.calls;
-    stats.triangles = renderer.info.render.triangles;
     // Watch speed after a short warm-up; step down when the median frame is slow.
     if (t > 1.5 && !document.hidden) {
       samples.push(frameMs);
       if (samples.length >= 60) {
         const med = [...samples].sort((a, b) => a - b)[30];
         stats.fps = Math.round(1000 / med);
+        if (readout) readout.textContent = `${stats.fps} fps · quality ${level + 1}/${LEVELS.length} · ${stats.calls} draws · ${stats.triangles} tris`;
         if (med > 34 && level < LEVELS.length - 1) setLevel(level + 1);
         samples = [];
       }

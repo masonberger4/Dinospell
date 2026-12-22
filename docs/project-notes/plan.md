@@ -19,10 +19,7 @@
 - The full progress chart for grown-ups.
 - Five more planned games: Dino Derby, Volcano Escape, Space Blaster, Egg Rescue and Robot Builder. Volcano run and Egg hatch were built later on similar themes. Whether they replace two of these is not recorded.
 
-## Being built (2026-12-22)
-- The 3D makeover of the mini games (below).
-
-## 3D makeover (chosen by the owner 2026-12-22)
+## 3D makeover (chosen by the owner 2026-12-22, built the same day)
 - Letter train, Egg hatch and Fossil dig, plus a fresh pass on Dino Battle and Ninja Bip.
 - Everything in 3D, letters included. Cartoon shapes, richer scenery, several places per game, and a short lively show between questions.
 - One phone screen, upright or sideways, with no scrolling.
@@ -35,11 +32,14 @@
 - Egg hatch is rebuilt in 3D, the first of the five games (`src/three/eggScene.ts`; `README.md` says how it plays). The builder chose these, not the owner: right letters fly to a row of blank eggs in front of the nest instead of onto the big egg, the place changes each round, and a word started in the flat picture stays flat until the next word. The flat game is the backup. It was checked only in a headless browser.
 - Letter train is rebuilt in 3D (`src/three/trainScene.ts`; `README.md` says how it plays). The builder chose these, not the owner: Bip drives a red steam engine instead of being the engine, the place changes each round, the next question waits for the train to leave (under two seconds), and a word started in the flat picture stays flat until the next word. The flat game is the backup. It was checked only in a headless browser.
 - Fossil dig is rebuilt in 3D (`src/three/digScene.ts`; `README.md` says how it plays). The builder chose these, not the owner: the skeleton is modelled from the flat drawing's own shapes and lies in a rock wall with a dark hollow for each bone, a right answer's sand block flies into the wall, the bones lock in when the game has counted them, the place changes each dig, the finished skeleton stays in the picture with the prize where the answers were, and the sand is the same flat canvas over the 3D blocks. The flat game is the backup. It was checked only in a headless browser.
+- Dino Battle's arena and Ninja Bip's missions are on the same kit (`src/three/arenaScene.ts`, `src/three/ninja.ts`; [battle-build.md](battle-build.md)). The builder chose the power cell letters, the scroll letters and Ninja Bip's new blossom garden.
+- Final check (2026-12-22): all six games, Volcano run included, pass `npm run check:layout` in 3D and flat at five screen sizes, 140 screens. Every picture but Fossil dig's is heavier than the plan's guide of 49 draw calls and 8,000 triangles; `README.md` has the numbers under Dino Battle. The guide came from older, lighter models, and nobody has measured speed on a real device.
+- The check found that the 3D picture went blank for one frame whenever it changed size (a phone turned, or quality stepped down). `src/three/stage.ts` now draws again after sizing.
 - The show kit is merged: `src/three/director.ts` and `src/three/bursts.ts`, with a test page in `preview/show/`. A show lasts at most 3 seconds, a tap skips it, and it always finishes any step that changes the game.
 
 ## Never tested
 - The level check has not been tried with a real child.
-- Nothing has been tested on a real Fire tablet. 3D speed there is the main risk.
+- Nothing has been tested on a real Fire tablet or in Safari on a real iPhone. 3D speed on the Fire tablet is the main risk: every game now draws 3D, and most pictures are 10,000 to 15,000 triangles.
 
 ## Building and deploying
 - A push to `main` deploys to GitHub Pages through Actions.
