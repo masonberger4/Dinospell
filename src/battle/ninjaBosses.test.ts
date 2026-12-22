@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOSS_STICKERS, STICKERS, stickerById } from '../components/Stickers';
 import { emptyProgress, migrate } from '../engine/session';
 import { allLines, L } from '../lines';
-import { bossArena, loadNinja, NINJA_BOSSES, pickNinjaBoss, recordNinjaWin } from './ninjaBosses';
+import { bossArena, loadNinja, NINJA_ARENAS, NINJA_BOSSES, NINJA_PLACES, pickNinjaBoss, recordNinjaWin } from './ninjaBosses';
 import type { NinjaRecord } from './ninja';
 
 const boss = (id: string) => NINJA_BOSSES.find((b) => b.id === id)!;
@@ -59,10 +59,29 @@ describe('picking the Ninja Bip boss', () => {
     expect(recordNinjaWin(r, boss('stego')).beaten).toEqual({ grumble: 3, stego: 2 });
   });
 
-  it('Captain Grumble’s missions alternate arenas by win; each new boss has one home arena', () => {
+  it('Captain Grumble’s missions take turns in the arenas by win; each new boss has one home arena', () => {
+    const seen = { placesSeen: ['garden'] };
     expect(bossArena(boss('grumble'), rec(0, {}))).toBe('roof');
-    expect(bossArena(boss('grumble'), rec(1, {}))).toBe('bamboo');
-    expect(NINJA_BOSSES.slice(1).map((b) => bossArena(b, rec(5, {})))).toEqual(['bamboo', 'bamboo', 'roof', 'roof']);
+    expect(bossArena(boss('grumble'), { ...rec(1, {}), ...seen })).toBe('bamboo');
+    expect(bossArena(boss('grumble'), { ...rec(2, {}), ...seen })).toBe('garden');
+    expect(NINJA_BOSSES.slice(1).map((b) => bossArena(b, { ...rec(5, {}), ...seen }))).toEqual(['bamboo', 'garden', 'roof', 'roof']);
+  });
+
+  // Source: piece 9 of the approved 3D makeover plan, "one more place". The blossom garden is
+  // always open. The builder chose that a child who has already won missions meets it on the
+  // next one, once, and that it has no Trophy room tile, since Bip has no line for its name.
+  it('the garden, added later: a child with wins meets it on the next mission, once', () => {
+    expect(bossArena(boss('grumble'), rec(0, {}))).toBe('roof');
+    expect(bossArena(boss('stego'), rec(3, { grumble: 3 }))).toBe('garden');
+    const after = recordNinjaWin(rec(3, { grumble: 3 }), boss('stego'), 'garden');
+    expect(after.placesSeen).toEqual(['garden']);
+    expect(bossArena(boss('stego'), after)).toBe('bamboo');
+  });
+
+  it('the garden has no tile in the Trophy room, and no arena is listed twice', () => {
+    expect(NINJA_PLACES.map((p) => p.id)).toEqual(['roof', 'bamboo', 'castle']);
+    expect(NINJA_ARENAS.map((p) => p.id)).toEqual(['roof', 'bamboo', 'garden', 'castle']);
+    expect(NINJA_ARENAS.find((p) => p.id === 'garden')?.trophy).toBe(0);
   });
 });
 

@@ -100,17 +100,18 @@ describe('Ninja Bip’s castle', () => {
   const grumble = NINJA_BOSSES[0];
   const stego = NINJA_BOSSES[1];
 
-  it('is closed before trophy 5, so Captain Grumble alternates roof and bamboo as before', () => {
-    const places = [0, 1, 2, 3].map((wins) => bossArena(grumble, { ...emptyNinja(), wins }, at('castle') - 1));
-    expect(places).toEqual(['roof', 'bamboo', 'roof', 'bamboo']);
+  // The garden joined these turns with the 3D makeover (piece 9 of its plan: "one more place").
+  it('is closed before trophy 5, so Captain Grumble takes turns on the roof, in the bamboo and in the garden', () => {
+    const places = [0, 1, 2, 3].map((wins) => bossArena(grumble, { ...emptyNinja(), wins, placesSeen: ['garden'] }, at('castle') - 1));
+    expect(places).toEqual(['roof', 'bamboo', 'garden', 'roof']);
   });
 
   it('comes first once open, whoever the boss is, then joins Captain Grumble’s turns', () => {
-    let rec: NinjaRecord = { ...emptyNinja(), wins: 6, beaten: { grumble: 2, stego: 2, swoop: 2 } };
+    let rec: NinjaRecord = { ...emptyNinja(), wins: 6, beaten: { grumble: 2, stego: 2, swoop: 2 }, placesSeen: ['garden'] };
     expect(bossArena(stego, rec, at('castle'))).toBe('castle');
     rec = recordNinjaWin(rec, stego, 'castle');
     expect(bossArena(stego, rec, at('castle'))).toBe('bamboo');
-    expect([0, 1, 2].map((i) => bossArena(grumble, { ...rec, wins: 6 + i }, at('castle')))).toEqual(['roof', 'bamboo', 'castle']);
+    expect([0, 1, 2, 3].map((i) => bossArena(grumble, { ...rec, wins: 8 + i }, at('castle')))).toEqual(['roof', 'bamboo', 'garden', 'castle']);
   });
 
   it('keeps the places seen through a save, and a record without them loads', () => {

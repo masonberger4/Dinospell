@@ -28,7 +28,7 @@ export const GRUMBLE_ID = 'grumble';
 export const NINJA_BOSSES: NinjaBoss[] = [
   { id: 'grumble', name: 'Captain Grumble', minions: 'Gloom Bots', arena: 'alternate', unlockAt: 0, sticker: 'Captain Grumble medal' },
   { id: 'stego', name: 'Sneaky Stego', minions: 'Spinner Bots', arena: 'bamboo', unlockAt: 2, sticker: 'Sneaky Stego sticker' },
-  { id: 'swoop', name: 'Swoop', minions: 'Lantern Bots', arena: 'bamboo', unlockAt: 4, sticker: 'Swoop sticker' },
+  { id: 'swoop', name: 'Swoop', minions: 'Lantern Bots', arena: 'garden', unlockAt: 4, sticker: 'Swoop sticker' },
   { id: 'chomp', name: 'Master Chomp', minions: 'Poof Bots', arena: 'roof', unlockAt: 6, sticker: 'Master Chomp sticker' },
   { id: 'bonk', name: 'Bonk', minions: 'Bamboo Bots', arena: 'roof', unlockAt: 8, sticker: 'Bonk sticker' },
 ];
@@ -38,20 +38,37 @@ export function pickNinjaBoss(rec: NinjaRecord, rand: () => number = Math.random
   return pickOpponent(NINJA_BOSSES, rec, rand);
 }
 
-/** Ninja Bip's arenas in unlock order. The roof and the bamboo are always open; the roof is first so wins alternate as they always did. */
+/** Ninja Bip's arenas with a tile in the Trophy room, in unlock order. The roof and the bamboo are always open. */
 export const NINJA_PLACES: { id: NinjaPlace; trophy: number }[] = [
   { id: 'roof', trophy: 0 },
   { id: 'bamboo', trophy: 0 },
   { id: 'castle', trophy: trophyOf('castle') },
 ];
 
-/** The arena of a mission against `boss`. Captain Grumble's alternate with each win. */
+/**
+ * Every arena a mission can be played in, in the order Captain Grumble's missions take turns.
+ * The roof is first, so a first mission is on the rooftops as it always was. The garden came
+ * later (`added`) and is always open: a child who has won missions before meets it on the
+ * next one. It has no tile in the Trophy room, where a tap on a place has Bip say its name:
+ * Bip has no line for it.
+ */
+export const NINJA_ARENAS: { id: NinjaPlace; trophy: number; added?: boolean }[] = [NINJA_PLACES[0], NINJA_PLACES[1], { id: 'garden', trophy: 0, added: true }, NINJA_PLACES[2]];
+
+/** The arena of a mission against `boss`. Captain Grumble's take turns with each win. */
 export function bossArena(boss: NinjaBoss, rec: NinjaRecord, trophies = 0): NinjaPlace {
-  const open = NINJA_PLACES.filter((p) => p.trophy <= trophies);
-  // A newly unlocked place comes first, whoever the boss is.
-  const fresh = open.filter((p) => p.trophy > 0 && !(rec.placesSeen ?? []).includes(p.id)).pop();
+  const open = NINJA_ARENAS.filter((p) => p.trophy <= trophies);
+  const seen = rec.placesSeen ?? [];
+  // A newly unlocked place comes first, whoever the boss is. So does a place added to the game
+  // since the child last won, once.
+  const fresh = open.filter((p) => !seen.includes(p.id) && (p.trophy > 0 || (p.added && rec.wins > 0))).pop();
   if (fresh) return fresh.id;
   return boss.arena === 'alternate' ? open[rec.wins % open.length].id : boss.arena;
+}
+
+/** `?place=garden` in the page's address fixes the arena, for pictures. */
+export function askedPlace(): NinjaPlace | null {
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('place') : null;
+  return NINJA_ARENAS.find((p) => p.id === asked)?.id ?? null;
 }
 
 /** A win against `boss`. */

@@ -1,0 +1,12 @@
+/* ---------- Ninja Bip while its picture is 3D (NinjaShell.tsx, src/three/ninja.ts) ---------- */
+/* The fighters and the place are in the 3D picture behind the frame, which runs on under the
+   answers. What is left on the page is the two name plates. */
+.game-frame.ninja .arena.arena-3d {
+  background: none;
+  box-shadow: none;
+}
+/* The answers are scrolls in the picture: while a star is in the air they stay as they are,
+   since a dimmed button would dim only the letter on its scroll. */
+.game-frame.ninja[data-gf3d] .battle-panel.busy {
+  opacity: 1;
+}

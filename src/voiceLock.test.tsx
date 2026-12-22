@@ -49,23 +49,39 @@ vi.mock('./audio', () => {
     sfx: Object.fromEntries(names.map((n) => [n, vi.fn()])),
   };
 });
-// A game whose 3D picture sits behind its frame (Dino Battle, Volcano run) plays flat from the
-// start here, as on a device without WebGL: no waiting for the 3D code to load and fail.
-vi.mock('./frame/Stage3D', () => ({ useStage3D: () => ({ mode: 'off', play: null, stage: null }) }));
-// No WebGL here: the battles take their flat-drawing path, as on a device without it,
-// unless a test turns on the stand-in Ninja Bip arena, which counts the arenas built
-// and finishes each of its moves at once.
+// A game whose 3D picture sits behind its frame (Dino Battle, Ninja Bip, Volcano run) plays flat
+// from the start here, as on a device without WebGL: no waiting for the 3D code to load and fail.
+// A test can turn on a stand-in 3D picture (`arena.webgl`), which counts the scenes built and
+// finishes each of Ninja Bip's moves at once.
+vi.mock('./frame/Stage3D', async () => {
+  const { useEffect, useState } = await import('react');
+  const move = () => Promise.resolve();
+  const scene = { hand: {}, setShield() {}, setMood() {}, botIn: move, bossIn: move, bossAway: move, bossCheer: move, cheer: move, bump: move, throwStar: move };
+  const play = { scene, fly: move, release() {} };
+  const useStage3D = () => {
+    const [on, setOn] = useState(false);
+    // Like the real one, the scene is built after the first render, once its code has come.
+    useEffect(() => {
+      if (!arena.webgl) return;
+      let live = true;
+      void Promise.resolve().then(() => {
+        if (!live) return;
+        arena.built++;
+        setOn(true);
+      });
+      return () => {
+        live = false;
+      };
+    }, []);
+    if (!arena.webgl) return { mode: 'off', play: null, stage: null };
+    return { mode: on ? 'on' : 'wait', play: on ? play : null, stage: null };
+  };
+  return { useStage3D };
+});
 const arena = vi.hoisted(() => ({ webgl: false, built: 0 }));
 vi.mock('./components/Bip', () => ({
   Bip: () => null,
-  load3d: () => (arena.webgl ? Promise.resolve({ webglOk: () => true }) : Promise.reject(new Error('no webgl in test'))),
-}));
-vi.mock('./three/ninja', () => ({
-  showNinja: () => {
-    arena.built++;
-    const move = () => Promise.resolve();
-    return { setShield() {}, setMood() {}, unmount() {}, botIn: move, bossIn: move, bossAway: move, bossCheer: move, cheer: move, bump: move, throwStar: move };
-  },
+  load3d: () => Promise.reject(new Error('no webgl in test')),
 }));
 
 const { beep } = await import('./audio');
