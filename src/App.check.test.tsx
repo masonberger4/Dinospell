@@ -80,7 +80,7 @@ describe('the level check', () => {
       if (right) act(() => right.click());
       return byLabel('Done');
     }, 30000);
-    expect(saved().check).toMatchObject({ stage: 10, questions: 15, right: 15 });
+    expect(saved().check).toMatchObject({ stage: 16, questions: 18, right: 18 });
     expect(saved().sessions).toBe(0);
     expect(saved().tray).toHaveLength(1);
     act(() => byLabel('Done')!.click());
@@ -89,7 +89,7 @@ describe('the level check', () => {
     act(() => button('Undo the level check')!.click());
     expect(saved().check).toBeUndefined();
     expect(saved().cards).toEqual({});
-    expect(saved().stars).toBe(15); // the prize stays
+    expect(saved().stars).toBe(18); // the prize stays
   }, 45000);
 });
 

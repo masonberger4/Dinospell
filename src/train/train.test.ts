@@ -67,6 +67,13 @@ describe('spare cars', () => {
     }
   });
 
+  it('are never a letter that would spell the sound another way: no i or u for her, no a for feet', () => {
+    for (let k = 0; k < 20; k++) {
+      expect(spareLetters('her', allMet, 5, () => k / 20).filter((l) => 'iu'.includes(l))).toEqual([]);
+      expect(spareLetters('feet', allMet, 5, () => k / 20)).not.toContain('a');
+    }
+  });
+
   it('brings a vowel not in the word first when a vowel is met', () => {
     const [first] = spareLetters('ship', allMet, 1, () => 0.4);
     expect(['a', 'e', 'o', 'u']).toContain(first);

@@ -1,6 +1,6 @@
 // Every line Bip says, in one place. The game speaks these, and
 // scripts/list-lines.ts lists them all so the voice clips can be made ahead of time.
-import { ALL_SOUNDS, ALL_WORDS, soundOf } from './content';
+import { ALL_SOUNDS, ALL_WORDS, sameSound, showLetter, soundOf } from './content';
 import { OPPONENTS } from './battle/dinoBattle';
 import { TREASURES } from './battle/volcano';
 import { FOSSILS, type Fossil } from './battle/dig';
@@ -36,6 +36,15 @@ const likeWord = (letter: string): Line => {
   const { keyword } = soundOf(letter);
   return { text: `Like ${keyword}.`, word: `like-${keyword}` };
 };
+/** How Bip introduces a sound. A letter team may be a new way to write a sound already met (ay after ai), or letters met before with a new sound (the oo of "book"). */
+const meetText = (letter: string): string => {
+  const team = showLetter(letter);
+  if (team.length === 1) return 'Here is a new sound! This letter says:';
+  const before = ALL_SOUNDS.slice(0, ALL_SOUNDS.findIndex((s) => s.letter === letter));
+  if (before.some((s) => showLetter(s.letter) === team)) return 'Look! These letters can say another sound too:';
+  if (before.some((s) => sameSound(s.letter, letter))) return 'You know this sound! Here is another way to spell it:';
+  return 'Here is a new sound! These letters work together to say:';
+};
 /** A word on its own, from its own clip, so it sounds the same wherever it is said. */
 const wordLine = (word: string): Line => ({ text: `${word}.`, word });
 
@@ -45,7 +54,7 @@ export const L = {
   sound: (letter: string): Speech => [pureTwice(letter), likeWord(letter)],
   meetIntro: (letter: string): Speech => {
     const s = soundOf(letter);
-    if (!s.pair) return [{ text: 'Here is a new sound! This letter says:' }, pureTwice(letter), likeWord(letter)];
+    if (!s.pair) return [{ text: meetText(letter) }, pureTwice(letter), likeWord(letter)];
     // Magic e: the long vowel says its letter name. Show it against the short sound.
     const v = letter[0];
     return [

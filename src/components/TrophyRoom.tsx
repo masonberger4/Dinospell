@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { beep, say } from '../audio';
 import { L, type Line } from '../lines';
 import type { Progress } from '../engine/session';
+import { TROPHY_COUNT } from '../engine/road';
 import { OPPONENTS } from '../battle/dinoBattle';
 import { NINJA_BOSSES } from '../battle/ninjaBosses';
 import { FOSSILS } from '../battle/dig';
@@ -91,7 +92,7 @@ function CupButton({ cup, pics, onTell }: { cup: Cup; pics: Pics; onTell: (l: Li
       aria-label={cup.earned ? `Trophy ${cup.n}` : `Trophy ${cup.n}, not yet`}
       onClick={() => {
         beep.tap();
-        onTell(cup.earned ? (cup.n === 10 ? L.trophyAll() : L.trophy(cup.n)) : L.roomCupWaiting());
+        onTell(cup.earned ? (cup.n === TROPHY_COUNT ? L.trophyAll() : L.trophy(cup.n)) : L.roomCupWaiting());
       }}
     >
       <Shape open={u?.open ?? true}>
