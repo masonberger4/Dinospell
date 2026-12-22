@@ -1,24 +1,26 @@
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
+import { useStage3D } from '../frame/Stage3D';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WornContext } from '../wornContext';
 import { ShieldIcon } from '../components/Icons';
 import { BlendIt, SoundHunt } from '../components/Activities';
-import { load3d, type Mood } from '../components/Bip';
+import type { Mood } from '../components/Bip';
 import { BipFlat } from '../components/BipFlat';
 import { stickerById } from '../components/Stickers';
 import { PresentPick, WRAPPING, useGift } from '../components/PresentPick';
 import type { Card, Outcome } from '../engine/scheduler';
-import type { NinjaHandle, NinjaPlace } from '../three/ninja';
+import type { NinjaPlace, NinjaScene } from '../three/ninja';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L, SHORT_OPENING_AFTER, nextReaction, type Line } from '../lines';
 import { BIP_HEARTS } from './battle';
 import type { NinjaState } from './ninja';
-import type { NinjaBoss } from './ninjaBosses';
+import { askedPlace, type NinjaBoss } from './ninjaBosses';
 import type { Reward } from './BattleShell';
 import { Hearts } from './Hearts';
 import { PowerMeter } from './PowerMeter';
 import { charge } from './power';
 import { bumpLagMs } from '../three/look';
+import './ninja3d.css';
 
 interface Props {
   boss: NinjaBoss;
@@ -46,21 +48,25 @@ interface Props {
   onScene: () => void;
 }
 
-const loadNinja = () => import('../three/ninja');
+/** How long a right answer's scroll takes to reach Bip's hand (CATCH_S in src/three/ninja.ts), in milliseconds. */
+const CATCH_MS = 300;
 
 /**
  * Ninja Bip: every right answer throws a star. The boss's minions pop one by
  * one, then the boss comes in for the rest of the round (see ninjaHit). The
  * learning engine still picks every question; this only turns answers into
  * stars and bumps.
+ *
+ * Where the device can draw 3D, the mission is a 3D scene behind the frame (src/three/ninja.ts)
+ * and the answers are scrolls standing in it: a right one flies to Bip's hand and he throws
+ * his star. Without 3D the flat drawing is the picture, and the answers are the usual tiles.
  */
 export function NinjaShell(p: Props) {
   const { power = 0, supers = 0 } = p;
   // Bought outfits cannot change while a round is played, so the arena reads them once.
   const worn = useContext(WornContext);
-  const el = useRef<HTMLDivElement>(null);
-  const stage = useRef<NinjaHandle | null>(null);
-  const [flat, setFlat] = useState(false);
+  const answers = useRef<HTMLDivElement>(null);
+  const [place] = useState(() => askedPlace() ?? p.place);
   const [ready, setReady] = useState(p.entered);
   // The boss is arriving: Bip waits to ask the question until it is done. A tap ends it.
   const [scene, setScene] = useState(false);
@@ -88,6 +94,23 @@ export function NinjaShell(p: Props) {
   const retryLine = useRef(false);
   const live = useRef(true);
   const s = p.state;
+  const phaseNow = useRef(s.phase);
+  phaseNow.current = s.phase;
+  // A question that has been tapped keeps the picture it has: a 3D scene that is only now
+  // ready waits for the next question, and so it does while a star is in the air or the prize is up.
+  const [tappedQ, setTappedQ] = useState<number | null>(null);
+  const s3 = useStage3D<NinjaScene>(
+    () =>
+      import('../three/ninja').then((m) =>
+        m.ninjaScene({ place, kind: p.boss.id, worn, start: () => (!entered.current ? 'none' : phaseNow.current === 'boss' ? 'boss' : 'bot') }),
+      ),
+    { hold: tappedQ === p.qKey || busy || s.won },
+  );
+  const flat = s3.mode === 'off';
+  const stage = useRef<NinjaScene | null>(null);
+  const play = useRef(s3.play);
+  play.current = s3.play;
+  stage.current = s3.play?.scene ?? null;
   const shieldRef = useRef(s.shield);
   // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
   const powerRef = useRef(power);
@@ -118,50 +141,45 @@ export function NinjaShell(p: Props) {
     // React's StrictMode (npm run dev) unmounts and mounts again on the first
     // render, so a flag set by the cleanup below must be cleared here.
     gone.current = false;
-    // This mount's loading checks its own flag, not live: StrictMode's second mount
-    // sets live again before the first mount's loading ends, and that loading would
-    // then build a second arena and start the opening again.
+    return () => {
+      live.current = false;
+      gone.current = true;
+      stopSpeaking();
+    };
+  }, []);
+
+  // The picture is ready: the 3D scene, or the flat drawing where there is no 3D. A new mission
+  // opens here. A mission already under way gets its minion back on stage.
+  useEffect(() => {
+    if (s3.mode === 'wait') return;
+    // StrictMode runs this twice on the first render: the first run must not start the opening.
     let mine = true;
-    const start = !p.entered ? 'none' : s.phase === 'boss' ? 'boss' : 'bot';
-    Promise.all([load3d(), loadNinja()])
-      .then(async ([v, n]) => {
-        if (!mine || !el.current) return;
-        if (!v.webglOk()) throw new Error('no webgl');
-        const h = n.showNinja(el.current, p.place, start, p.boss.id, worn);
-        stage.current = h;
-        h.setShield(shieldRef.current);
-        if (p.entered) {
-          if (s.phase === 'bots') h.botIn(moreRef.current);
-          return;
-        }
-        await say(L.ninjaIntro(p.boss));
-        if (!mine || introCut.current) return;
-        if (p.newPlace && p.place === 'castle') await say(L.newPlace('castle'));
+    (async () => {
+      await Promise.resolve();
+      if (!mine) return;
+      const h = s3.play?.scene;
+      h?.setShield(shieldRef.current);
+      if (entered.current) {
+        if (h && phaseNow.current === 'bots') h.botIn(moreRef.current);
+        return;
+      }
+      await say(L.ninjaIntro(p.boss));
+      if (!mine || introCut.current) return;
+      if (h) {
+        if (p.newPlace && place === 'castle') await say(L.newPlace('castle'));
         if (!mine || introCut.current) return;
         sfx.whoosh();
         await h.botIn(moreRef.current);
         if (!mine || introCut.current) return;
         if (!returning) await say(L.ninjaGo());
-        if (mine && !introCut.current) finishIntro();
-      })
-      .catch(async () => {
-        if (!mine) return;
-        setFlat(true);
-        if (!p.entered) {
-          await say(L.ninjaIntro(p.boss));
-          if (mine && !introCut.current) finishIntro();
-        }
-      });
+      }
+      if (mine && !introCut.current) finishIntro();
+    })();
     return () => {
       mine = false;
-      live.current = false;
-      gone.current = true;
-      stopSpeaking();
-      stage.current?.unmount();
-      stage.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [s3.mode]);
 
   useEffect(() => {
     shieldRef.current = s.shield;
@@ -246,6 +264,7 @@ export function NinjaShell(p: Props) {
       return r;
     },
     onTap: () => {
+      setTappedQ(p.qKey);
       introCut.current = true;
       sceneCut.current = true;
       setScene(false);
@@ -257,27 +276,32 @@ export function NinjaShell(p: Props) {
       stage.current?.bump(shieldRef.current);
       p.onMiss();
     },
-    onRight: (shown: boolean, _tile: unknown, wrongTaps: number) => {
+    onRight: (shown: boolean, tile: { index: number }, wrongTaps: number) => {
       // Minions stay silent; a hit that wins leaves no next question, so its reaction is never said.
       reaction.current = s.phase === 'boss' ? nextReaction(p.boss.id) : null;
       // The same rule the app applies when the answer is reported.
       const c = charge(powerRef.current, wrongTaps);
+      // In 3D the answer's scroll flies to Bip's hand first, and the throw and its sounds follow it.
+      const scroll = play.current ? answers.current?.querySelectorAll<HTMLElement>('.choices button.tile')[tile.index] : undefined;
+      const caught = play.current && scroll ? play.current.fly(scroll, { object: play.current.scene.hand, size: 0.5, dur: CATCH_MS / 1000, arc: 0.9 }) : undefined;
+      const lead = caught ? CATCH_MS : 0;
+      const after = (ms: number, fn: () => void) => void (ms ? setTimeout(fn, ms) : fn());
       if (c.super) {
         glowRef.current = true;
         setGlow(true);
-        sfx.charge();
-        setTimeout(sfx.boom, 760);
-        setTimeout(sfx.sparkle, 820);
+        after(lead, sfx.charge);
+        setTimeout(sfx.boom, lead + 760);
+        setTimeout(sfx.sparkle, lead + 820);
       } else {
-        sfx.whoosh();
-        setTimeout(sfx.hit, 560);
+        after(lead, sfx.whoosh);
+        setTimeout(sfx.hit, lead + 560);
         if (wrongTaps === 0) {
           setFill(c.power);
           sfx.pip(c.power);
         }
       }
       setBusy(true);
-      attack.current = stage.current?.throwStar(shown, c.super) ?? new Promise((r) => setTimeout(r, c.super ? 1200 : 600));
+      attack.current = stage.current?.throwStar(shown, c.super, caught) ?? new Promise((r) => setTimeout(r, c.super ? 1200 : 600));
       return c.super ? L.superStar() : undefined;
     },
   };
@@ -296,7 +320,8 @@ export function NinjaShell(p: Props) {
   const boss = s.phase === 'boss';
   return (
     <GameFrame className="battle ninja">
-      <FrameScene className={`arena arena-${p.place}`} ref={el}>
+      {s3.stage}
+      <FrameScene className={`arena arena-${place} ${s3.mode === 'on' ? 'arena-3d' : ''}`}>
         {flat && (
           <div className="arena-flat">
             <BipFlat mood="happy" size={180} />
@@ -325,7 +350,7 @@ export function NinjaShell(p: Props) {
           ⭐ +1
         </span>
       )}
-      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`}>
+      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`} ref={answers}>
         {card && !s.won && (
           card.kind === 'sound' ? (
             <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready || scene} />

@@ -5,7 +5,7 @@
 //   npx tsx scripts/check-layout.ts --only egg,train --size 390x664 --shots /tmp/shots
 //   npx tsx scripts/check-layout.ts --url http://localhost:5173/    a server already running
 //
-// A game with `in3d` (Egg hatch) keeps its frame with or without 3D, so one entry is checked
+// A game with `in3d` (Egg hatch, Ninja Bip) keeps its frame with or without 3D, so one entry is checked
 // twice: in 3D, and as on a device without 3D, which gets the flat backup. In 3D the scene
 // itself says what must be seen (`shown` in src/three/playHost.ts), and each answer letter's
 // 3D body must stand on its button.
@@ -92,6 +92,14 @@ const GAMES: Record<string, Game> = {
     ],
     apart: [['.hud-opp', '.hud-bip']],
     marks: [{ sel: '.hud-bip .heart', min: 14, ratio: [0.8, 1.25] }],
+    in3d: {
+      scene: { '.arena': [200, 120], '.hud-opp': [60, 30], '.hud-bip': [60, 30] },
+      inside: [
+        ['.hud-opp', '.arena'],
+        ['.hud-bip', '.arena'],
+      ],
+      shown: { Bip: [36, 56], 'the minion': [24, 40], 'the boss': [50, 70] },
+    },
   },
   train: {
     play: 'Play Letter train',

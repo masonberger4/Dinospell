@@ -1,14 +1,19 @@
 import * as T from 'three';
-import { bake, ball, box, cone, cyl, flat, grp, limb, mat, prop, put, rbox, robotMats } from './kit';
+import { makeBursts } from './bursts';
+import { Director, hold, pullBack, pushIn } from './director';
+import { bake, ball, box, cone, cyl, flat, grp, limb, mat, put, rbox, robotMats } from './kit';
 import { backOut, ease, out3 as out, span } from './look';
 import { bip, eyes, type Face, type Mood, type Rig } from './models';
 import type { NinjaBossKind } from '../battle/ninjaBosses';
 import { bambooBot, bonk, chomp, goggle, lanternBot, poofBot, spinnerBot, stego, swoop, type Minion } from './ninjaCast';
-import { mount, type View } from './stage';
+import { scrollShape } from './ninjaLetters';
+import { NINJA_CLEAR, NINJA_PLACES_3D, type NinjaPlace } from './ninjaPlaces';
+import { makePlace } from './places';
+import type { PlayKit, PlayScene } from './playHost';
 import { BANDS, keyOf, type Worn } from '../outfits';
 import { makeTrail } from './trail';
 import { headband } from './wear';
-import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, merged, shadows, shieldBubble, starGeo } from './show';
+import { Actor, baseScene, blob, bump, disposeScene, makeShow, shieldBubble, starGeo } from './show';
 
 // Ninja Bip: Bip in a headband throws ninja stars at a boss's minions, goofy
 // little grumpy robots (Gloom Bots on one wheel; ninjaCast.ts has the others),
@@ -16,8 +21,12 @@ import { Actor, baseScene, blob, bump, disposeScene, gradient, makeShow, merged,
 // robot dinosaurs arrive in a puff of smoke (Swoop glides down).
 // Gentle on purpose: bots pop into harmless bits, bosses are grumpy, not
 // scary. All original characters.
+//
+// The scene runs in the game frame's 3D picture (playHost.ts): the place is one of
+// ninjaPlaces.ts, and the answer letters are paper scrolls standing in front of the fighters.
+// A right answer's scroll flies to Bip's hand, and the star he throws comes from it.
 
-export type NinjaPlace = 'roof' | 'bamboo' | 'castle';
+export type { NinjaPlace } from './ninjaPlaces';
 
 // -------------------------------------------------------------- Gloom Bot
 // Deep blue with a gray rain cloud, on purpose: the rooftop is lavender and the
@@ -167,227 +176,18 @@ const MINIONS: Record<NinjaBossKind, () => Minion> = {
 };
 const BOSSES: Record<NinjaBossKind, () => Rig> = { grumble, stego, swoop, chomp, bonk };
 
-// ------------------------------------------------------------ the scenes
-/** Rooftops at sunset: tiled roof, paper lanterns and far-off towers. */
-function roofScene(scene: T.Scene) {
-  scene.background = gradient([
-    [0, '#8a6fd6'],
-    [0.5, '#ff9f9a'],
-    [1, '#ffe2a0'],
-  ]);
-  scene.fog = new T.Fog('#ffc7a6', 30, 90);
-  const sun = new T.Mesh(new T.CircleGeometry(4, 32), flat('#fff3c4', { fog: false }));
-  sun.position.set(-12, 7, -50);
-  scene.add(sun);
-  // Far towers: stacked boxes with wide roofs.
-  const towerParts: T.Mesh[] = [];
-  const roofParts: T.Mesh[] = [];
-  for (const [x, z, n] of [
-    [-22, -40, 4],
-    [-8, -46, 3],
-    [9, -42, 5],
-    [26, -48, 3],
-  ]) {
-    for (let i = 0; i < n; i++) {
-      const w = 3.2 - i * 0.45;
-      const b = new T.Mesh(new T.BoxGeometry(w, 1.8, w));
-      b.position.set(x, 1 + i * 2.2, z);
-      const r = new T.Mesh(new T.ConeGeometry(w * 0.95, 0.9, 4));
-      r.rotation.y = Math.PI / 4;
-      r.position.set(x, 2.3 + i * 2.2, z);
-      towerParts.push(b);
-      roofParts.push(r);
-    }
-  }
-  scene.add(merged(towerParts, flat('#b58ad6')), merged(roofParts, flat('#8f63c2')));
-  // The roof they stand on: a slab with rows of round tiles and a ridge.
-  const slab = new T.Mesh(new T.BoxGeometry(44, 0.5, 10), flat('#8473cf'));
-  slab.position.set(0, -0.25, -1);
-  scene.add(slab);
-  const tiles: T.Mesh[] = [];
-  for (let i = 0; i < 9; i++) {
-    const t = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 44, 8, 1, false, 0, Math.PI));
-    t.rotation.set(0, 0, Math.PI / 2);
-    t.position.set(0, 0, -5.4 + i * 1.05);
-    tiles.push(t);
-  }
-  const ridge = new T.Mesh(new T.BoxGeometry(44, 0.6, 0.5));
-  ridge.position.set(0, 0.2, -6);
-  tiles.push(ridge);
-  scene.add(merged(tiles, prop('#a797ee')));
-  // Paper lanterns along the ridge, glowing warm. The left pair stands wide of
-  // Bip so no lantern sits behind his antenna bulb.
-  const lamps: T.Mesh[] = [];
-  const posts: T.Mesh[] = [];
-  for (const x of [-12, -7.6, 5.5, 11]) {
-    const l = new T.Mesh(new T.SphereGeometry(0.42, 16, 10));
-    l.scale.y = 1.25;
-    l.position.set(x, 2.6, -6);
-    lamps.push(l);
-    const p = new T.Mesh(new T.BoxGeometry(0.14, 3.4, 0.14));
-    p.position.set(x, 1.6, -6.4);
-    const arm = new T.Mesh(new T.BoxGeometry(0.14, 0.14, 0.5));
-    arm.position.set(x, 3.25, -6.2);
-    posts.push(p, arm);
-  }
-  scene.add(merged(lamps, flat('#ff8f4d')), merged(posts, flat('#6a55a8')));
-}
-
-/** A castle courtyard under the moon: stone floor, towers with battlements, torches and stars. */
-function castleScene(scene: T.Scene) {
-  scene.background = gradient([
-    [0, '#1d1f5a'],
-    [0.55, '#4a4a9c'],
-    [1, '#9b8fd6'],
-  ]);
-  scene.fog = new T.Fog('#6a62b8', 30, 90);
-  const moon = new T.Mesh(new T.CircleGeometry(4.2, 32), flat('#fff8dc', { fog: false }));
-  moon.position.set(-9, 9, -50);
-  const glow = new T.Mesh(new T.CircleGeometry(6.4, 32), flat('#d9d4ff', { fog: false, transparent: true, opacity: 0.35 }));
-  glow.position.set(-9, 9, -50.1);
-  scene.add(glow, moon);
-  // Stars: small squares in one merged mesh.
-  const dots: T.Mesh[] = [];
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 40; i++) {
-    const d = new T.Mesh(new T.PlaneGeometry(0.35, 0.35));
-    d.position.set((rnd() - 0.5) * 90, 8 + rnd() * 24, -54);
-    dots.push(d);
-  }
-  scene.add(merged(dots, flat('#ffffff', { fog: false })));
-  // The courtyard: a stone slab with rows of paving.
-  const floor = new T.Mesh(new T.CircleGeometry(60, 48), flat('#8a86b4'));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.01;
-  scene.add(floor);
-  const lines: T.Mesh[] = [];
-  for (let i = 0; i < 12; i++) {
-    const l = new T.Mesh(new T.PlaneGeometry(60, 0.12));
-    l.rotation.x = -Math.PI / 2;
-    l.position.set(0, 0.005, -8 + i * 1.6 + (i % 2) * 0.2);
-    lines.push(l);
-  }
-  scene.add(merged(lines, flat('#6f6b9c')));
-  // Towers and a wall behind the fighters, with battlements.
-  const walls: T.Mesh[] = [];
-  const caps: T.Mesh[] = [];
-  const wall = new T.Mesh(new T.BoxGeometry(90, 5, 1.6));
-  wall.position.set(0, 2.5, -24);
-  walls.push(wall);
-  for (let x = -44; x <= 44; x += 2.4) {
-    const m = new T.Mesh(new T.BoxGeometry(1.2, 1.1, 1.6));
-    m.position.set(x, 5.55, -24);
-    walls.push(m);
-  }
-  for (const [x, h] of [
-    [-20, 5.5],
-    [-2, 7],
-    [14, 6],
-    [28, 5],
-  ]) {
-    const t = new T.Mesh(new T.CylinderGeometry(1.8, 1.9, h, 12));
-    t.position.set(x, h / 2, -24);
-    walls.push(t);
-    const c = new T.Mesh(new T.ConeGeometry(2.4, 3, 12));
-    c.position.set(x, h + 1.5, -24);
-    caps.push(c);
-  }
-  scene.add(merged(walls, flat('#6b66a8')), merged(caps, flat('#b0486a')));
-  // Torches on posts, glowing warm; the left pair stands wide of Bip.
-  const posts: T.Mesh[] = [];
-  const fires: T.Mesh[] = [];
-  for (const x of [-12, -8, 6, 11]) {
-    const p = new T.Mesh(new T.BoxGeometry(0.2, 2.8, 0.2));
-    p.position.set(x, 1.4, -9);
-    posts.push(p);
-    const f = new T.Mesh(new T.ConeGeometry(0.42, 1.1, 8));
-    f.position.set(x, 3.3, -9);
-    fires.push(f);
-  }
-  scene.add(merged(posts, flat('#4a3f66')), merged(fires, flat('#ffb347')));
-}
-
-/** A bamboo forest in the morning. */
-function bambooScene(scene: T.Scene) {
-  scene.background = gradient([
-    [0, '#7fd6f2'],
-    [0.6, '#c9f2e6'],
-    [1, '#f1fbe0'],
-  ]);
-  scene.fog = new T.Fog('#e3f7e2', 20, 62);
-  const ground = new T.Mesh(new T.CircleGeometry(60, 48), flat('#9bd97a'));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.01;
-  scene.add(ground);
-  // Stalks and their rings, drawn as instances: two draw calls for the forest.
-  const spots: [number, number][] = [];
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  while (spots.length < 46) {
-    const x = (rnd() - 0.5) * 50;
-    const z = -4 - rnd() * 26;
-    // Leave the middle clear behind the fighters.
-    if (Math.abs(x) < 7 && z > -9) continue;
-    spots.push([x, z]);
-  }
-  for (const [x, z] of [
-    [-9.5, 1],
-    [-11, -1.5],
-    [10, 0.5],
-    [12, -2],
-  ])
-    spots.push([x, z]);
-  const H = 16;
-  const stalk = new T.InstancedMesh(new T.CylinderGeometry(0.2, 0.24, H, 8), prop('#6cc24a'), spots.length);
-  const rings = new T.InstancedMesh(new T.CylinderGeometry(0.28, 0.28, 0.11, 6, 1, true), flat('#d7ea8f'), spots.length * 6);
-  const leaves = new T.InstancedMesh(new T.ConeGeometry(0.25, 1.6, 4), flat('#4fae3e'), spots.length * 4);
-  const m = new T.Matrix4();
-  const q = new T.Quaternion();
-  const e = new T.Euler();
-  let r = 0;
-  let lf = 0;
-  spots.forEach(([x, z], i) => {
-    const lean = (rnd() - 0.5) * 0.08;
-    q.setFromEuler(e.set(lean, 0, lean));
-    m.compose(new T.Vector3(x, H / 2 - 0.5, z), q, new T.Vector3(1, 1, 1));
-    stalk.setMatrixAt(i, m);
-    for (let k = 0; k < 6; k++) {
-      m.compose(new T.Vector3(x + lean * (1.6 + k * 2.4), 1.6 + k * 2.4, z - lean * (1.6 + k * 2.4)), q, new T.Vector3(1, 1, 1));
-      rings.setMatrixAt(r++, m);
-    }
-    for (let k = 0; k < 4; k++) {
-      const y = 6 + k * 2.2 + rnd();
-      const side = k % 2 ? 1 : -1;
-      q.setFromEuler(e.set(rnd() * 0.6, rnd() * Math.PI, side * 1.1));
-      m.compose(new T.Vector3(x + side * 0.7, y, z), q, new T.Vector3(1, 1, 0.35));
-      leaves.setMatrixAt(lf++, m);
-    }
-  });
-  scene.add(stalk, rings, leaves);
-  // A few round stones.
-  const stones: T.Mesh[] = [];
-  for (const [x, z, s] of [
-    [-6.5, 2.5, 0.6],
-    [6.8, 2, 0.45],
-    [5.4, -3.5, 0.8],
-    [-7.5, -3, 0.7],
-  ]) {
-    const st = new T.Mesh(new T.SphereGeometry(s, 12, 8));
-    st.scale.y = 0.6;
-    st.position.set(x, s * 0.25, z);
-    stones.push(st);
-  }
-  scene.add(merged(stones, prop('#c9d2cb')));
-}
-
 // --------------------------------------------------------------- the show
-export interface NinjaHandle {
+/** What the page asks the scene to do. */
+export interface NinjaActs {
   setMood(m: Mood): void;
   /** The next minion comes up. With `more`, another one waits behind it. */
   botIn(more: boolean): Promise<void>;
-  /** Bip throws a star at the minion or the boss. `team` = the answer was shown: a small white star. `big` = a super star: gold, twice the size, with a sparkle trail. */
-  throwStar(team: boolean, big?: boolean): Promise<void>;
+  /**
+   * Bip throws a star at the minion or the boss. `team` = the answer was shown: a small white
+   * star. `big` = a super star: gold, twice the size, with a sparkle trail. `caught` is the
+   * answer's scroll on its way to his hand: he throws when it lands.
+   */
+  throwStar(team: boolean, big?: boolean, caught?: Promise<void>): Promise<void>;
   /** A wrong tap: a bump on Bip. With the shield up, it bounces off. */
   bump(shield: boolean): Promise<void>;
   /** The boss comes in: Captain Grumble flies in, the others appear in a puff of smoke (Swoop glides down). */
@@ -398,8 +198,29 @@ export interface NinjaHandle {
   bossAway(): Promise<void>;
   cheer(): Promise<void>;
   setShield(on: boolean): void;
-  unmount(): void;
 }
+
+export interface NinjaScene extends PlayScene, NinjaActs {
+  /** Bip's throwing hand, followed as he moves: where a right answer's scroll flies. */
+  readonly hand: T.Object3D;
+  /** Who is on stage now, for the tests. */
+  cast(): { place: string; bots: number; boss: boolean };
+}
+
+export interface NinjaSceneOpts {
+  place: NinjaPlace;
+  /** The mission's boss. */
+  kind: NinjaBossKind;
+  worn?: Worn;
+  /**
+   * Who is already on stage when the scene is made: nobody (a new mission), a minion, or the
+   * boss (coming back after a bonus sound). Asked then, not before.
+   */
+  start?: () => 'none' | 'bot' | 'boss';
+}
+
+/** How long a right answer's scroll takes to reach Bip's hand, in seconds. */
+export const CATCH_S = 0.3;
 
 /** The 4-point ninja star, flat in the xy plane. */
 function starGeometry(): T.BufferGeometry {
@@ -418,22 +239,34 @@ function starGeometry(): T.BufferGeometry {
   return g;
 }
 
-/**
- * The Ninja Bip stage for a mission against the boss `kind`. `start` says who is
- * already on stage: nobody (a new mission), a minion, or the boss (coming back
- * after a bonus sound).
- */
-export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'bot' | 'boss', kind: NinjaBossKind, worn: Worn = {}): NinjaHandle {
-  const { scene, key, floor } = baseScene();
-  if (place === 'roof') roofScene(scene);
-  else if (place === 'castle') castleScene(scene);
-  else bambooScene(scene);
-  floor.position.y = 0.01;
+/** Where everyone stands. */
+const BIP_AT = new T.Vector3(-3.1, 0, 1.2);
+const FRONT = new T.Vector3(0.9, 0, 0.2);
+const BACK = new T.Vector3(4.4, 0, -1.3);
+const BOSS_AT = new T.Vector3(1.6, 0, -0.2);
+/** Bip's throwing hand, from where he stands. */
+const HAND = new T.Vector3(-0.7, 1.0, -0.75);
 
-  const BIP_AT = new T.Vector3(-3.1, 0, 1.2);
-  const FRONT = new T.Vector3(0.9, 0, 0.2);
-  const BACK = new T.Vector3(4.4, 0, -1.3);
-  const BOSS_AT = new T.Vector3(1.6, 0, -0.2);
+/**
+ * The Ninja Bip scene for a mission, for the play host: `useStage3D(() => ...ninjaScene(opts))`.
+ */
+export const ninjaScene = (opts: NinjaSceneOpts) => (kit: PlayKit): NinjaScene => build(kit, opts);
+
+function build(kit: PlayKit, opts: NinjaSceneOpts): NinjaScene {
+  const { kind, worn = {} } = opts;
+  const start = opts.start?.() ?? 'none';
+  const { scene, key, floor } = baseScene();
+  // Everyone's shadow is a soft spot. Drawing the fighters a second time for true shadows
+  // would cost as much as the rest of the scene together.
+  key.castShadow = false;
+  scene.remove(floor);
+  floor.geometry.dispose();
+  (floor.material as T.Material).dispose();
+  // On a phone held sideways the answers stand to the right of the fighters: keep that ground empty too.
+  const sideways = typeof matchMedia === 'function' && matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
+  const place = makePlace(scene, NINJA_PLACES_3D[opts.place], { clear: { ...NINJA_CLEAR, ...(sideways ? { x: 15.5 } : {}) } });
+  const camera = kit.camera;
+
   const toFoe = FRONT.clone().sub(BIP_AT).setY(0).normalize();
   const toBip = toFoe.clone().negate();
 
@@ -442,18 +275,21 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const tails = headband(bipRig.head!, BANDS[keyOf(worn.band, 'red')] ?? BANDS.red);
   scene.add(bipRig.root);
   const B = new Actor(bipRig, BIP_AT, Math.PI - 0.35, toFoe);
-  const blobs = [blob(2.6)];
-  scene.add(blobs[0]);
+  const bipShadow = blob(2.6);
+  scene.add(bipShadow);
+  const hand = new T.Object3D();
+  hand.position.copy(BIP_AT).add(new T.Vector3(0.6, 1.3, 0));
+  scene.add(hand);
 
-  const camera = new T.PerspectiveCamera(36, 2, 0.1, 140);
-  const camHome = new T.Vector3();
-  const look = new T.Vector3(0, 1.7, 0);
-  const show = makeShow(scene, camera);
+  const show = makeShow(scene, camera, kit.rig);
+  const director = new Director(kit.rig, { calm: kit.calm });
+  const bursts = makeBursts(show, camera, { calm: kit.calm });
   const shield = shieldBubble(scene, BIP_AT, camera);
   const { fx, sparks, wait } = show;
   const trail = makeTrail(scene, camera, worn.trail);
   const flying = new T.Vector3();
   let flyingOn = false;
+  let over = false;
 
   interface Bot {
     rig: Minion;
@@ -468,14 +304,11 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     const actor = new Actor(rig, pos, 0.95, toBip);
     const shadow = blob(1.7);
     scene.add(rig.root, shadow);
-    blobs.push(shadow);
-    shadows(key, floor, blobs, floor.visible);
     return { rig, actor, at: pos, shadow };
   };
   const dropBot = (b: Bot) => {
     b.actor.stop();
     scene.remove(b.rig.root, b.shadow);
-    blobs.splice(blobs.indexOf(b.shadow), 1);
     disposeScene(b.rig.root);
     b.shadow.geometry.dispose();
   };
@@ -486,7 +319,6 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const boss = new Actor(bossRig, BOSS_AT.clone(), 0.95, toBip);
   const bossShadow = blob(kind === 'stego' || kind === 'bonk' ? 3.6 : 2.8);
   scene.add(bossRig.root, bossShadow);
-  blobs.push(bossShadow);
   boss.gone = start !== 'boss';
 
   if (start === 'bot') front = newBot(FRONT);
@@ -604,7 +436,7 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
   const star = (to: () => T.Vector3, team: boolean, big: boolean) => {
     const m = new T.Mesh(starGeometry(), mat(big ? '#ffc94d' : '#eef3f8'));
     m.scale.setScalar(big ? 1.4 : team ? 0.5 : 0.7);
-    const from = B.point(new T.Vector3(-0.7, 1.0, -0.75));
+    const from = B.point(HAND.clone());
     // With a bought trail the star leaves that instead of the plain ring.
     const ringTrail = trail ? null : new T.Mesh(new T.RingGeometry(0.5, 0.66, 24), show.glowMat(big ? '#ffc94d' : team ? '#eef3f8' : '#9ff5ff', 0.6));
     if (ringTrail) m.add(ringTrail);
@@ -625,54 +457,56 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     });
   };
 
-  const view: View = {
+  const target = () => (boss.gone ? (front ? front.actor.point(front.rig.chest) : FRONT.clone().setY(1)) : boss.point(bossRig.chest));
+  const standing = (name: string, at: T.Vector3, half: number, tall: number) => ({
+    name,
+    box: new T.Box3(new T.Vector3(at.x - half, 0, at.z), new T.Vector3(at.x + half, tall, at.z)),
+  });
+
+  return {
     scene,
-    camera,
+    shape: scrollShape(),
+    hand,
+    // Bip on the left, the minion in front of him and the one waiting behind, or the boss. On a
+    // wide screen there is room to spare above and below, so Bip stands clear of his name plate.
+    frame: () => ({ at: new T.Vector3(0.5, 1.8, 0), fit: [10.4, 5.8], rise: 0.14 }),
     update(_t, dt) {
       const t = show.tick(dt);
+      director.tick(dt);
+      place.update(dt, camera);
       B.update(t);
-      blobs[0].position.set(bipRig.root.position.x, 0.03, bipRig.root.position.z);
+      bipShadow.position.set(bipRig.root.position.x, 0.03, bipRig.root.position.z);
+      hand.position.copy(B.point(HAND.clone()));
       for (const b of [front, back]) {
         if (!b) continue;
         b.actor.update(t);
         b.shadow.position.set(b.rig.root.position.x, 0.03, b.rig.root.position.z);
-        b.shadow.visible = !floor.visible && b.rig.root.visible;
+        b.shadow.visible = b.rig.root.visible;
       }
       boss.update(t);
       bossShadow.position.set(bossRig.root.position.x, 0.03, bossRig.root.position.z);
-      bossShadow.visible = !floor.visible && bossRig.root.visible;
+      bossShadow.visible = bossRig.root.visible;
       tails.forEach((g, i) => (g.rotation.y = Math.sin(t * 7 + i * 1.3) * 0.35));
       shield.update(t);
       if (trail) {
         if (flyingOn) trail.follow(flying, dt);
         trail.update(dt);
       }
-      camera.position.copy(show.camera(camHome));
     },
-    resize(w, h) {
-      camera.aspect = w / h;
-      const halfW = 6.6;
-      const tanH = Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      const dist = Math.max(10, halfW / tanH);
-      camHome.set(0, 1.9 + dist * 0.14, dist);
-      camera.position.copy(camHome);
-      camera.lookAt(look);
-      camera.updateProjectionMatrix();
-    },
-    setShadows: (on) => shadows(key, floor, blobs, on),
+    // Bip, the minion in front of him and the room the boss takes when it comes: the picture
+    // must hold all three at every screen size, whoever is on stage now.
+    shown: () => [standing('Bip', BIP_AT, 0.8, 2.5), standing('the minion', front?.at ?? FRONT, 0.55, 1.9), standing('the boss', BOSS_AT, 1.3, 3.5)],
+    cast: () => ({ place: place.id, bots: (front ? 1 : 0) + (back ? 1 : 0), boss: !boss.gone }),
     dispose() {
+      over = true;
+      director.close();
       show.end();
       trail?.dispose();
       for (const a of [B, boss, front?.actor, back?.actor]) a?.stop();
+      place.dispose();
       disposeScene(scene);
-      (scene.background as T.Texture).dispose();
     },
-  };
-  const off = mount(el, view);
 
-  const target = () => (boss.gone ? (front ? front.actor.point(front.rig.chest) : FRONT.clone().setY(1)) : boss.point(bossRig.chest));
-
-  return {
     setMood: (m) => bipRig.mood!(m),
     async botIn(more) {
       if (back) {
@@ -688,7 +522,13 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
         back.actor.play('enter');
       }
     },
-    async throwStar(team, big = false) {
+    async throwStar(team, big = false, caught) {
+      if (caught) {
+        // The answer's scroll lands in his hand and turns into the star.
+        await caught;
+        if (over) return;
+        void bursts.sparkles(hand.position.clone(), { color: big ? ['#ffc94d', '#ffffff'] : ['#fff6dc', '#9ff5ff'], n: 6, size: 0.6 });
+      }
       const p = B.play('zap');
       await wait(0.18);
       await star(target, team, big);
@@ -722,6 +562,8 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
         back = null;
         dropBot(b);
       }
+      // The camera leans in to meet the boss, then steps back for the next question.
+      void director.play([pushIn(0.5, 0.82, BOSS_AT.clone().setY(1.7)), hold(1.1), pullBack(0.6)]);
       if (kind === 'grumble') return boss.play('enter');
       const spot = BOSS_AT.clone().setY(1.1);
       if (kind === 'swoop') {
@@ -780,6 +622,5 @@ export function showNinja(el: HTMLElement, place: NinjaPlace, start: 'none' | 'b
     setShield(on) {
       shield.mesh.visible = on;
     },
-    unmount: off,
   };
 }
