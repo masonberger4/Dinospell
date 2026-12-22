@@ -1,0 +1,72 @@
+/* ---------- Fossil dig while its picture is 3D (DigShell.tsx, src/three/digScene.ts) ---------- */
+/* Bip, the wall and the skeleton are in the 3D picture behind the frame. What is left on the
+   page is what is read at a glance: the power meter and the count of bones. */
+.game-frame .dig-top.dig-3d {
+  display: block;
+  position: relative;
+  container-type: size;
+}
+.dig-3d .dig-wall3d {
+  position: absolute;
+  inset: 0;
+}
+.dig-3d .dig-meter3d {
+  position: absolute;
+  left: clamp(4px, 1.6cqw, 12px);
+  top: clamp(4px, 1.6cqw, 12px);
+  display: flex;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+.dig-3d.super .dig-meter3d .pip.full {
+  background: linear-gradient(135deg, #ff6b6b, #ffc94d, #2bb5b5, #5b4ba8);
+  box-shadow: 0 0 10px 3px rgba(91, 75, 168, 0.5);
+}
+.game-frame .dig-3d .dig-count {
+  right: clamp(4px, 1.6cqw, 12px);
+  top: clamp(4px, 1.6cqw, 12px);
+  font-size: clamp(16px, 9cqmin, 22px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+
+/* The finished skeleton stays in the picture: its name, the stars and the way on wait where
+   the answers were. */
+.game-frame .gf-answers.dig-prize3d {
+  container-type: size;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 3cqh, 14px);
+  text-align: center;
+}
+.dig-prize3d > * {
+  animation: fade-in 0.4s backwards;
+}
+.dig-prize3d .prize-name {
+  font-size: clamp(22px, min(13cqh, 8cqw), 40px);
+  line-height: 1.15;
+  padding: 2px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.dig-prize3d .prize-stars {
+  font-size: clamp(26px, 15cqh, 46px);
+  line-height: 1.1;
+  padding: 2px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.dig-prize3d .home-buttons {
+  gap: clamp(14px, 8cqw, 40px);
+}
+.dig-prize3d .home-buttons :is(.play, .round) {
+  width: clamp(64px, 34cqh, 100px);
+  height: clamp(64px, 34cqh, 100px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dig-prize3d > * {
+    animation-duration: 0.01s;
+  }
+}
