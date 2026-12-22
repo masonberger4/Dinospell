@@ -1,0 +1,15 @@
+/* ---------- Dino Battle with its arena in 3D (BattleShell.tsx) ---------- */
+/* The 3D picture runs behind the fight and the answers both, so the fight's own box has no
+   backdrop of its own: only the name plates and the stars just won sit on it. Without 3D
+   the box keeps the flat backdrop it always had (src/index.css). */
+.game-frame.dino[data-gf3d] .arena {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+/* While Bip attacks, the answers still on the page are not dimmed: in 3D they are things in
+   the arena, and only their letters would fade. */
+.game-frame.dino[data-gf3d] .battle-panel.busy {
+  opacity: 1;
+}
