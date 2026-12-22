@@ -278,6 +278,22 @@ export const sfx = {
     slide(1500, 2500, 0, 0.1, 'sine', 0.1);
     slide(1800, 2800, 0.14, 0.12, 'sine', 0.1);
   },
+  /** Lava river: Bip plops into the lava. A deep, round plop with a soft splash and three bubbles. */
+  splash: () => {
+    slide(420, 110, 0, 0.18, 'sine', 0.2);
+    noise(1100, 0.06, 0.45, 'lowpass', 0.16);
+    [0.3, 0.42, 0.54].forEach((t, i) => slide(240 + i * 70, 520 + i * 110, t, 0.09, 'sine', 0.08));
+  },
+  /** Lava river: Bip pops back out with a puff of steam. */
+  steamPop: () => {
+    slide(320, 1100, 0, 0.1, 'sine', 0.16);
+    noise(4200, 0.07, 0.5, 'bandpass', 0.1);
+  },
+  /** Lava river: a heart goes. Two soft notes stepping down, gentler than a wrong-answer buzz. */
+  heartLost: () => {
+    tone(659, 0, 0.18, 'sine', 0.09);
+    tone(494, 0.15, 0.3, 'sine', 0.09);
+  },
   thunder: () => {
     slide(900, 200, 0, 0.12, 'sawtooth', 0.05);
     slide(1200, 150, 0.12, 0.15, 'sawtooth', 0.05);
