@@ -4,6 +4,8 @@
 //   npm run check:layout                       build, then check everything
 //   npx tsx scripts/check-layout.ts --only egg,train --size 390x664 --shots /tmp/shots
 //   npx tsx scripts/check-layout.ts --url http://localhost:5173/    a server already running
+//   npx tsx scripts/check-layout.ts --cost --level 2    also print what each 3D picture costs to
+//                                                       draw, here at the lowest quality step
 //
 // A game with `in3d` (Egg hatch, Letter train, Fossil dig, Ninja Bip) keeps its frame with or
 // without 3D, so one entry is checked twice: in 3D, and as on a device without 3D, which gets the
@@ -449,6 +451,8 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
     await page.addInitScript(
       'for (const C of [HTMLCanvasElement, OffscreenCanvas]) { const get = C.prototype.getContext; C.prototype.getContext = function (kind, ...o) { return /^webgl/.test(kind) ? null : get.call(this, kind, ...o); }; }',
     );
+  // The quality step a slow device would have settled on (src/three/stage.ts).
+  if (arg('level')) await page.addInitScript(`localStorage.setItem('dinospell-3d-quality', '${Number(arg('level'))}')`);
   try {
     await page.goto(url);
     await page.getByLabel(g.play).waitFor({ timeout: 30000 });
@@ -467,8 +471,18 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
     const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)}, ${JSON.stringify([w, h])})`);
     if (mode === '3D') report.problems.push(...(await page.evaluate<string[]>(`(${measure3d})(${JSON.stringify(GAMES[name].in3d!.shown)})`)));
     if (shots) await page.screenshot({ path: `${shots}/${name}${mode ? `-${mode}` : ''}-${w}x${h}-${ask}.png` });
+    let drawn = '';
+    if (process.argv.includes('--cost')) {
+      // Counted by the one renderer for its last frame. A browser with no graphics card is slow,
+      // so it may have stepped quality down by itself: the step is printed with the counts.
+      const cost = await page.evaluate(() => {
+        const s = (window as unknown as { __dino3d?: { level: number; calls: number; triangles: number } }).__dino3d;
+        return s && document.querySelector('canvas.stage3d') ? s : null;
+      });
+      if (cost) drawn = `\n       drawn in ${cost.calls} draw calls and ${cost.triangles} triangles at quality step ${cost.level}`;
+    }
     const label = `${name.padEnd(5)} ${(mode ?? '').padEnd(4)} ${`${w}x${h}`.padEnd(9)} ${ask.padEnd(5)}`;
-    console.log(`${report.problems.length ? 'FAIL' : 'ok  '} ${label} ${report.answers} answers, smallest ${report.answer}`);
+    console.log(`${report.problems.length ? 'FAIL' : 'ok  '} ${label} ${report.answers} answers, smallest ${report.answer}${drawn}`);
     for (const p of report.problems) console.log(`       ${p}`);
     return report.problems.map((p) => `${label} ${p}`);
   } catch (e) {
