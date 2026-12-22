@@ -31,7 +31,8 @@
 - Order: phone fit, the places kit and the show kit; then letters you can tap in a 3D scene; then Egg hatch; then the other four games; then a final check. The owner sees it when all of it is done.
 - The phone fit is merged and in all five games ([devices.md](devices.md)).
 - The places kit is merged: `src/three/places.ts`, with a test page in `preview/places.html`. It has a meadow, beach, snow, canyon and cave. The builder chose to have both of the last two.
-- Tappable 3D letters are merged ([battle-build.md](battle-build.md)). Egg hatch is the first of the five games being rebuilt with them.
+- Tappable 3D letters are merged ([battle-build.md](battle-build.md)).
+- Egg hatch is rebuilt in 3D, the first of the five games (`src/three/eggScene.ts`; `README.md` says how it plays). The builder chose these, not the owner: right letters fly to a row of blank eggs in front of the nest instead of onto the big egg, the place changes each round, and a word started in the flat picture stays flat until the next word. The flat game is the backup. It was checked only in a headless browser.
 - The show kit is merged: `src/three/director.ts` and `src/three/bursts.ts`, with a test page in `preview/show/`. A show lasts at most 3 seconds, a tap skips it, and it always finishes any step that changes the game.
 
 ## Never tested
