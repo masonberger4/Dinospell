@@ -21,16 +21,16 @@
 </head>
 <body>
 <h1>Letter sounds</h1>
-<p>Tap a letter to hear its pure sound, the way the game says it. Letters that make the same sound (c, k and ck) share one clip, and so do the long vowels (ai and a‑e). Each sound says whether it is a person's recording or made by a voice model.</p>
+<p>Tap a letter to hear its pure sound, the way the game says it. Letters that make the same sound (c, k and ck) share one clip, and so do the long vowels (ai and a‑e). Every sound is a person's recording.</p>
 <div class="grid" id="g"></div>
-<p class="credit">The recordings are from <a href="https://github.com/XPRIZE/GLEXP-Team-KitkitSchool">Kitkit School</a>, Copyright 2018 Enuma, Inc, used under the <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International License</a> and the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Each was cut to the sound, leveled and saved as MP3. Enuma does not endorse this game. The other sounds are made with the open <a href="https://github.com/hexgrad/kokoro">Kokoro</a> voice model (Apache License 2.0).</p>
+<p class="credit">The recordings are from <a href="https://github.com/XPRIZE/GLEXP-Team-KitkitSchool">Kitkit School</a>, Copyright 2018 Enuma, Inc, used under the <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International License</a> and the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Each was cut to the sound, leveled and saved as MP3. Enuma does not endorse this game.</p>
 <script>
 const S = [{"l": "s", "e": "🐍", "k": "snake", "c": "s"}, {"l": "a", "e": "🍎", "k": "apple", "c": "a"}, {"l": "t", "e": "🐯", "k": "tiger", "c": "t"}, {"l": "p", "e": "🐷", "k": "pig", "c": "p"}, {"l": "i", "e": "🐛", "k": "insect", "c": "i"}, {"l": "n", "e": "🪺", "k": "nest", "c": "n"}, {"l": "m", "e": "🐭", "k": "mouse", "c": "m"}, {"l": "d", "e": "🐶", "k": "dog", "c": "d"}, {"l": "g", "e": "🐐", "k": "goat", "c": "g"}, {"l": "o", "e": "🐙", "k": "octopus", "c": "o"}, {"l": "c", "e": "🐱", "k": "cat", "c": "k"}, {"l": "k", "e": "🪁", "k": "kite", "c": "k"}, {"l": "ck", "e": "🦆", "k": "duck", "c": "k"}, {"l": "e", "e": "🥚", "k": "egg", "c": "e"}, {"l": "u", "e": "☂️", "k": "umbrella", "c": "u"}, {"l": "r", "e": "🐰", "k": "rabbit", "c": "r"}, {"l": "h", "e": "🎩", "k": "hat", "c": "h"}, {"l": "b", "e": "⚽", "k": "ball", "c": "b"}, {"l": "f", "e": "🐟", "k": "fish", "c": "f"}, {"l": "ff", "e": "🧁", "k": "muffin", "c": "f"}, {"l": "l", "e": "🦁", "k": "lion", "c": "l"}, {"l": "ll", "e": "🔔", "k": "bell", "c": "l"}, {"l": "ss", "e": "👗", "k": "dress", "c": "s"}, {"l": "j", "e": "🫙", "k": "jar", "c": "j"}, {"l": "v", "e": "🚐", "k": "van", "c": "v"}, {"l": "w", "e": "🕸️", "k": "web", "c": "w"}, {"l": "x", "e": "🦊", "k": "fox", "c": "ks"}, {"l": "y", "e": "🪀", "k": "yo-yo", "c": "y"}, {"l": "z", "e": "🦓", "k": "zebra", "c": "z"}, {"l": "zz", "e": "🥤", "k": "fizz", "c": "z"}, {"l": "qu", "e": "👑", "k": "queen", "c": "kw"}, {"l": "sh", "e": "🚢", "k": "ship", "c": "sh"}, {"l": "ch", "e": "🐥", "k": "chick", "c": "ch"}, {"l": "th", "e": "👍", "k": "thumb", "c": "th"}, {"l": "th", "e": "👇", "k": "this", "c": "dh"}, {"l": "ng", "e": "💍", "k": "ring", "c": "ng"}, {"l": "ee", "e": "🐝", "k": "bee", "c": "ee"}, {"l": "ai", "e": "🌧️", "k": "rain", "c": "ai"}, {"l": "oa", "e": "⛵", "k": "boat", "c": "oa"}, {"l": "igh", "e": "🌃", "k": "night", "c": "igh"}, {"l": "oo", "e": "🌙", "k": "moon", "c": "oo"}, {"l": "ar", "e": "🚗", "k": "car", "c": "ar"}, {"l": "or", "e": "🍴", "k": "fork", "c": "or"}, {"l": "a‑e", "e": "🎂", "k": "cake", "c": "ai"}, {"l": "i‑e", "e": "🚲", "k": "bike", "c": "igh"}, {"l": "o‑e", "e": "🦴", "k": "bone", "c": "oa"}, {"l": "u‑e", "e": "🧊", "k": "cube", "c": "yoo"}];
 const g = document.getElementById('g');
 let cur;
 for (const s of S) {
   const b = document.createElement('button');
-  b.innerHTML = `<span class="l">${s.l}</span><span class="k">${s.e} ${s.k}</span><span class="v">voice model</span>`;
+  b.innerHTML = `<span class="l">${s.l}</span><span class="k">${s.e} ${s.k}</span><span class="v">not listed</span>`;
   b.dataset.c = s.c;
   b.onclick = () => {
     if (cur) cur.pause();
@@ -40,7 +40,7 @@ for (const s of S) {
   };
   g.appendChild(b);
 }
-// scripts/import_kitkit.py writes recorded.json; without it every clip is the voice model's.
+// scripts/import_kitkit.py writes recorded.json; a clip it does not list is not a recording.
 fetch('./recorded.json', { cache: 'no-cache' }).then((r) => r.json()).then((rec) => {
   for (const b of g.children) {
     if (!(b.dataset.c in rec.clips)) continue;

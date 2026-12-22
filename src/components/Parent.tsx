@@ -199,7 +199,7 @@ export function Parent({
 
       <h2>Credits</h2>
       <p className="credits">
-        Most of the letter sounds are a person's recordings from{' '}
+        The letter sounds are a person's recordings from{' '}
         <a href="https://github.com/XPRIZE/GLEXP-Team-KitkitSchool" target="_blank" rel="noreferrer">
           Kitkit School
         </a>
@@ -211,16 +211,16 @@ export function Parent({
         <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer">
           Apache License 2.0
         </a>
-        . Each was cut to the sound, leveled and saved as MP3. Enuma does not endorse this game. The other letter
-        sounds and Bip's voice are made with the open{' '}
+        . Each was cut to the sound, leveled and saved as MP3. Enuma does not endorse this game. Bip's voice and
+        the spoken words are made with the open{' '}
         <a href="https://github.com/hexgrad/kokoro" target="_blank" rel="noreferrer">
           Kokoro
         </a>{' '}
         voice model (Apache License 2.0).{' '}
         <a href="sounds/index.html" target="_blank" rel="noreferrer">
           Hear every letter sound
-        </a>{' '}
-        and see which are recordings.
+        </a>
+        .
       </p>
       <button className="close" onClick={onClose}>
         Back to the game

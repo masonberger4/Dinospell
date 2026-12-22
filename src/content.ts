@@ -1,6 +1,6 @@
 // Learning content: Letters and Sounds order, American pronunciation.
-// The eight stages from the build plan, then consonants together and magic e. Pure sounds are clean clips, a person's
-// recordings or cut from a voice model's whole words (see "Voice and letter sounds"
+// The eight stages from the build plan, then consonants together and magic e. Pure sounds are clean clips of a person's
+// recordings (see "Voice and letter sounds"
 // in the README); letters with the same sound share a clip.
 
 export interface Sound {

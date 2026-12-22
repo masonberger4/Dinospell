@@ -2,9 +2,9 @@
 """Bring Kitkit School's recorded letter sounds into the game.
 
 Kitkit School (Copyright 2018 Enuma, Inc; Apache License 2.0 and CC BY 4.0) teaches phonics
-with a person's recording of each letter sound. The recordings sit inside its 1.49 GB Android
-app on GitHub. This script reads only the 33 clips the game can use out of that file, with
-HTTP range requests, and never saves the app file.
+with people's recordings of each letter sound, and has more than one take of most of them.
+The recordings sit inside its 1.49 GB Android app on GitHub. This script reads only the 38
+clips the game uses out of that file, with HTTP range requests, and never saves the app file.
 
     python scripts/import_kitkit.py [--cache DIR] [--left-out DIR]
 
@@ -14,16 +14,21 @@ w is the take from Kitkit School's egg quiz game, said "wuh", cut 40 ms into its
 letter-sound w is held with no vowel after it, which is the vowel oo, and is heard as "oo".
 y is the take from Kitkit School's bird game: its letter-sound y is held at the vowel of "ee"
 (F1 240 Hz, F2 2,900 Hz) and is heard as "ee"; the bird game's slides from there into a vowel.
-Kitkit School's l and v are held and end without a vowel, so they need no such cut.
+The short vowels, the held sounds (s, f, sh, m, n, l, r, v, z and the th of "this"), j and p
+are the takes from Kitkit School's reading bird game, which the project's owner chose by ear
+over its letter-sound takes: the held ones last longer and its j has a voice in it.
+Kitkit School has no clip of four sounds said alone, so each is cut out of a word it does have,
+where the cut falls on silence or breath: igh is "hi" from where the voice starts, ng is the
+hum that ends "ung", or is the word "or" and the u-e of "cube" is the word "you". The th of
+"thumb" is the second th of its word matrix game.
 Nothing is stretched, pitch-shifted or filtered.
 
 A clip replaces the machine-made public/sounds/<clip>.mp3 only when every check in
 scripts/check_sounds.py passes for it, or when it is one the project's owner chose by ear
 (check_sounds.BY_EAR). public/sounds/recorded.json lists the clips used, each with the SHA-1
 of its file.
-Every other sound keeps the clip it has: the five Kitkit School has no clip for (th as in
-thumb, ng, igh, or, yoo) and any clip that fails a check. --left-out saves the failing clips
-in DIR, to listen to them.
+A clip that fails a check and was not chosen by ear is left as it is in public/sounds.
+--left-out saves the failing clips in DIR, to listen to them.
 
 Needs: pip install librosa numpy praat-parselmouth; ffmpeg.
 """
@@ -66,30 +71,48 @@ LETTER = "assets/localized/en-us/phonicvoice/{}_sound.m4a"
 WORD = "assets/localized/en-us/games/soundtrain/sounds/{}.m4a"
 EGG = "assets/localized/en-us/games/eggquiz/sounds/{}_sound.m4a"
 BIRD = "assets/localized/en-us/games/birdphonics/sounds/{}.m4a"
+READ = "assets/localized/en-us/games/readingbird/sound/{}.m4a"
+MATRIX = "assets/localized/en-us/games/wordmatrix/sound/{}.m4a"
+VOICE = "assets/localized/en-us/wordvoice/{}.m4a"
 # game clip: (file inside the app, its CRC-32 there, how it is cut).
-#   stop   said with a vowel after it (b, d, g and q): the vowel is cut to the tail check_sounds allows
-#   glide  w said with a vowel after it: cut a little way into the vowel
-#   whole  only the silence around it is cut. Its j, k, p and t end without a vowel.
-# Kitkit School's th is the voiced th of "this", the game's dh. Its c and k are both k.
+#   stop    said with a vowel after it (b, d, g, j and q): the vowel is cut to the tail check_sounds allows
+#   glide   w said with a vowel after it: cut a little way into the vowel
+#   whole   only the silence around it is cut. Its k and t end without a vowel.
+#   held    a held sound with a quiet breath before or after it: cut to the sound itself
+#   steady  a sound the speaker trails off from in a creak: cut where her steady voice ends
+#   voice   a word that starts with breath ("hi"): cut to start where the voice does
+#   hum     a word that ends in a held hum ("ung"): the hum alone
+# LETTER is Kitkit School's letter-sound take and READ its reading bird game's take of the same sound.
+# Its c and k are both k.
 CLIPS = {
-    "a": (LETTER.format("a"), 0xE41E5134, "whole"), "b": (LETTER.format("b"), 0x63A69811, "stop"),
-    "d": (LETTER.format("d"), 0x1DF461DD, "stop"), "e": (LETTER.format("e"), 0xAAE24C91, "whole"),
-    "f": (LETTER.format("f"), 0xABB38AF6, "whole"), "g": (LETTER.format("g"), 0x89CAF8D9, "stop"),
-    "h": (LETTER.format("h"), 0xE3B277FF, "whole"), "i": (LETTER.format("i"), 0x4D876E14, "whole"),
-    "j": (LETTER.format("j"), 0x9ACB3AAD, "whole"), "k": (LETTER.format("k"), 0xF96D1B84, "whole"),
-    "l": (LETTER.format("l"), 0xCD762DE0, "whole"), "m": (LETTER.format("m"), 0x77E8BD36, "whole"),
-    "n": (LETTER.format("n"), 0x88940D8E, "whole"), "o": (LETTER.format("o"), 0xD0CF93EC, "whole"),
-    "p": (LETTER.format("p"), 0x1733B0D6, "whole"), "kw": (LETTER.format("q"), 0xF9D139EF, "stop"),
-    "r": (LETTER.format("r"), 0x6621C00E, "whole"), "s": (LETTER.format("s"), 0x33A1048D, "whole"),
-    "t": (LETTER.format("t"), 0x2791E28E, "whole"), "u": (LETTER.format("u"), 0xD8A88B8D, "whole"),
-    "v": (LETTER.format("v"), 0xB8D8F4B0, "whole"), "w": (EGG.format("w"), 0x98D6108F, "glide"),
+    "a": (READ.format("a"), 0x279086FF, "steady"), "b": (LETTER.format("b"), 0x63A69811, "stop"),
+    "d": (LETTER.format("d"), 0x1DF461DD, "stop"), "e": (READ.format("e"), 0xCDA7B3E5, "whole"),
+    "f": (READ.format("f"), 0xEDEB203F, "held"), "g": (LETTER.format("g"), 0x89CAF8D9, "stop"),
+    "h": (LETTER.format("h"), 0xE3B277FF, "whole"), "i": (READ.format("i"), 0xA3553666, "whole"),
+    "j": (READ.format("j"), 0x935CDB56, "stop"), "k": (LETTER.format("k"), 0xF96D1B84, "whole"),
+    "l": (READ.format("l"), 0x1BD85C6D, "held"), "m": (READ.format("m"), 0xB1314F7F, "held"),
+    "n": (READ.format("n"), 0x7DFC4F97, "held"), "o": (READ.format("o"), 0x200798AE, "whole"),
+    "p": (READ.format("p"), 0xFF3EC7CC, "held"), "kw": (LETTER.format("q"), 0xF9D139EF, "stop"),
+    "r": (READ.format("r"), 0x3A456D0B, "steady"), "s": (READ.format("s"), 0x360BCB29, "held"),
+    "t": (LETTER.format("t"), 0x2791E28E, "whole"), "u": (READ.format("u"), 0xC013E376, "whole"),
+    "v": (READ.format("v"), 0xE891BC52, "held"), "w": (EGG.format("w"), 0x98D6108F, "glide"),
     "ks": (LETTER.format("x"), 0xC91B356D, "whole"), "y": (BIRD.format("y"), 0xD30AED7B, "whole"),
-    "z": (LETTER.format("z"), 0xD662F16F, "whole"), "ch": (LETTER.format("ch"), 0x2A2BB916, "whole"),
-    "sh": (LETTER.format("sh"), 0x96A4CF64, "whole"), "dh": (LETTER.format("th"), 0xD40F1B61, "whole"),
+    "z": (READ.format("z"), 0x3284F1D0, "held"), "ch": (LETTER.format("ch"), 0x2A2BB916, "whole"),
+    "sh": (READ.format("sh"), 0x7414F8F5, "held"), "dh": (READ.format("th"), 0xB2044F2C, "held"),
+    "th": (MATRIX.format("th2"), 0x1303B6EF, "whole"), "ng": (WORD.format("ung"), 0xB323E02E, "hum"),
     "ai": (WORD.format("ai"), 0x84A5BC95, "whole"), "oa": (WORD.format("oa"), 0xDEA8A279, "whole"),
     "oo": (WORD.format("oo"), 0x781CF197, "whole"), "ar": (WORD.format("ar"), 0x62807097, "whole"),
-    "ee": (WORD.format("ee"), 0xA4BE5C4D, "whole"),
+    "ee": (WORD.format("ee"), 0xA4BE5C4D, "whole"), "igh": (WORD.format("hi"), 0x06042B24, "voice"),
+    "or": (VOICE.format("or"), 0x7C0B5F2E, "whole"), "yoo": (READ.format("you"), 0x655A57AE, "whole"),
 }
+# How far under its loudest moment a held sound may fall and still be the sound: the hissing ones
+# (and p) are quiet beside the breath around them, the voiced ones are not.
+HELD_DROP = {"s": 25, "f": 25, "sh": 25, "p": 25}
+HELD_DROP_VOICED = 30
+HELD_GAP = 0.08      # s; a dip shorter than this inside a held sound is part of it
+STEADY_TAIL = 0.03   # s kept after the steady voice ends, room for the fade out
+VOICE_LEAD = 0.008   # s kept before the voice starts
+HUM_DROP = 10        # dB; the hum's 1.2-4 kHz band sits this far under the vowel's, against 100-600 Hz
 MAX_BYTES = 200_000  # the largest of these clips is 24 kB
 LEAD = 0.012         # kept before the sound, room for the fade in
 GLIDE_F1 = 500       # Hz; F1 under it is the glide, over it the vowel
@@ -261,7 +284,56 @@ def cut_glide(x):
     sys.exit("the glide never reaches a vowel; nothing was imported")
 
 
-CUTS = {"whole": lambda x: x, "stop": cut_stop, "glide": cut_glide}
+def cut_held(x, drop):
+    """A held sound with breath or room noise around it: the longest stretch within drop dB of its loudest moment."""
+    db = level_db(analysis(x))
+    spans = []
+    for s, e in runs(db > db.max() - drop):
+        if spans and (s - spans[-1][1]) * FRAME < HELD_GAP:
+            spans[-1][1] = e
+        else:
+            spans.append([s, e])
+    s, e = max(spans, key=lambda r: r[1] - r[0])
+    return x[max(int((s * FRAME - LEAD) * SR), 0): int((e * FRAME + FADE_OUT) * SR)]
+
+
+def voiced_span(x):
+    """(start, end) in seconds of the longest stretch where the voice sounds."""
+    t, f0 = C.f0_track(analysis(x))
+    s, e = max(runs(f0 > 0), key=lambda r: r[1] - r[0])
+    return t[s], t[e - 1]
+
+
+def cut_steady(x):
+    """Drop the creak a speaker trails off in: end where her steady voice does."""
+    return x[: int((voiced_span(x)[1] + STEADY_TAIL) * SR)]
+
+
+def cut_voice(x):
+    """A word that starts with breath ("hi"): start where the voice does."""
+    return trim(x[max(int((voiced_span(x)[0] - VOICE_LEAD) * SR), 0):])
+
+
+def cut_hum(x):
+    """The held hum that ends a word ("ung"): the voiced frames after the vowel's 1.2-4 kHz band has fallen away."""
+    a = analysis(x)
+    t, f0 = C.f0_track(a)
+    tilt = band_db(a, 1200, 4000) - band_db(a, 100, 600)
+    voiced = np.interp(np.arange(len(tilt)) * FRAME, t, f0) > 0
+    said = tilt[voiced]
+    vowel = np.median(said[: max(len(said) // 3, 1)])
+    s, e = max(runs(voiced & (tilt < vowel - HUM_DROP)), key=lambda r: r[1] - r[0])
+    return x[int((s * FRAME + FADE_IN) * SR): int(e * FRAME * SR)]
+
+
+CUTS = {"whole": lambda x: x, "stop": cut_stop, "glide": cut_glide, "steady": cut_steady, "voice": cut_voice,
+        "hum": cut_hum}
+
+
+def cut(clip, kind, x):
+    if kind == "held":
+        return cut_held(x, HELD_DROP.get(clip, HELD_DROP_VOICED))
+    return CUTS[kind](x)
 
 
 def finish(x):
@@ -302,7 +374,7 @@ def main():
             shutil.copy(os.path.join(OUT, f"{clip}.mp3"), stage)
         facts = {}
         for clip, (_, _, kind) in CLIPS.items():
-            x, gain = finish(CUTS[kind](trim(decode(src[clip]))))
+            x, gain = finish(cut(clip, kind, trim(decode(src[clip]))))
             encode(x, os.path.join(made, f"{clip}.mp3"))
             facts[clip] = f"{len(x) / SR:.2f} s, gain {gain:+.1f} dB"
 

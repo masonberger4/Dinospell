@@ -47,14 +47,15 @@ FORMANTS = {
 PITCH = {"women": 221, "men": 132}
 # The machine voice (Kokoro's af_heart) is a woman's.
 MACHINE_VOICE = "women"
-# The machine voice cannot make these well; a failing row is the case for a human recording, not a bug.
+# Every clip in the game is now a recording. These are for a clip scripts/make_sounds.py makes again:
+# the machine voice cannot make them well; a failing row is the case for a human recording, not a bug.
 # A recorded clip gets no such pass.
 NEEDS_RECORDING = {"z", "u", "a"}
-# Recordings the project's owner listened to beside the machine voice's clips and chose, each with the
-# row it fails: s, sh and f are short, a, i and u measure as other vowels, j has no voice and p opens
-# with a thump of breath on the microphone. Any other row still fails for them.
-BY_EAR = {"s": "held", "sh": "held", "f": "held", "a": "F1/F2", "i": "F1/F2", "u": "F1/F2",
-          "j": "voice (ms)", "p": "vowel tail"}
+# Recordings the project's owner listened to beside the clips the game had and chose, each with the
+# row it fails: a and u are said with the mouth wide open, which measures nearer the o of "hot", and
+# the th of "thumb" and ng last 0.31 and 0.35 s, because a person does not hold them longer and
+# nothing may be stretched. Any other row still fails for them.
+BY_EAR = {"a": "F1/F2", "u": "F1/F2", "th": "held", "ng": "held"}
 HELD_MIN, TAIL_MAX, VOICE_MIN, VOICED_MIN, R_F3_MAX = 0.4, 0.05, 0.015, 0.70, 2200
 # An h is the breath of the vowel after it, so its noise keeps that vowel's low formants (6 dB high
 # over low in Kokoro's h after a pause). A t release is high hiss (25 dB in t.mp3); an h said straight
