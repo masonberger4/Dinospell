@@ -150,3 +150,9 @@ export function trainOutcome(wrongBySlot: number[]): { outcome: Outcome; wrongTa
   const outcome: Outcome = wrongBySlot.some((w) => w >= 2) ? 'shown' : wrongTaps > 0 ? 'hint' : 'clean';
   return { outcome, wrongTaps };
 }
+
+/**
+ * How many cars wide a word is on screen: a letter team on one car (the ing of "sing") is drawn
+ * half as wide again. Egg hatch counts its spaces the same way.
+ */
+export const carWidths = (cars: readonly { letter: string }[]): number => cars.reduce((n, c) => n + (c.letter.length > 2 ? 1.5 : 1), 0);

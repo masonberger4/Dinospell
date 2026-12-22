@@ -1,3 +1,4 @@
+import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BlendIt, SoundHunt } from '../components/Activities';
 import { Bip, type Mood } from '../components/Bip';
@@ -437,15 +438,15 @@ export function DigShell(p: Props) {
 
   const card = p.card;
   return (
-    <div
+    <GameFrame
       className="battle dig"
       onClickCapture={(e) => {
         lastTile.current = (e.target as HTMLElement).closest<HTMLElement>('.tile');
       }}
     >
-      <div className="dig-top">
+      <FrameScene className="dig-top">
         <div className="dig-bip">
-          <Bip mood={mood} size={150} />
+          <Bip mood={mood} fill />
           <PowerMeter power={fill ?? power} glow={glow} />
         </div>
         <div className={`dig-wall ${glow ? 'shine' : ''}`} ref={wall} aria-label={`${p.fossil.name} skeleton: ${s.bones} of ${BONES} bones`}>
@@ -459,15 +460,15 @@ export function DigShell(p: Props) {
             🦴 {s.bones}/{BONES}
           </span>
         </div>
-      </div>
+      </FrameScene>
       {flyStar && (
         <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
           ⭐ +1
         </span>
       )}
-      <div className={`battle-panel ${busy ? 'busy' : ''}`}>
+      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`}>
         {card && !s.won && <Sandbox key={p.qKey} card={card} introduced={p.introduced} ready={ready} onDone={onDone} battle={battle} />}
-      </div>
+      </FrameAnswers>
       {showPrize && p.reward && (
         <div className="prize" role="dialog" aria-label="You found a skeleton">
           <div className="prize-skeleton">
@@ -485,6 +486,6 @@ export function DigShell(p: Props) {
           </div>
         </div>
       )}
-    </div>
+    </GameFrame>
   );
 }

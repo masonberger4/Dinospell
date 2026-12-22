@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
+import type { TileLook } from '../frame/fit';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
 import { StationIcon } from '../components/Icons';
@@ -9,7 +11,7 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { PowerMeter } from '../battle/PowerMeter';
 import { charge } from '../battle/power';
-import { fitsSlot } from './train';
+import { carWidths, fitsSlot } from './train';
 import { useSpelling } from './useSpelling';
 
 export interface TrainReward {
@@ -119,15 +121,23 @@ export function TrainShell(p: Props) {
 
   const sticker = p.reward ? stickerById(p.reward.sticker) : null;
   return (
-    <div className="train">
-      <div className="train-map" role="img" aria-label={`Stop ${Math.min(p.asked + 1, p.total)} of ${p.total}`}>
+    <GameFrame
+      className="train"
+      tile={CRATE}
+      top={
+        <div className="train-map" role="img" aria-label={`Stop ${Math.min(p.asked + 1, p.total)} of ${p.total}`}>
+          {Array.from({ length: p.total }, (_, i) => (
+            <span key={i} className={`stop ${i < p.asked ? 'passed' : i === p.asked ? 'here' : ''}`} />
+          ))}
+          <span className="station">
+            <StationIcon />
+          </span>
+        </div>
+      }
+    >
+      {/* In a corner of the scene and not in the row of stops, so ten stops stay round on a phone. */}
+      <div className="train-power">
         <PowerMeter power={fill ?? power} glow={glow} />
-        {Array.from({ length: p.total }, (_, i) => (
-          <span key={i} className={`stop ${i < p.asked ? 'passed' : i === p.asked ? 'here' : ''}`} />
-        ))}
-        <span className="station">
-          <StationIcon />
-        </span>
       </div>
       {p.card && !p.reward && (
         <TrainQuestion
@@ -168,9 +178,12 @@ export function TrainShell(p: Props) {
           </div>
         </div>
       )}
-    </div>
+    </GameFrame>
   );
 }
+
+/** A letter crate: square, a little smaller than a battle tile. */
+const CRATE: TileLook = { aspect: 1, letters: 0.64, words: 0.5, max: 104 };
 
 /** One train: a spelling card's word or a sound card's one car. */
 function TrainQuestion({
@@ -221,10 +234,12 @@ function TrainQuestion({
 
   const slotGroups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
   return (
-    <div className={`train-play ${leaving ? 'leaving' : ''} ${gold ? 'gold' : ''}`}>
-      <div className="track">
+    <div className={`train-play gf-through ${leaving ? 'leaving' : ''} ${gold ? 'gold' : ''}`}>
+      <FrameScene className="train-scene">
+      {/* The cars share the scene's width, so the track knows how many there are. */}
+      <div className="track" style={{ '--cars': carWidths(cars) } as CSSProperties}>
         <div className="engine">
-          <BipFlat mood={mood} size={150} />
+          <BipFlat mood={mood} fill />
         </div>
         {cars.map((car, i) => (
           <div
@@ -237,7 +252,8 @@ function TrainQuestion({
         ))}
       </div>
       <div className="rails" aria-hidden="true" />
-      <div className="yard">
+      </FrameScene>
+      <FrameAnswers className="yard">
         <button
           className="replay"
           onClick={s.replay}
@@ -257,7 +273,7 @@ function TrainQuestion({
             </button>
           ))}
         </div>
-      </div>
+      </FrameAnswers>
     </div>
   );
 }

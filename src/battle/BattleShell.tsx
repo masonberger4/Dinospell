@@ -1,3 +1,4 @@
+import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WornContext } from '../wornContext';
 import { ShieldIcon } from '../components/Icons';
@@ -234,8 +235,8 @@ export function BattleShell(p: Props) {
   const s = p.state;
   const sticker = p.reward ? stickerById(p.reward.sticker) : null;
   return (
-    <div className="battle">
-      <div className="arena" ref={el}>
+    <GameFrame className="battle">
+      <FrameScene className="arena" ref={el}>
         {flat && (
           <div className="arena-flat">
             <BipFlat mood="happy" size={180} />
@@ -256,13 +257,13 @@ export function BattleShell(p: Props) {
           </div>
         </div>}
         {badge && p.reward && <div className="star-badge">+{p.reward.stars} ⭐</div>}
-      </div>
+      </FrameScene>
       {flyStar && (
         <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
           ⭐ +1
         </span>
       )}
-      <div className={`battle-panel ${busy ? 'busy' : ''}`}>
+      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`}>
         {card && !s.won && (
           card.kind === 'sound' ? (
             <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready} />
@@ -270,7 +271,7 @@ export function BattleShell(p: Props) {
             <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready} />
           )
         )}
-      </div>
+      </FrameAnswers>
       {showPrize && p.reward && (
         <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
           <PresentPick
@@ -291,6 +292,6 @@ export function BattleShell(p: Props) {
           </div>
         </div>
       )}
-    </div>
+    </GameFrame>
   );
 }
