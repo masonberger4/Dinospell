@@ -204,9 +204,9 @@ def hold(x, dur, noise, t=0.12):
     if len(x) >= dur * SR:
         return x
     rate = len(x) / (dur * SR)
-    if noise:  # hiss: stretching noise sounds natural (Mase: s sounds great)
+    if noise:  # hiss: stretching noise sounds natural (the owner: s sounds great)
         return librosa.effects.time_stretch(x, rate=rate)
-    # Voiced sounds are never stretched or processed: Mase wants them as human
+    # Voiced sounds are never stretched or processed: the owner wants them as human
     # as possible, and stretched or re-synthesized ones sounded electronic.
     return x
 
@@ -253,7 +253,7 @@ RECIPES = {
     "h": ("breath", "ˈɑ. hˈʌ", {"tail": 0.05}),
     "s": ("final", "ˈæs", {"noise": 1}), "f": ("final", "ˈæf", {"noise": 1}),
     "th": ("final", "ˈæθ", {"noise": 1}), "sh": ("final", "ˈæʃ", {"noise": 1}),
-    # mmm, nnn, ng held long (Mase: hold them like s). Asked to say a string of
+    # mmm, nnn, ng held long (the owner: hold them like s). Asked to say a string of
     # m's after a pause, the voice hums one long natural mmm; it is cut out as is.
     "m": ("longhum", "ˈɑ… hmmmmmmmmmmmm", {"speed": 0.75, "skip": 0.08}),
     "n": ("longhum", "ˈɑ… nnnnnnnn", {"speed": 0.6}),

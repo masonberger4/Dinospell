@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Turn Mase's recorded letter sounds into the game's clips.
+"""Turn the owner's recorded letter sounds into the game's clips.
 
 The recorder page (public/record/, live at /record/) saves a zip of <clip>.wav
 files, already cut to the sound. This script only levels the volume and adds
-tiny fades so nothing clicks; no other effects (Mase wants the sounds natural).
+tiny fades so nothing clicks; no other effects (the owner wants the sounds natural).
 
     python3 scripts/import_recordings.py path/to/dinospell-sounds-*.zip
 

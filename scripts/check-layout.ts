@@ -186,10 +186,10 @@ interface Report {
   answers: number;
 }
 
-function measure(g: Game, min: { answer: number; letters: number; speaker: number }): Report {
+// `vw` and `vh` are the screen asked for, not innerWidth and innerHeight: a phone page that is too
+// wide reports the page's size there, so nothing would count as off the screen.
+function measure(g: Game, min: { answer: number; letters: number; speaker: number }, [vw, vh]: [number, number]): Report {
   const problems: string[] = [];
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
   const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
   const box = (e: Element) => e.getBoundingClientRect();
   const fmt = (r: DOMRect) => `${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`;
@@ -341,7 +341,7 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
     await settle(page, g);
     // `measure` runs in the page, so it goes there as text with everything it uses.
     const min = { answer: MIN_ANSWER, letters: MIN_LETTERS, speaker: MIN_SPEAKER };
-    const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)})`);
+    const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)}, ${JSON.stringify([w, h])})`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-${w}x${h}-${ask}.png` });
     const label = `${name.padEnd(5)} ${`${w}x${h}`.padEnd(9)} ${ask.padEnd(5)}`;
     console.log(`${report.problems.length ? 'FAIL' : 'ok  '} ${label} ${report.answers} answers, smallest ${report.answer}`);
