@@ -13,3 +13,9 @@ An early version removed whole hearts only, so some right answers showed no dama
 
 ## Saved progress
 Progress is version 2. New features add optional fields and leave the version alone, so older saves and backups still load. Do the same for anything new.
+
+## Lessons for 3D scenes
+- three.js draws a see-through double-sided material twice. Keep glow meshes one-sided.
+- three.js sizes Points as if the view were 90 degrees tall. Divide by `tan(fov / 2)`.
+- Put flat ground layers under y = 0, where `baseScene()` has its shadow floor, or they hide the shadows.
+- `npm run build` does not type-check `preview/`.

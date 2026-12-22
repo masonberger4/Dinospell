@@ -25,8 +25,7 @@ The content is in `src/content.ts`: 72 sounds and 283 words in 16 stages.
 How they were built:
 - The second oo (book) and ow (snow) have their own ids, `oo2` and `ow2`. `showLetter` writes them as oo and ow.
 - A word is split with the teams its own stage knows, so "ring" stays r, i, ng.
-- One tile applies to Sound hunt. The spelling games spell a team letter by letter, like sh. That is the builder's reading, and the owner has not been asked.
-- `riverRocks` (`src/battle/lava.ts`) and `wordCars` (`src/train/train.ts`) both count one per written letter. Change them together.
+- In Sound hunt every team is one tile. In the spelling games the six endings (ing, ang, ong, ung, ink, ank) are one car, egg or rock, and other teams go letter by letter, like sh.
 - Keep words to 5 letters. A 7-letter word ran off the side of Volcano run and Egg hatch at 390 px wide.
 - The builder picked the words. Nobody has checked every new word clip by ear; speech recognition could not make out "paw".
 
