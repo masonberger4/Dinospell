@@ -183,6 +183,14 @@ export function useSpelling({
     outcome: () => trainOutcome(wrongRef.current),
     readOut,
     pick,
+    /**
+     * The space a tap on this crate would fill right now, or -1 when the tap would be a wrong
+     * one or would do nothing. For a game that sends the crate on its way in the same tap.
+     */
+    fits: (crate: Crate): number => {
+      const at = placedRef.current.length;
+      return !busy.current && !faded.includes(crate.id) && fitsSlot(train, crate, at) ? at : -1;
+    },
     /** The child asked to hear the word or sound again. */
     replay: () => {
       tapped.current = true;

@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
+import { useStage3D } from '../frame/Stage3D';
 import type { TileLook } from '../frame/fit';
+import type { EggScene } from '../three/eggScene';
+import type { Play } from '../three/playHost';
+import { WornContext } from '../wornContext';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
 import { Baby } from '../components/Babies';
@@ -11,6 +15,8 @@ import { L, nextPraise } from '../lines';
 import { carWidths, fitsSlot, type Crate } from '../train/train';
 import { useSpelling } from '../train/useSpelling';
 import { kindName } from './babies';
+import { eggWide, roundPlace } from './places';
+import './egg3d.css';
 import { PowerMeter } from '../battle/PowerMeter';
 import { charge } from '../battle/power';
 
@@ -55,10 +61,21 @@ const babyLine = (b: Hatched) => (b.isNew ? L.newBaby(kindName(b.id)) : L.baby(k
 
 /**
  * Egg hatch: Bip says a word, the child drops a lettered egg into each space of a cracked egg
- * in order, and a full word hatches a baby. Flat SVG and CSS; tap an egg or drag it to the egg.
+ * in order, and a full word hatches a baby. Tap an egg or drag it to the egg.
+ *
+ * Where the device can draw 3D, the picture is a 3D nest in one of several places
+ * (src/three/eggScene.ts): the letter eggs fly from their buttons into a row of spaces in
+ * front of the nest. Everywhere else, and until the 3D code has loaded, it is the flat
+ * drawing below, with the letters dropped into spaces on the egg. The rules, the buttons,
+ * the help and Bip's words are the same in both.
  */
 export function EggShell(p: Props) {
   const { power = 0, supers = 0 } = p;
+  const worn = useContext(WornContext);
+  const [place] = useState(() => roundPlace(!p.entered));
+  // The 3D picture cannot join a word halfway: it has no way to show the letters already placed.
+  const [midWord, setMidWord] = useState(false);
+  const s3 = useStage3D<EggScene>(() => import('../three/eggScene').then((m) => m.eggScene({ place, worn })), { hold: midWord });
   // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super hatch.
   const powerRef = useRef(power);
   powerRef.current = power;
@@ -128,9 +145,12 @@ export function EggShell(p: Props) {
         </div>
       }
     >
+      {s3.stage}
       {p.card && !p.reward && (
         <EggQuestion
           key={p.qKey}
+          play={s3.play}
+          onMidWord={setMidWord}
           card={p.card}
           introduced={p.introduced}
           muted={!ready}
@@ -150,7 +170,7 @@ export function EggShell(p: Props) {
           ⭐ +1
         </span>
       )}
-      {p.reward && <GoldenEgg reward={p.reward} onHome={p.onHome} onNursery={p.onNursery} />}
+      {p.reward && <GoldenEgg reward={p.reward} onHome={p.onHome} onNursery={p.onNursery} play={s3.play} />}
     </GameFrame>
   );
 }
@@ -166,7 +186,13 @@ function EggQuestion({
   onCharge,
   power,
   glow,
+  play,
+  onMidWord,
 }: {
+  /** The 3D picture, when it is showing. */
+  play: Play<EggScene> | null;
+  /** Whether letters are placed, so the picture must stay as it is. */
+  onMidWord: (mid: boolean) => void;
   card: Card;
   introduced: string[];
   muted: boolean;
@@ -200,6 +226,7 @@ function EggQuestion({
       if (!(await s.readOut())) return;
       setStage('shake');
       sfx.crack();
+      playRef.current?.scene.rock(0.7);
       if (superHatch) {
         sfx.charge();
         sfx.sparkle();
@@ -211,12 +238,55 @@ function EggQuestion({
       setStage('open');
       sfx.cheep();
       setNext(true);
+      // The show never holds the next egg up: the arrow is there at once, as in the flat game.
+      const p3 = playRef.current;
+      if (p3) {
+        p3.release();
+        void p3.scene.hatch(b.id, { superHatch });
+      }
       await say([superHatch ? L.superHatch() : nextPraise(res.wrongTaps, res.outcome === 'shown'), babyLine(b)]);
     },
   });
   const { word, train: nest, cars, placed, faded, bounce, lit, mood, slot, glowing, shed } = s;
-  const pick = s.pick;
   const tray = stage === 'spell' ? s.crates : [];
+  const groups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
+
+  // ---- the 3D picture, when there is one ----
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    onMidWord(placed.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed.length]);
+  useEffect(
+    () => () => onMidWord(false),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  // A new egg, with a space in the row for each piece of its word.
+  useEffect(() => {
+    if (!play) return;
+    play.release();
+    play.scene.newEgg(cars.map((c, i) => ({ wide: eggWide(showLetter(c.letter)), group: groups[i] ? c.group % 3 : undefined })));
+    return () => play.release();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+  useEffect(() => play?.scene.setFilled(placed.length), [play, placed.length]);
+  useEffect(() => play?.scene.setLit(lit), [play, lit]);
+  useEffect(() => play?.scene.setMood(mood), [play, mood]);
+
+  /** A tap or a drop on the egg. In 3D a right letter egg flies to its space in the same tap, while its button is still there. */
+  const pick = (c: Crate, el: Element) => {
+    const p3 = playRef.current;
+    const at = p3 ? s.fits(c) : -1;
+    if (p3 && at >= 0) {
+      const to = p3.scene.space(at);
+      void p3.fly(el, { object: to, size: to.userData.size, keep: true }).then(() => {
+        if (s.alive.current) p3.scene.landed(at + 1, cars.length);
+      });
+    }
+    void s.pick(c);
+  };
 
   const down = (e: ReactPointerEvent<HTMLButtonElement>, c: Crate) => {
     dragRef.current = { id: c.id, x: e.clientX, y: e.clientY, moved: false };
@@ -239,12 +309,21 @@ function EggQuestion({
     afterDrag.current = true;
     setTimeout(() => (afterDrag.current = false), 50);
     const r = nestEl.current?.getBoundingClientRect();
-    if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pick(c);
+    if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) pick(c, e.currentTarget);
   };
 
-  const groups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
   return (
     <div className={`egg-play gf-through stage-${stage} ${glow ? 'super' : ''}`}>
+      {play ? (
+        <FrameScene className="egg-stage egg-3d">
+          {/* Anywhere in the picture is the egg, for a letter egg that is dragged. */}
+          <div className="egg-drop" ref={nestEl} />
+          <div className="egg-meter3d">
+            <PowerMeter power={power} glow={glow} />
+          </div>
+          {baby?.isNew && <span className="new-badge egg-new3d">New!</span>}
+        </FrameScene>
+      ) : (
       <FrameScene className="egg-stage">
         <div className={`egg-bip ${mood === 'cheer' ? 'cheer' : ''}`}>
           <BipFlat mood={mood} fill />
@@ -276,6 +355,7 @@ function EggQuestion({
           </div>
         </div>
       </FrameScene>
+      )}
       <FrameAnswers className="egg-answers">
         <button
           className="replay egg-replay"
@@ -298,9 +378,9 @@ function EggQuestion({
               dragRef.current = null;
               setDrag(null);
             }}
-            onClick={() => {
+            onClick={(e) => {
               if (afterDrag.current) return;
-              pick(c);
+              pick(c, e.currentTarget);
             }}
           >
             {showLetter(c.letter)}
@@ -368,10 +448,21 @@ function EggCap() {
 }
 
 /** The round's last egg: three taps crack it, then the stars and the babies hatched. */
-function GoldenEgg({ reward, onHome, onNursery }: { reward: EggReward; onHome: () => void; onNursery: () => void }) {
+function GoldenEgg({ reward, onHome, onNursery, play }: { reward: EggReward; onHome: () => void; onNursery: () => void; play: Play<EggScene> | null }) {
   const [taps, setTaps] = useState(0);
+  const tapsNow = useRef(0);
   const gone = useRef(false);
   const open = taps >= 3;
+
+  // In 3D the golden egg is the egg in the nest, turned to gold. A picture that arrives late catches up.
+  useEffect(() => {
+    if (!play) return;
+    play.release();
+    play.scene.newEgg([], true);
+    if (tapsNow.current >= 3) play.scene.hatched(reward.golden.id);
+    else if (tapsNow.current) play.scene.landed(tapsNow.current, 3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
 
   useEffect(() => {
     gone.current = false;
@@ -396,15 +487,51 @@ function GoldenEgg({ reward, onHome, onNursery }: { reward: EggReward; onHome: (
   }, [open]);
 
   const tap = () => {
-    if (open) return;
+    if (tapsNow.current >= 3) return;
     sfx.crack();
-    setTaps((t) => t + 1);
+    const n = ++tapsNow.current;
+    setTaps(n);
+    play?.scene.landed(n, 3);
+    if (n >= 3) void play?.scene.hatch(reward.golden.id);
   };
+  const tapLabel = `Golden egg: tap it ${3 - taps} more ${3 - taps === 1 ? 'time' : 'times'}`;
+  const buttons = (
+    <>
+      <button className="play" onClick={onHome} aria-label="Done">
+        ✔
+      </button>
+      <button className="round scene-round" onClick={onNursery} aria-label="My babies">
+        <NestIcon />
+      </button>
+    </>
+  );
+
+  if (play) {
+    // The egg and its baby are in the 3D picture: the whole picture is the button, and the
+    // stars and the way on wait where the answers were.
+    return (
+      <div className="egg-play gf-through">
+        <FrameScene className="egg-stage egg-3d" role="group" aria-label={open ? 'You hatched' : 'Golden egg'}>
+          {!open && <button className="golden-egg golden-tap" onClick={tap} aria-label={tapLabel} />}
+          {open && reward.golden.isNew && <span className="new-badge egg-new3d">New!</span>}
+        </FrameScene>
+        <FrameAnswers className="egg-answers golden-answers">
+          {open && (
+            <>
+              <div className="prize-stars">+{reward.stars} ⭐</div>
+              <div className="prize-hatched">{L.hatched(reward.hatched).text}</div>
+              <div className="home-buttons">{buttons}</div>
+            </>
+          )}
+        </FrameAnswers>
+      </div>
+    );
+  }
 
   return (
     <div className="prize golden-prize" role="dialog" aria-label={open ? 'You hatched' : 'Golden egg'}>
       {!open ? (
-        <button className={`golden-egg crack-${taps}`} onClick={tap} aria-label={`Golden egg: tap it ${3 - taps} more ${3 - taps === 1 ? 'time' : 'times'}`}>
+        <button className={`golden-egg crack-${taps}`} onClick={tap} aria-label={tapLabel}>
           <svg viewBox="0 0 160 200" aria-hidden="true">
             <path d="M80 8C46 8 14 70 14 124c0 44 30 68 66 68s66-24 66-68C146 70 114 8 80 8z" fill="#ffd43b" stroke={OUTLINE} strokeWidth="5" />
             <path d="M40 50C52 30 66 20 80 20" stroke="#fff8d6" strokeWidth="8" fill="none" strokeLinecap="round" />
@@ -422,18 +549,7 @@ function GoldenEgg({ reward, onHome, onNursery }: { reward: EggReward; onHome: (
           <div className="prize-hatched">{L.hatched(reward.hatched).text}</div>
         </>
       )}
-      <div className="home-buttons">
-        {open && (
-          <>
-            <button className="play" onClick={onHome} aria-label="Done">
-              ✔
-            </button>
-            <button className="round scene-round" onClick={onNursery} aria-label="My babies">
-              <NestIcon />
-            </button>
-          </>
-        )}
-      </div>
+      <div className="home-buttons">{open && buttons}</div>
     </div>
   );
 }

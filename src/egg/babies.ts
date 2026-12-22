@@ -18,6 +18,19 @@ export const COLORS = ['teal', 'yellow', 'purple'] as const;
 export type Kind = (typeof KINDS)[number]['id'];
 export type BabyColor = (typeof COLORS)[number];
 
+/** A baby's three shades, shared by its flat drawing and its 3D model. */
+export interface BabyPalette {
+  main: string;
+  light: string;
+  dark: string;
+}
+
+export const BABY_PALETTES: Record<BabyColor, BabyPalette> = {
+  teal: { main: '#2bb5b5', light: '#aeece6', dark: '#1a7f80' },
+  yellow: { main: '#ffc94d', light: '#fff0b8', dark: '#d9962a' },
+  purple: { main: '#9775fa', light: '#dcd0ff', dark: '#6741d9' },
+};
+
 /** A baby's id is its kind and color: "trex-teal". */
 export const BABY_IDS: string[] = KINDS.flatMap((k) => COLORS.map((c) => `${k.id}-${c}`));
 

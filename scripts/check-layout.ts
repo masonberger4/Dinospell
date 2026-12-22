@@ -5,6 +5,11 @@
 //   npx tsx scripts/check-layout.ts --only egg,train --size 390x664 --shots /tmp/shots
 //   npx tsx scripts/check-layout.ts --url http://localhost:5173/    a server already running
 //
+// A game whose picture is 3D where the device can draw it (Egg hatch) is checked twice: in 3D,
+// and with `?flat` in the address, which is the flat backup a device without 3D gets. In 3D
+// the scene itself says what must be seen (`shown` in src/three/playHost.ts), and each answer
+// letter's 3D body must stand on its button.
+//
 // `npm test` cannot do this: its test browser has no layout. This needs Chromium once:
 //   npx playwright install chromium
 //
@@ -47,6 +52,13 @@ interface Game {
   /** Things that must not sit on top of each other, in pairs. */
   apart?: [string, string][];
   marks: Mark[];
+  /** Its picture in 3D, where it has one: what replaces `scene`, `inside` and `apart` then. */
+  in3d?: {
+    scene: Record<string, [number, number]>;
+    inside: [string, string][];
+    /** The scene's own things: each must be inside the scene's part of the screen and at least this big. */
+    shown: Record<string, [number, number]>;
+  };
 }
 
 const GAMES: Record<string, Game> = {
@@ -104,6 +116,11 @@ const GAMES: Record<string, Game> = {
     ],
     apart: [['.egg-bip .bip', '.egg-nest']],
     marks: [{ sel: '.egg-strip .mini-egg', min: 18, ratio: [0.7, 0.9] }],
+    in3d: {
+      scene: { '.egg-stage': [200, 120], '.egg-meter3d': [50, 20] },
+      inside: [['.egg-meter3d', '.egg-stage']],
+      shown: { Bip: [36, 60], 'the egg': [44, 60], 'the word row': [34, 34] },
+    },
   },
   dig: {
     play: 'Play Fossil dig',
@@ -277,6 +294,40 @@ function measure(g: Game, min: { answer: number; letters: number; speaker: numbe
   return { problems: [...new Set(problems)], answer: `${Math.round(smallest)} px, letters ${Math.round(letters)} px`, answers: answers.length };
 }
 
+/** What only a 3D picture can get wrong: its own things out of view, or a letter off its button. */
+function measure3d(shown: Record<string, [number, number]>): string[] {
+  interface Box {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+  const hook = (window as unknown as { __letters3d?: { shown(): (Box & { name: string })[]; measure(): (Box & { label: string; mode: string; button: Box | null })[] } }).__letters3d;
+  const part = document.querySelector('.gf-scene')?.getBoundingClientRect();
+  const canvas = document.querySelector<HTMLCanvasElement>('.gf-stage3d canvas');
+  if (!hook || !part || !canvas || canvas.width < 10 || canvas.height < 10) return ['the 3D picture is not drawn'];
+  const problems: string[] = [];
+  const fmt = (b: Box) => `${Math.round(b.w)}x${Math.round(b.h)} at ${Math.round(b.x)},${Math.round(b.y)}`;
+  const things = hook.shown();
+  for (const [name, [w, h]] of Object.entries(shown)) {
+    const t = things.find((x) => x.name === name);
+    if (!t) {
+      problems.push(`${name} is missing from the 3D picture`);
+      continue;
+    }
+    if (t.x < part.left - 1 || t.y < part.top - 1 || t.x + t.w > part.right + 1 || t.y + t.h > part.bottom + 1)
+      problems.push(`${name} is outside the scene's part of the screen (${fmt(t)} in ${Math.round(part.width)}x${Math.round(part.height)} at ${Math.round(part.left)},${Math.round(part.top)})`);
+    if (t.w < w || t.h < h) problems.push(`${name} is too small in the 3D picture (${fmt(t)}, needs ${w}x${h})`);
+  }
+  for (const f of hook.measure()) {
+    if (f.mode !== 'seat' || !f.button) continue;
+    const b = f.button;
+    if (Math.abs(f.x - b.x) > 1.5 || Math.abs(f.y - b.y) > 1.5 || Math.abs(f.w - b.w) > 1.5 || Math.abs(f.h - b.h) > 1.5)
+      problems.push(`the 3D letter "${f.label}" is not on its button (${fmt(f)}, button ${fmt(b)})`);
+  }
+  return problems;
+}
+
 // ---------- running it ----------
 
 function arg(name: string): string | undefined {
@@ -324,8 +375,9 @@ async function settle(page: Page, g: Game): Promise<void> {
   }
 }
 
-async function check(browser: Browser, url: string, name: string, [w, h]: [number, number], ask: Ask, shots?: string): Promise<string[]> {
-  const g = GAMES[name];
+async function check(browser: Browser, url: string, name: string, [w, h]: [number, number], ask: Ask, shots?: string, mode?: 'flat' | '3D'): Promise<string[]> {
+  const g = mode === '3D' ? { ...GAMES[name], ...GAMES[name].in3d, apart: [] } : GAMES[name];
+  if (mode === 'flat') url += '?flat';
   const phone = Math.min(w, h) < 600;
   const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -338,18 +390,24 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
     await page.reload();
     // The home buttons bob up and down, so they never count as still.
     await page.getByLabel(g.play).click({ force: true });
+    if (mode === '3D') {
+      // The 3D code loads after the game opens; then the letters grow into their places.
+      await page.waitForSelector('.game-frame[data-gf3d]', { timeout: 60000 });
+      await page.waitForTimeout(1200);
+    }
     await settle(page, g);
     // `measure` runs in the page, so it goes there as text with everything it uses.
     const min = { answer: MIN_ANSWER, letters: MIN_LETTERS, speaker: MIN_SPEAKER };
     const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)})`);
-    if (shots) await page.screenshot({ path: `${shots}/${name}-${w}x${h}-${ask}.png` });
-    const label = `${name.padEnd(5)} ${`${w}x${h}`.padEnd(9)} ${ask.padEnd(5)}`;
+    if (mode === '3D') report.problems.push(...(await page.evaluate<string[]>(`(${measure3d})(${JSON.stringify(GAMES[name].in3d!.shown)})`)));
+    if (shots) await page.screenshot({ path: `${shots}/${name}${mode ? `-${mode}` : ''}-${w}x${h}-${ask}.png` });
+    const label = `${name.padEnd(5)} ${(mode ?? '').padEnd(4)} ${`${w}x${h}`.padEnd(9)} ${ask.padEnd(5)}`;
     console.log(`${report.problems.length ? 'FAIL' : 'ok  '} ${label} ${report.answers} answers, smallest ${report.answer}`);
     for (const p of report.problems) console.log(`       ${p}`);
     return report.problems.map((p) => `${label} ${p}`);
   } catch (e) {
-    console.log(`FAIL ${name} ${w}x${h} ${ask}: ${(e as Error).message.split('\n')[0]}`);
-    return [`${name} ${w}x${h} ${ask}: did not open`];
+    console.log(`FAIL ${name} ${mode ?? ''} ${w}x${h} ${ask}: ${(e as Error).message.split('\n')[0]}`);
+    return [`${name} ${mode ?? ''} ${w}x${h} ${ask}: did not open`];
   } finally {
     await context.close();
   }
@@ -374,7 +432,8 @@ async function main() {
   for (const name of only) {
     if (!GAMES[name]) throw new Error(`No game called ${name}. Games: ${Object.keys(GAMES).join(', ')}`);
     const asks: Ask[] = GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word'];
-    for (const size of sizes) for (const ask of asks) jobs.push(() => check(browser, url!, name, size, ask, shots));
+    const modes: ('flat' | '3D' | undefined)[] = GAMES[name].in3d ? ['3D', 'flat'] : [undefined];
+    for (const mode of modes) for (const size of sizes) for (const ask of asks) jobs.push(() => check(browser, url!, name, size, ask, shots, mode));
   }
   // A few at a time: each page draws a 3D scene without a graphics card.
   const failed: string[] = [];
