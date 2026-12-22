@@ -14,6 +14,11 @@ An early version removed whole hearts only, so some right answers showed no dama
 ## Saved progress
 Progress is version 2. New features add optional fields and leave the version alone, so older saves and backups still load. Do the same for anything new.
 
+## Bip in Lava river
+- `src/three/riverBip.ts` acts out every act in `src/lava/river.ts`, inside its time in `ACT_MS`. The scene gives it the spots and the lava's height, and moves the wrong rock by its `ride`.
+- To watch the moves: `npx vite -c preview/river-bip/vite.config.ts`.
+- The front flip, the spin out of the lava, the steam off his head and the giggle's bobbing are the builder's choices. The giggle has no sound of its own.
+
 ## Lessons for 3D scenes
 - three.js draws a see-through double-sided material twice. Keep glow meshes one-sided.
 - three.js sizes Points as if the view were 90 degrees tall. Divide by `tan(fov / 2)`.
