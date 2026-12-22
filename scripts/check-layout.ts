@@ -1,14 +1,14 @@
-// Opens every framed game in a real browser at phone, tablet and laptop sizes and fails when
+// Opens every game in a real browser at phone, tablet and laptop sizes and fails when
 // anything needed to answer is off-screen, squashed, cut off or under something else.
 //
 //   npm run check:layout                       build, then check everything
 //   npx tsx scripts/check-layout.ts --only egg,train --size 390x664 --shots /tmp/shots
 //   npx tsx scripts/check-layout.ts --url http://localhost:5173/    a server already running
 //
-// A game whose picture is 3D where the device can draw it (Egg hatch) is checked twice: in 3D,
-// and with `?flat` in the address, which is the flat backup a device without 3D gets. In 3D
-// the scene itself says what must be seen (`shown` in src/three/playHost.ts), and each answer
-// letter's 3D body must stand on its button.
+// A game with `in3d` (Egg hatch) keeps its frame with or without 3D, so one entry is checked
+// twice: in 3D, and as on a device without 3D, which gets the flat backup. In 3D the scene
+// itself says what must be seen (`shown` in src/three/playHost.ts), and each answer letter's
+// 3D body must stand on its button.
 //
 // `npm test` cannot do this: its test browser has no layout. This needs Chromium once:
 //   npx playwright install chromium
@@ -41,6 +41,10 @@ interface Game {
   play: string;
   /** A spelling game: it builds words a letter at a time, so a letter team is one wide piece. */
   spells?: boolean;
+  /** The rounds to open, when they are not the usual ones. */
+  asks?: Ask[];
+  /** Open it as on a device without 3D. */
+  flat?: boolean;
   /** The buttons a child answers with. */
   answers: string;
   /** The speaker button that says the question again. */
@@ -52,7 +56,10 @@ interface Game {
   /** Things that must not sit on top of each other, in pairs. */
   apart?: [string, string][];
   marks: Mark[];
-  /** Its picture in 3D, where it has one: what replaces `scene`, `inside` and `apart` then. */
+  /**
+   * Its picture in 3D, where the same frame holds a 3D scene or a flat drawing: what replaces
+   * `scene`, `inside` and `apart` in 3D. The game is then checked both ways.
+   */
   in3d?: {
     scene: Record<string, [number, number]>;
     inside: [string, string][];
@@ -134,6 +141,32 @@ const GAMES: Record<string, Game> = {
     apart: [['.dig-bip', '.dig-wall']],
     marks: [],
   },
+  // Its rounds ask words, or sounds only of a child who has met very few.
+  river: {
+    play: 'Play volcano run',
+    asks: ['word', 'team'],
+    answers: '.river3d button.tile',
+    speaker: '.river3d .replay',
+    scene: { '.river3d .gf-scene': [200, 120], '.lava-pill': [40, 24] },
+    inside: [['.lava-pill', '.river3d .gf-scene']],
+    apart: [['.lava-pill', '.lava-pill']],
+    marks: [{ sel: '.lava-hud .heart', min: 14, ratio: [0.8, 1.25] }],
+  },
+  // Volcano run without 3D has a layout of its own (src/lava/lava.css).
+  'river-flat': {
+    play: 'Play volcano run',
+    asks: ['word', 'team'],
+    flat: true,
+    answers: 'button.river-tile',
+    speaker: '.river-tray .replay',
+    scene: { '.river-scene': [200, 120], '.river-rock.next': [32, 30], '.lava-pill': [40, 24] },
+    inside: [
+      ['.lava-pill', '.river-scene'],
+      ['.river-rock.next', '.river-scene'],
+    ],
+    apart: [['.lava-pill', '.lava-pill']],
+    marks: [{ sel: '.lava-hud .heart', min: 14, ratio: [0.8, 1.25] }],
+  },
 };
 
 const SIZES: [number, number][] = [
@@ -203,10 +236,10 @@ interface Report {
   answers: number;
 }
 
-function measure(g: Game, min: { answer: number; letters: number; speaker: number }): Report {
+// `vw` and `vh` are the screen asked for, not innerWidth and innerHeight: a phone page that is too
+// wide reports the page's size there, so nothing would count as off the screen.
+function measure(g: Game, min: { answer: number; letters: number; speaker: number }, [vw, vh]: [number, number]): Report {
   const problems: string[] = [];
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
   const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
   const box = (e: Element) => e.getBoundingClientRect();
   const fmt = (r: DOMRect) => `${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`;
@@ -377,12 +410,16 @@ async function settle(page: Page, g: Game): Promise<void> {
 
 async function check(browser: Browser, url: string, name: string, [w, h]: [number, number], ask: Ask, shots?: string, mode?: 'flat' | '3D'): Promise<string[]> {
   const g = mode === '3D' ? { ...GAMES[name], ...GAMES[name].in3d, apart: [] } : GAMES[name];
-  if (mode === 'flat') url += '?flat';
+
   const phone = Math.min(w, h) < 600;
   const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block' });
   const page = await context.newPage();
   // tsx names the functions it compiles; the page has no such helper.
   await page.addInitScript('globalThis.__name = (f) => f');
+  if (g.flat || mode === 'flat')
+    await page.addInitScript(
+      'for (const C of [HTMLCanvasElement, OffscreenCanvas]) { const get = C.prototype.getContext; C.prototype.getContext = function (kind, ...o) { return /^webgl/.test(kind) ? null : get.call(this, kind, ...o); }; }',
+    );
   try {
     await page.goto(url);
     await page.getByLabel(g.play).waitFor({ timeout: 30000 });
@@ -398,7 +435,7 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
     await settle(page, g);
     // `measure` runs in the page, so it goes there as text with everything it uses.
     const min = { answer: MIN_ANSWER, letters: MIN_LETTERS, speaker: MIN_SPEAKER };
-    const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)})`);
+    const report: Report = await page.evaluate(`(${measure})(${JSON.stringify(g)}, ${JSON.stringify(min)}, ${JSON.stringify([w, h])})`);
     if (mode === '3D') report.problems.push(...(await page.evaluate<string[]>(`(${measure3d})(${JSON.stringify(GAMES[name].in3d!.shown)})`)));
     if (shots) await page.screenshot({ path: `${shots}/${name}${mode ? `-${mode}` : ''}-${w}x${h}-${ask}.png` });
     const label = `${name.padEnd(5)} ${(mode ?? '').padEnd(4)} ${`${w}x${h}`.padEnd(9)} ${ask.padEnd(5)}`;
@@ -431,7 +468,7 @@ async function main() {
   const jobs: (() => Promise<string[]>)[] = [];
   for (const name of only) {
     if (!GAMES[name]) throw new Error(`No game called ${name}. Games: ${Object.keys(GAMES).join(', ')}`);
-    const asks: Ask[] = GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word'];
+    const asks: Ask[] = GAMES[name].asks ?? (GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word']);
     const modes: ('flat' | '3D' | undefined)[] = GAMES[name].in3d ? ['3D', 'flat'] : [undefined];
     for (const mode of modes) for (const size of sizes) for (const ask of asks) jobs.push(() => check(browser, url!, name, size, ask, shots, mode));
   }

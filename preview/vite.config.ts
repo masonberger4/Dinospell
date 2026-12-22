@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 // Builds the attack preview page (preview/index.html) on its own, for the
-// choices page Mase uses to watch and pick Bip's attacks. Not part of the game.
+// choices page the owner uses to watch and pick Bip's attacks. Not part of the game.
 export default defineConfig({
   root: 'preview',
   base: './',

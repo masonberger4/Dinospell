@@ -1,0 +1,26 @@
+/* Lava river in 3D sits in the shared game frame (src/frame), which sets the page around it. */
+.river3d .river {
+  position: absolute;
+  inset: 0;
+}
+/* The place of a letter that is falling with Bip. */
+.game-frame .gf-answers .tile.river3d-out {
+  visibility: hidden;
+  display: block;
+  box-sizing: border-box;
+  overflow: hidden;
+  flex: none;
+  width: var(--gf-tw, 96px);
+  min-width: 0;
+  height: var(--gf-th, 96px);
+  padding: 0;
+  font-size: var(--gf-font, 60px);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* A phone on its side: the letters are on the right, so the hearts and stars keep to the scene. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .lava:has(> .river3d) {
+    --side: 45.5%;
+  }
+}

@@ -1,5 +1,6 @@
-// A test page for Lava river while the app does not use it yet. Not part of the game or its build.
+// A test page for Volcano run's lava river, to play it with words of your own. Not part of the game or its build.
 // Run `npm run dev` and open /preview/lava.html, or /preview/lava.html?words=pig,ship,sheep to pick the words.
+// It is drawn in 3D; add &flat for the flat picture.
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../src/index.css';
@@ -9,8 +10,10 @@ import { ALL_SOUNDS } from '../src/content';
 import { newCard } from '../src/engine/scheduler';
 import { startRound, type Round } from '../src/engine/session';
 import { LavaShell } from '../src/lava/LavaShell';
+import { River3D } from '../src/lava/River3D';
 
-const words = (new URLSearchParams(location.search).get('words') ?? 'pig,ship,sat').split(',');
+const query = new URLSearchParams(location.search);
+const words = (query.get('words') ?? 'pig,ship,sat').split(',');
 const introduced = ALL_SOUNDS.map((s) => s.letter);
 
 function newRound(): Round {
@@ -55,6 +58,7 @@ function Page() {
         onEntered={() => setEntered(true)}
         found={['smiley volcano']}
         reward={state.won ? { stars: state.stars + state.meter.supers, sticker: 'smiley volcano' } : null}
+        View={query.has('flat') ? undefined : River3D}
         onHome={() => location.reload()}
         onScene={() => location.reload()}
       />

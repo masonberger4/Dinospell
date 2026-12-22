@@ -41,7 +41,7 @@ vi.mock('./audio', () => {
         voice.talking.push({ text, end: resolve });
       }),
   );
-  const names = ['zap', 'whoosh', 'roar', 'hit', 'boing', 'shield', 'stomp', 'sparkle', 'chomp', 'pew', 'rocket', 'charge', 'freeze', 'boom', 'pop', 'click', 'spring', 'thunder', 'pip'];
+  const names = ['zap', 'whoosh', 'roar', 'hit', 'boing', 'shield', 'stomp', 'sparkle', 'chomp', 'pew', 'rocket', 'charge', 'freeze', 'boom', 'pop', 'click', 'spring', 'thunder', 'pip', 'splash', 'steamPop', 'heartLost'];
   return {
     say,
     stopSpeaking: vi.fn(),
@@ -69,8 +69,8 @@ const { beep } = await import('./audio');
 const { MeetSound, SoundHunt, BlendIt } = await import('./components/Activities');
 const { BattleShell } = await import('./battle/BattleShell');
 const { NinjaShell } = await import('./battle/NinjaShell');
-const { VolcanoShell } = await import('./battle/VolcanoShell');
-const { startVolcano } = await import('./battle/volcano');
+const { LavaShell } = await import('./lava/LavaShell');
+const { startLava } = await import('./battle/lava');
 const { OPPONENTS } = await import('./battle/dinoBattle');
 const { startBattle } = await import('./battle/battle');
 const { startNinja } = await import('./battle/ninja');
@@ -419,58 +419,44 @@ describe('Dino Battle', () => {
 });
 
 describe('Volcano run', () => {
-  const volcanoProps = {
-    state: startVolcano(), left: 5, found: [], onEntered: vi.fn(), introduced, onAnswer: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
+  const lavaProps = {
+    state: startLava(), found: [], onEntered: vi.fn(), introduced, onState: vi.fn(), onCross: vi.fn(), onHome: vi.fn(), onScene: vi.fn(),
   };
-  // Bip runs in to the edge (about 0.7 s) before he asks: wait for that, as long as a slow machine takes.
+  // Bip runs in to the bank (0.7 s) before he asks: wait for that, as long as a slow machine takes.
   const arrive = async (until: () => boolean) => {
     for (let i = 0; i < 200 && !until(); i++) await act(async () => new Promise((r) => setTimeout(r, 25)));
+    await settle();
   };
+  const rocks = () => tiles().length > 0;
 
-  it('while Bip talks: a stone can be tapped during "Let\'s run to the volcano!"', async () => {
-    await show(<VolcanoShell {...volcanoProps} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
-    expect(saying()).toBe(label(L.volcanoGo()));
+  it('while Bip talks: a rock can be tapped during "Let\'s cross the lava!"', async () => {
+    const onState = vi.fn();
+    await show(<LavaShell {...lavaProps} onState={onState} entered={false} card={card('sound', 's')} qKey={0} reward={null} />);
+    expect(saying()).toBe(label(L.riverGo()));
+    await arrive(rocks);
+    expect(saying(), 'he is still talking when the rocks are up').toBe(label(L.riverGo()));
     await press(tile(showLetter('s')));
-    expect(beep.yes).toHaveBeenCalled();
-    expect(PRAISE.clean).toContain(saying());
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ rock: 1, stars: 1 }));
+    expect(voice.log).toContain(`cut short: ${label(L.riverGo())}`);
   });
 
-  it('while Bip talks: a stone tapped while he asks counts and cuts his question short', async () => {
-    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} reward={null} />);
-    await arrive(() => saying() === label(L.huntPrompt('s')));
-    expect(saying()).toBe(label(L.huntPrompt('s')));
+  it('while Bip talks: a rock tapped while he asks counts and cuts his question short', async () => {
+    const onState = vi.fn();
+    await show(<LavaShell {...lavaProps} onState={onState} entered card={card('sound', 's')} qKey={0} reward={null} />);
+    await arrive(() => rocks() && saying() !== '');
+    const asked = saying();
+    expect(asked).not.toBe('');
     await press(tile(showLetter('s')));
-    expect(beep.yes).toHaveBeenCalled();
-    expect(voice.log).toContain(`cut short: ${label(L.huntPrompt('s'))}`);
-    expect(PRAISE.clean).toContain(saying());
-  });
-
-  // Source: the power meter plan: Volcano run's third pip is the super jump, and Bip says "Super jump!".
-  it('the third pip: a right first tap says "Super jump!" instead of the praise and fills all three pips', async () => {
-    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} power={2} reward={null} />);
-    await arrive(() => saying() === label(L.huntPrompt('s')));
-    await press(tile(showLetter('s')));
-    expect(saying()).toContain(label(L.superJump()));
-    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 3 of 3');
-  });
-
-  // Source: the power meter plan: a first tap after a wrong tap leaves the meter as it is, with the plain praise.
-  it('an answer after a wrong tap says the plain praise and leaves the pips', async () => {
-    await show(<VolcanoShell {...volcanoProps} entered card={card('sound', 's')} qKey={0} power={2} reward={null} />);
-    await arrive(() => saying() === label(L.huntPrompt('s')));
-    const wrong = tiles().find((t) => t.textContent !== showLetter('s'));
-    if (wrong) await press(wrong);
-    await press(tile(showLetter('s')));
-    expect(saying()).not.toContain(label(L.superJump()));
-    expect(host.querySelector('.power')?.getAttribute('aria-label')).toBe('Power 2 of 3');
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ rock: 1 }));
+    expect(voice.log).toContain(`cut short: ${asked}`);
   });
 
   // Intent (the plan's finish: "We made it to the volcano!", then the prize and its treasure line).
-  it('the last stream: Bip says "We made it to the volcano!", then the prize shows and names the treasure', async () => {
-    const won = { crossed: 10, won: true };
+  it('the last river: Bip says "We made it to the volcano!", then the prize shows and names the treasure', async () => {
+    const won = { ...startLava(), rivers: 3, won: true };
     await show(
       <StrictMode>
-        <VolcanoShell {...volcanoProps} state={won} left={0} entered card={null} qKey={9} reward={{ stars: 10, sticker: 'fire gem' }} />
+        <LavaShell {...lavaProps} state={won} entered card={null} qKey={3} reward={{ stars: 10, sticker: 'fire gem' }} />
       </StrictMode>,
     );
     await arrive(() => saying() === label(L.volcanoWin()));

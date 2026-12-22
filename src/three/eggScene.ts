@@ -255,6 +255,17 @@ function knollGeometry(ground: string): T.BufferGeometry {
   return geo;
 }
 
+/** A blank egg for the spaces still to fill: a letter egg's shape (letterShapes.ts) with fewer sides, as it has no shading to carry. */
+function blankEgg(): T.BufferGeometry {
+  const pts: T.Vector2[] = [];
+  const N = 7;
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI;
+    pts.push(new T.Vector2((Math.sin(a) * (1 + 0.17 * Math.cos(a)) * 0.5) / 1.014, -Math.cos(a) * 0.5));
+  }
+  return new T.LatheGeometry(pts, 12).translate(0, 0, -0.5);
+}
+
 const tinted = (color = '#ffffff') => {
   const m = prop(color);
   m.vertexColors = true;
@@ -338,8 +349,8 @@ export const eggScene =
 
     // The word row: a twig cup for each space, a blank egg where a letter is still to come, a
     // bright one for the next, and bands for letters that go together.
-    const ghostGeo = eggShape();
-    ghostGeo.material.dispose();
+    const shape = eggShape();
+    const ghostGeo = { geometry: blankEgg(), deep: shape.deep };
     const ghostMat = flat('#f7f3ea');
     const ghosts = new T.InstancedMesh(ghostGeo.geometry, ghostMat, MAX_SPACES);
     // A dark edge round each, so an empty space shows on snow as well as on grass: the same
@@ -477,7 +488,7 @@ export const eggScene =
 
     const play: EggScene = {
       scene,
-      shape: eggShape(),
+      shape,
       // Bip, the nest and the word row in front, with room over their heads for the baby's hops.
       frame: () => ({ at: new T.Vector3(0, 1.68, 0.5), fit: [7.1, 5.15], rise: RISE }),
       update(_t, dt) {

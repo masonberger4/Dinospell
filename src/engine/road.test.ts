@@ -41,7 +41,7 @@ describe('trophies', () => {
     expect([0, 19, 20, 39, 40, ROAD_TOTAL - 1, ROAD_TOTAL].map(trophiesAt)).toEqual([0, 0, 1, 1, 2, TROPHY_COUNT - 1, TROPHY_COUNT]);
   });
 
-  // Mase's rule for the letter teams: trophies already earned are kept. Before them, trophy 10 came at all 203 sounds and words.
+  // The owner's rule for the letter teams: trophies already earned are kept. Before them, trophy 10 came at all 203 sounds and words.
   it('keeps all ten trophies of a save that had met everything before the letter teams', () => {
     const cards: Record<string, Card> = {};
     for (const st of STAGES.filter((s) => s.n <= 10)) {

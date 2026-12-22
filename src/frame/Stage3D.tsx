@@ -13,8 +13,7 @@
 // each has a 3D letter standing where it is (src/three/playHost.ts).
 //
 // `mode` is 'wait' while three.js loads, then 'on', or 'off' where there is no 3D: no WebGL
-// (the tests' browser has none), a scene that failed to build, a game that asked for flat, or
-// `?flat` in the page's address (for looking at the backup, and for the layout check).
+// (the tests' browser has none), a scene that failed to build, or a game that asked for flat.
 // In 'wait' and 'off' the game draws its flat picture and its buttons look as they always did.
 //
 // A game whose picture cannot change halfway through a question passes `hold` while that is
@@ -40,9 +39,6 @@ export interface Stage3DOpts extends PlayOpts {
   hold?: boolean;
 }
 
-/** `?flat` in the address: every game plays its flat backup. */
-const askedFlat = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('flat');
-
 /**
  * `load` brings the function that builds the game's scene, in a chunk of its own so three.js
  * stays out of the first screen. It is called once, when the game opens.
@@ -53,9 +49,7 @@ export function useStage3D<S extends PlayScene>(load: () => Promise<(kit: PlayKi
   const [play, setPlay] = useState<Play<S> | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState<{ host: typeof import('../three/playHost'); make: (kit: PlayKit) => S } | null>(null);
-  const { tiles, paint, hold = false } = opts;
-  const [flat] = useState(askedFlat);
-  const off = opts.off || flat;
+  const { off = false, tiles, paint, hold = false } = opts;
 
   // Bring three.js and the scene's own code.
   useEffect(() => {

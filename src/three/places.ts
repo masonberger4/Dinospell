@@ -47,8 +47,17 @@ export interface PlaceOpts {
   still?: boolean;
 }
 
+/** A place one game makes for itself, from the same pieces and at the same cost as the ready-made ones. */
+export interface OwnPlace {
+  id: string;
+  look: PlaceLook;
+  /** Lay out the ground and the scenery; what it returns are the drifting lights. */
+  build: (b: Build) => MoteSpec | null;
+}
+
 export interface Place {
-  readonly id: PlaceId;
+  /** One of PLACES, or a game's own. */
+  readonly id: string;
   readonly look: PlaceLook;
   readonly clear: Clear;
   /** Everything the place added to the scene. */
@@ -428,11 +437,12 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
  * Build a place into a scene: its sky, haze and scenery, and the colors of the scene's lights.
  * The scene should come from `baseScene()`, whose two lights the place recolors.
  */
-export function makePlace(scene: T.Scene, id: PlaceId, opts: PlaceOpts = {}): Place {
-  const look = LOOKS[id];
+export function makePlace(scene: T.Scene, which: PlaceId | OwnPlace, opts: PlaceOpts = {}): Place {
+  const own = typeof which === 'string' ? { id: which, look: LOOKS[which], build: RECIPES[which] } : which;
+  const { id, look } = own;
   const clear: Clear = { ...CLEAR, ...opts.clear };
   const b = new Build(clear, look.ground, opts.seed ?? 7);
-  const moteSpec = RECIPES[id](b);
+  const moteSpec = own.build(b);
 
   const group = new T.Group();
   group.name = `place:${id}`;
