@@ -71,7 +71,7 @@ stand.add(shadow);
 
 let place: Place | null = null;
 let now = 0;
-/** What must stay in view, as the mock-ups Mase chose from framed it. */
+/** What must stay in view, as the mock-ups the owner chose from framed it. */
 const FRAMING = {
   up: { fit: [6.6, 9.2], at: new T.Vector3(0, 1.5, 2.2), lift: 0.3 },
   side: { fit: [7.2, 4.5], at: new T.Vector3(-0.25, 1.55, 0), lift: 0.19 },

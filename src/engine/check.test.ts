@@ -1,4 +1,4 @@
-// Source: Mase's saved picks on the fast track page: a check that takes big jumps then narrows in,
+// Source: the owner's saved picks on the fast track page: a check that takes big jumps then narrows in,
 // marks what it finds as known with light review, only moves forward, stops by 25 questions, can be undone;
 // new words follow the score (2 to 5 a round); a new sound is asked once before its lesson.
 import { describe, expect, it } from 'vitest';

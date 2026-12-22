@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Source: Mase's saved picks on the fast track page. The level check starts only from the grown-ups page,
+// Source: the owner's saved picks on the fast track page. The level check starts only from the grown-ups page,
 // saves what it finds, and can be undone there; a new sound is asked before its lesson, and a sound whose
 // lesson was skipped gets it after all when its question is missed.
 import { act } from 'react';

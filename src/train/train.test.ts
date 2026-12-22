@@ -50,7 +50,7 @@ describe('cars load only in spelling order, and the train leaves when every car 
     expect(wordCars('cake')[3].sound).toBe('a_e');
   });
 
-  // Source: Mase's pick on the letter teams page: ing is one tile, said as one chunk, and the same for ang, ong, ung, ink and ank.
+  // Source: the owner's pick on the letter teams page: ing is one tile, said as one chunk, and the same for ang, ong, ung, ink and ank.
   it('loads a taught ending as one car that says one chunk, in every word that has one', () => {
     expect(wordCars('sing').map((c) => [c.letter, c.plays])).toEqual([['s', true], ['ing', true]]);
     expect(loadRight('bring')).toEqual(['b', 'r', 'ing']);

@@ -27,7 +27,7 @@ describe('magic e words', () => {
     expect(vowelPartner('cap', new Set(['c', 'a', 'p']))).toBe(null);
   });
 
-  // Mase's rule: "this" is sounded out with the voiced th and "nose" with a z, while Sound hunt keeps th as in thumb.
+  // The owner's rule: "this" is sounded out with the voiced th and "nose" with a z, while Sound hunt keeps th as in thumb.
   it('swaps the sound clip for letters that sound different in a word', () => {
     expect(blendClip('this', 'th')).toBe('dh');
     expect(blendClip('nose', 's')).toBe('z');
@@ -37,7 +37,7 @@ describe('magic e words', () => {
   });
 });
 
-// Source: Mase's saved picks on the letter teams page: 26 teams after magic e, each with a picture word and
+// Source: the owner's saved picks on the letter teams page: 26 teams after magic e, each with a picture word and
 // 4 to 6 words; ing and the other endings are one chunk; teams that share a sound come one at a time.
 describe('letter teams', () => {
   const stages = STAGES.filter((s) => s.n > 10);

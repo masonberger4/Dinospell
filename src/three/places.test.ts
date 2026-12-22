@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('places', () => {
-  it('offers at least four places, with the three Mase saw and one more', () => {
+  it('offers at least four places, with the three the owner saw and one more', () => {
     expect(PLACES.length).toBeGreaterThanOrEqual(4);
     for (const id of ['meadow', 'beach', 'snow']) expect(PLACES).toContain(id);
   });
