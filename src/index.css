@@ -1227,13 +1227,6 @@ header {
 .play-train:active {
   box-shadow: 0 4px 0 #1e9c9c;
 }
-.train {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
 .train-map {
   display: flex;
   align-items: center;
@@ -1263,17 +1256,7 @@ header {
   width: 44px;
   height: 44px;
 }
-.train-play {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 0;
-  overflow: hidden;
-}
 .track {
-  flex: 1;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1298,9 +1281,6 @@ header {
   margin-bottom: 2px;
 }
 .flatcar {
-  width: min(110px, 14vw);
-  height: min(110px, 14vw);
-  margin-bottom: 14px;
   border-radius: 10px;
   border: 5px dashed #9bb;
   border-bottom: 14px solid #6b7a8f;
@@ -1336,7 +1316,6 @@ header {
   border-top-width: 10px;
 }
 .car-letter {
-  font-size: min(60px, 9vw);
   font-weight: 800;
   color: var(--ink);
 }
@@ -1351,33 +1330,8 @@ header {
   background: repeating-linear-gradient(90deg, #6b7a8f 0 28px, transparent 28px 40px);
   border-top: 4px solid #6b7a8f;
 }
-.yard {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  padding: 8px 0 16px;
-}
-.yard .replay {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.crates {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
-  padding: 0 84px;
-}
+/* The scene, the yard and the size of the cars and crates are in src/frame/frame.css. */
 .tile.crate {
-  min-width: 96px;
-  height: 96px;
-  padding: 0 16px;
-  font-size: 64px;
   border-radius: 18px;
   border-color: #c98a3c;
   background: #ffe4b5;
@@ -1746,14 +1700,7 @@ header {
 .museum-round {
   background: #e7c58f;
 }
-.dig-top {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: min(34dvh, 250px);
-  min-height: 150px;
-}
+/* Bip, the wall and the size of the skeleton are in src/frame/frame.css. */
 .dig-wall {
   position: relative;
   flex: 1;
@@ -1768,26 +1715,18 @@ header {
 }
 .dig-skeleton {
   position: relative;
-  height: 86%;
   aspect-ratio: 5 / 3;
-  font-size: min(18dvh, 150px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .dig-skeleton > svg {
   position: relative;
-  height: 100%;
-  width: auto;
 }
 .dig-ghost {
   position: absolute;
   inset: 0;
   opacity: 0.22;
-}
-.dig-ghost svg {
-  height: 100%;
-  width: auto;
 }
 .dig-count {
   position: absolute;
@@ -2074,13 +2013,7 @@ header {
 .nursery-round {
   background: #ffd8a8;
 }
-.egg {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
+/* The scene, the tray and the size of the nest, spaces and letter eggs are in src/frame/frame.css. */
 .egg-strip {
   display: flex;
   align-items: center;
@@ -2092,8 +2025,6 @@ header {
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.08);
 }
 .mini-egg {
-  width: 30px;
-  height: 38px;
   border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
   border: 3px solid #cdbf9a;
   background: #fff4d6;
@@ -2112,40 +2043,14 @@ header {
   overflow: visible;
 }
 .mini-egg.golden-mini {
-  margin-left: 8px;
-  width: 36px;
-  height: 46px;
   border-color: #c98a12;
   background: #ffd43b;
-}
-.egg-play {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 0;
-}
-.egg-stage {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  min-height: 0;
-}
-.egg-bip {
-  flex: 0 0 auto;
 }
 .egg-bip.cheer {
   animation: bob 0.5s ease-in-out 2;
 }
 .egg-nest {
   position: relative;
-  height: clamp(230px, 44vh, 340px);
-  aspect-ratio: 300 / 270;
-  max-width: 62vw;
 }
 .egg-art {
   position: relative;
@@ -2221,18 +2126,14 @@ header {
 }
 .egg-spaces {
   position: absolute;
-  left: -12%;
-  right: -12%;
   top: 48%;
   transform: translateY(-50%);
   display: flex;
   justify-content: center;
-  gap: 6px;
   transition: opacity 0.3s;
 }
 .egg-space {
   flex: 0 0 auto;
-  width: clamp(46px, 7vw, 72px);
   aspect-ratio: 1;
   display: flex;
   align-items: center;
@@ -2269,33 +2170,10 @@ header {
   border-top-color: #2f9e44;
 }
 .space-letter {
-  font-size: clamp(30px, 5vw, 48px);
   font-weight: 800;
   color: var(--ink);
 }
-.egg-replay {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.egg-tray {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 112px;
-  padding: 8px 100px 14px;
-}
 .tile.egg-tile {
-  width: 84px;
-  height: 104px;
-  min-width: 0;
-  padding: 0;
-  font-size: 56px;
   font-weight: 800;
   border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
   border: 5px solid var(--ink);
@@ -2335,12 +2213,6 @@ header {
   animation: from-shed 0.6s ease-out;
 }
 .egg-next {
-  position: absolute;
-  right: 0;
-  top: calc(50% - 48px);
-  width: 96px;
-  height: 96px;
-  font-size: 48px;
   animation: bob 1.2s ease-in-out infinite;
 }
 .golden-prize {
@@ -2764,7 +2636,9 @@ header {
 }
 
 /* ---------- Narrow screens (a phone or small tablet held upright) ---------- */
-/* The speaker button gets its own place beside the game, never on top of it. */
+/* The speaker button gets its own place beside the game, never on top of it.
+   Dino Battle, Ninja Bip, Letter train, Egg hatch and Fossil dig sit in the game frame, and
+   their phone layout is in src/frame/frame.css. These rules are what Volcano run still uses. */
 @media (max-width: 640px) {
   .battle-panel .activity {
     flex-direction: row;
@@ -2796,61 +2670,8 @@ header {
     width: 56px;
     height: 56px;
   }
-  /* Letter train: with the button in the row, the crates fit side by side. */
-  .yard {
-    gap: 12px;
-  }
-  .yard .replay {
-    position: static;
-    transform: none;
-    flex: 0 0 auto;
-  }
-  .crates {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-  }
-  /* Egg hatch: Bip with the button under him, and the nest in the width that is left. */
-  .egg-stage {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
-    align-items: center;
-    justify-items: center;
-    gap: 10px 16px;
-  }
-  .egg-bip > .bip {
-    width: clamp(90px, 28vw, 150px);
-    height: auto;
-  }
-  .egg-nest {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    width: 100%;
-    max-width: 340px;
-    height: auto;
-  }
-  .egg-replay {
-    position: static;
-    transform: none;
-  }
-  .egg-space {
-    width: clamp(34px, 10.5vw, 60px);
-  }
-  .egg-spaces {
-    left: 0;
-    right: 0;
-    gap: 4px;
-  }
 }
 @media (max-width: 480px) {
-  .tile.crate {
-    min-width: 72px;
-    height: 80px;
-    padding: 0 12px;
-    font-size: 48px;
-  }
-  .yard .replay,
   .battle-panel .replay {
     width: 60px;
     height: 60px;
@@ -2858,17 +2679,6 @@ header {
   }
   .battle-panel .choices {
     gap: 14px;
-  }
-  .battle-panel:not(.vol-lava *) .tile {
-    min-width: 96px;
-    height: 96px;
-    padding: 0 16px;
-    font-size: 60px;
-  }
-  .battle-panel:not(.vol-lava *) .tile.word {
-    height: 80px;
-    font-size: 44px;
-    letter-spacing: 3px;
   }
 }
 /* A phone on its side: the lava is too shallow for the button above the stones, so it goes on Bip's bank. */

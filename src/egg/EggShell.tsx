@@ -1,3 +1,6 @@
+import type { CSSProperties } from 'react';
+import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
+import type { TileLook } from '../frame/fit';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
@@ -112,15 +115,20 @@ export function EggShell(p: Props) {
   }, []);
 
   return (
-    <div className="egg">
-      <div className="egg-strip" role="img" aria-label={`Egg ${Math.min(p.asked + 1, p.total)} of ${p.total}, then the golden egg`}>
-        {Array.from({ length: p.total }, (_, i) => (
-          <span key={i} className={`mini-egg ${p.babies[i] ? 'hatched' : i === p.asked && !p.reward ? 'here' : ''}`}>
-            {p.babies[i] && <Baby id={p.babies[i]} size={34} shell />}
-          </span>
-        ))}
-        <span className="mini-egg golden-mini" />
-      </div>
+    <GameFrame
+      className="egg"
+      tile={EGG_TILE}
+      top={
+        <div className="egg-strip" role="img" aria-label={`Egg ${Math.min(p.asked + 1, p.total)} of ${p.total}, then the golden egg`}>
+          {Array.from({ length: p.total }, (_, i) => (
+            <span key={i} className={`mini-egg ${p.babies[i] ? 'hatched' : i === p.asked && !p.reward ? 'here' : ''}`}>
+              {p.babies[i] && <Baby id={p.babies[i]} size={34} shell />}
+            </span>
+          ))}
+          <span className="mini-egg golden-mini" />
+        </div>
+      }
+    >
       {p.card && !p.reward && (
         <EggQuestion
           key={p.qKey}
@@ -144,7 +152,7 @@ export function EggShell(p: Props) {
         </span>
       )}
       {p.reward && <GoldenEgg reward={p.reward} onHome={p.onHome} onNursery={p.onNursery} />}
-    </div>
+    </GameFrame>
   );
 }
 
@@ -237,10 +245,10 @@ function EggQuestion({
 
   const groups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
   return (
-    <div className={`egg-play stage-${stage} ${glow ? 'super' : ''}`}>
-      <div className="egg-stage">
+    <div className={`egg-play gf-through stage-${stage} ${glow ? 'super' : ''}`}>
+      <FrameScene className="egg-stage">
         <div className={`egg-bip ${mood === 'cheer' ? 'cheer' : ''}`}>
-          <BipFlat mood={mood} size={150} />
+          <BipFlat mood={mood} fill />
           <PowerMeter power={power} glow={glow} />
         </div>
         <div className="egg-nest" ref={nestEl}>
@@ -254,7 +262,8 @@ function EggQuestion({
             )}
             <EggFront progress={cars.length ? placed.length / cars.length : 0} />
             <EggCap />
-            <div className="egg-spaces">
+            {/* The spaces share the egg's width, so they know how many there are. */}
+            <div className="egg-spaces" style={{ '--spaces': cars.length } as CSSProperties}>
               {cars.map((car, i) => (
                 <div
                   key={i}
@@ -267,6 +276,8 @@ function EggQuestion({
             </div>
           </div>
         </div>
+      </FrameScene>
+      <FrameAnswers className="egg-answers">
         <button
           className="replay egg-replay"
           onClick={s.replay}
@@ -274,8 +285,7 @@ function EggQuestion({
         >
           🔊
         </button>
-      </div>
-      <div className="egg-tray">
+        <div className="egg-tray">
         {tray.map((c, i) => (
           <button
             key={c.id}
@@ -297,6 +307,7 @@ function EggQuestion({
             {showLetter(c.letter)}
           </button>
         ))}
+        </div>
         {next && (
           <button
             className="play egg-next"
@@ -309,10 +320,13 @@ function EggQuestion({
             ➜
           </button>
         )}
-      </div>
+      </FrameAnswers>
     </div>
   );
 }
+
+/** A letter egg: taller than wide, and never much wider than tall, or it stops looking like an egg. */
+const EGG_TILE: TileLook = { aspect: 84 / 104, letters: 0.54, words: 0.5, max: 112, widest: 1.1 };
 
 const SHELL = '#fff4d6';
 const OUTLINE = '#2b2d42';

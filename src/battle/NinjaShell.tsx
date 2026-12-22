@@ -1,3 +1,4 @@
+import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { WornContext } from '../wornContext';
 import { ShieldIcon } from '../components/Icons';
@@ -294,8 +295,8 @@ export function NinjaShell(p: Props) {
   const sticker = p.reward ? stickerById(p.reward.sticker) : null;
   const boss = s.phase === 'boss';
   return (
-    <div className="battle ninja">
-      <div className={`arena arena-${p.place}`} ref={el}>
+    <GameFrame className="battle ninja">
+      <FrameScene className={`arena arena-${p.place}`} ref={el}>
         {flat && (
           <div className="arena-flat">
             <BipFlat mood="happy" size={180} />
@@ -318,13 +319,13 @@ export function NinjaShell(p: Props) {
             <PowerMeter power={fill ?? power} glow={glow} />
           </div>
         </div>
-      </div>
+      </FrameScene>
       {flyStar && (
         <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
           ⭐ +1
         </span>
       )}
-      <div className={`battle-panel ${busy ? 'busy' : ''}`}>
+      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`}>
         {card && !s.won && (
           card.kind === 'sound' ? (
             <SoundHunt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready || scene} />
@@ -332,7 +333,7 @@ export function NinjaShell(p: Props) {
             <BlendIt key={p.qKey} card={card} introduced={p.introduced} onDone={onDone} battle={battle} muted={!ready || scene} />
           )
         )}
-      </div>
+      </FrameAnswers>
       {showPrize && p.reward && (
         <div className={`prize ${prizeShown ? '' : 'prize-wait'}`} role="dialog" aria-label="You won">
           <PresentPick
@@ -353,6 +354,6 @@ export function NinjaShell(p: Props) {
           </div>
         </div>
       )}
-    </div>
+    </GameFrame>
   );
 }

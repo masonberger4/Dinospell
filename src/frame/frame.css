@@ -1,0 +1,443 @@
+/* ---------- The game frame: one screen, no scrolling ---------- */
+/* GameFrame.tsx draws the plan. The scene and the answers share the room the top bar leaves:
+   one above the other, or side by side on a phone held on its side. Inside the scene, sizes
+   are in container units (cqw, cqh), so a picture follows its own box and not the screen. */
+
+/* A game takes exactly one screen: its parts shrink to fit, and the page never grows. */
+.app:has(> .game-frame) {
+  height: 100vh;
+  height: 100dvh;
+}
+div.game-frame {
+  --gf-speaker: clamp(52px, 6vmin + 32px, 72px);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 6px;
+  display: grid;
+  gap: 10px;
+  grid-template:
+    'top' auto
+    'scene' minmax(0, 1.15fr)
+    'answers' minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+div.game-frame.gf-no-top {
+  grid-template:
+    'scene' minmax(0, 1.15fr)
+    'answers' minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+/* A game's own wrapper around its scene and answers: the frame looks straight through it. */
+.gf-through {
+  display: contents;
+}
+/* The top bar's marks are sized from its own width (cqw): it is half as wide on a phone's side. */
+.gf-top {
+  grid-area: top;
+  min-width: 0;
+  container-type: inline-size;
+}
+div.gf-scene {
+  grid-area: scene;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  container-type: size;
+}
+div.gf-answers {
+  grid-area: answers;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A phone or small tablet held upright: thinner edges, and the answers get half the room. */
+@media (max-width: 640px) {
+  .app:has(> .game-frame) {
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  div.game-frame {
+    grid-template:
+      'top' auto
+      'scene' minmax(0, 1fr)
+      'answers' minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+  div.game-frame.gf-no-top {
+    grid-template:
+      'scene' minmax(0, 1fr)
+      'answers' minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+}
+
+/* A phone on its side: the scene on the left, the answers on the right, and a thin top bar. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app:has(> .game-frame) {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .app:has(> .game-frame) > header .logo {
+    font-size: 20px;
+  }
+  .app:has(> .game-frame) > header .stars {
+    font-size: 20px;
+  }
+  .app:has(> .game-frame) > header :is(.home-btn, .fs-btn) {
+    display: flex;
+    padding: 0 6px;
+  }
+  .app:has(> .game-frame) > header :is(.home-btn, .fs-btn) svg {
+    width: 28px;
+    height: 28px;
+  }
+  div.game-frame {
+    margin-top: 4px;
+    grid-template:
+      'top answers' auto
+      'scene answers' minmax(0, 1fr)
+      / minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  div.game-frame.gf-no-top {
+    grid-template: 'scene answers' minmax(0, 1fr) / minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* ---------- The answers: the speaker button, then the tiles ---------- */
+/* The speaker button has its own place beside the tiles, never on top of the game. */
+.game-frame .gf-answers button.replay {
+  position: static;
+  transform: none;
+  flex: none;
+  width: var(--gf-speaker);
+  height: var(--gf-speaker);
+  font-size: calc(var(--gf-speaker) / 2);
+}
+/* Wrappers between the answers and the tiles pass the whole room on. */
+.game-frame .gf-answers :is(.activity, .sandbox) {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0;
+}
+/* The box the tiles sit in is stretched over all the room that is left, so GameFrame can
+   measure it and set the tile size (--gf-th, --gf-tw), the letter size and the side room
+   that leaves the right number of tiles to a row. */
+.game-frame .gf-answers :is(.choices, .crates, .egg-tray) {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: var(--gf-gap-y, 22px) var(--gf-gap-x, 14px);
+  padding: 0 var(--gf-pad, 0px) 8px;
+}
+.game-frame .gf-answers button.tile {
+  flex: none;
+  width: var(--gf-tw, auto);
+  min-width: var(--gf-tw, 96px);
+  height: var(--gf-th, 96px);
+  padding: 0;
+  font-size: var(--gf-font, 60px);
+  line-height: 1;
+  white-space: nowrap;
+}
+.game-frame .gf-answers button.tile.word {
+  letter-spacing: 0.06em;
+}
+/* Small tiles get a thinner edge and a rounder corner to match. */
+.game-frame .gf-answers button.tile:not(.egg-tile) {
+  border-radius: min(28px, calc(var(--gf-th, 96px) * 0.22));
+}
+
+/* ---------- Dino Battle and Ninja Bip ---------- */
+.game-frame .arena {
+  flex: none;
+  height: auto;
+  min-height: 0;
+}
+/* The name plates shrink with a small arena, so the two never meet. */
+.game-frame .hud {
+  padding: clamp(3px, 1.6cqmin, 6px) clamp(7px, 3cqmin, 12px);
+}
+.game-frame .hud-opp {
+  top: clamp(6px, 2.6cqmin, 10px);
+  right: clamp(6px, 3cqmin, 12px);
+}
+.game-frame .hud-bip {
+  bottom: clamp(6px, 2.6cqmin, 10px);
+  left: clamp(6px, 3cqmin, 12px);
+}
+.game-frame .hud-name {
+  font-size: clamp(14px, 5.4cqmin, 20px);
+}
+.game-frame .hearts {
+  font-size: clamp(15px, 6cqmin, 22px);
+}
+.game-frame .heart-fill svg {
+  width: 1em;
+  height: 1em;
+}
+.game-frame .hud .pip {
+  width: clamp(16px, 6cqmin, 22px);
+  height: clamp(16px, 6cqmin, 22px);
+  border-width: 2px;
+}
+.game-frame .hud .pip svg {
+  width: 64%;
+  height: 64%;
+}
+.game-frame .arena-flat .bip {
+  width: min(180px, 36cqw);
+  height: auto;
+}
+.game-frame .opp-flat {
+  font-size: min(160px, 32cqw, 60cqh);
+}
+
+/* ---------- Fossil dig ---------- */
+.game-frame .dig-top {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  height: auto;
+  min-height: 0;
+}
+.game-frame .dig-bip {
+  flex: none;
+  width: clamp(76px, 30cqw, 150px);
+  max-height: 100%;
+}
+.game-frame .dig-bip > :is(.bip, .bip3d) {
+  width: 100%;
+  height: auto;
+  max-width: none;
+  aspect-ratio: 260 / 240;
+}
+.game-frame .dig-wall {
+  container-type: size;
+}
+/* The skeleton is as big as the wall lets it be at its 5 by 3 shape, so the wall never cuts it. */
+.game-frame .dig-skeleton {
+  width: min(90cqw, 80cqh * 5 / 3);
+  height: auto;
+}
+.game-frame .dig-skeleton > svg {
+  width: 100%;
+  height: 100%;
+}
+.game-frame .dig-ghost svg {
+  width: 100%;
+  height: 100%;
+}
+.game-frame .dig-count {
+  right: clamp(6px, 4cqw, 12px);
+  top: clamp(4px, 3cqh, 8px);
+  font-size: clamp(16px, 9cqmin, 22px);
+}
+
+/* ---------- Letter train ---------- */
+.gf-top > .train-map,
+.gf-top > .egg-strip {
+  padding: 6px 12px;
+}
+.game-frame .train-map {
+  gap: clamp(3px, 1.2cqw, 10px);
+}
+/* A stop stays round: it shrinks evenly on a narrow phone and is never squeezed thin. */
+.game-frame .train-map .stop {
+  flex: 0 1 22px;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+  border-width: clamp(3px, 0.9cqw, 4px);
+}
+.game-frame .train-map .station {
+  flex: none;
+  display: flex;
+  margin-left: 2px;
+}
+.game-frame .train-map .station svg {
+  width: clamp(30px, 9cqw, 44px);
+  height: clamp(30px, 9cqw, 44px);
+}
+/* The power meter sits in a corner of the scene, where it stays from one train to the next. */
+.game-frame .train-power {
+  grid-area: scene;
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  margin: 8px 10px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  display: flex;
+}
+/* A valley for the train to stand in, so the room above it is sky and not a gap. */
+.game-frame .train-scene {
+  overflow: hidden;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 0 max(10px, 9cqh);
+  background:
+    radial-gradient(circle at 84% 24%, #fff3b0 0 7cqmin, rgba(255, 243, 176, 0.35) 7.4cqmin 11cqmin, transparent 11.4cqmin),
+    radial-gradient(ellipse 46% 26% at 22% 76%, #b5e3a4 99%, transparent 100%),
+    radial-gradient(ellipse 54% 32% at 80% 78%, #a3d993 99%, transparent 100%),
+    linear-gradient(#a9e1f5, #e4f8fb 74%, #c6e9a6 74%, #b4dd94);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.08);
+}
+/* Bip the engine and one car a letter always fit the scene's width, and stay under half its height. */
+.game-frame .track {
+  --engine: min(150px, 24cqw, 62cqh);
+  --car: min(110px, (100cqw - var(--engine) - 26px) / var(--cars, 3) - 6px, 44cqh);
+  flex: none;
+  padding: 0 8px;
+}
+.game-frame .engine > .bip {
+  display: block;
+  width: var(--engine);
+  height: auto;
+  max-width: none;
+}
+.game-frame .flatcar {
+  flex: none;
+  width: var(--car);
+  height: var(--car);
+  margin-bottom: 14px;
+  border-width: clamp(3px, calc(var(--car) * 0.05), 5px);
+  border-bottom-width: clamp(8px, calc(var(--car) * 0.13), 14px);
+}
+.game-frame .flatcar.together {
+  border-top-width: clamp(6px, calc(var(--car) * 0.09), 10px);
+}
+.game-frame .car-letter {
+  font-size: calc(var(--car) * 0.56);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* A sound card's one car is as wide as its sound: or, igh, a-e. */
+.game-frame .flatcar[data-car='sound'] {
+  width: auto;
+  min-width: var(--car);
+  padding: 0 0.12em;
+}
+.game-frame .rails {
+  flex: none;
+  margin: 0 0 0;
+}
+.game-frame .tile.crate {
+  border-width: 5px;
+}
+
+/* ---------- Egg hatch ---------- */
+.game-frame .egg-strip {
+  gap: clamp(3px, 1.4cqw, 8px);
+}
+/* An egg in the strip keeps its egg shape however many there are. */
+.game-frame .mini-egg {
+  flex: 0 1 30px;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 30 / 38;
+}
+.game-frame .mini-egg.golden-mini {
+  flex-basis: 36px;
+  height: auto;
+  aspect-ratio: 36 / 46;
+  margin-left: clamp(0px, 1.2cqw, 8px);
+}
+.game-frame .mini-egg.hatched > svg {
+  flex: none;
+}
+/* Bip, then the nest: the nest takes the height or the width that is left, whichever runs out first. */
+.game-frame .egg-stage {
+  --bip: min(150px, 25cqw, 70cqh);
+  --gap: clamp(8px, 3cqw, 24px);
+  /* The letter spaces reach a little past the nest on each side. */
+  --nest: min(340px, 96cqh, (100cqw - var(--bip) - var(--gap) - 8px) / 1.12 * 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+}
+.game-frame .egg-bip {
+  flex: none;
+  width: var(--bip);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.game-frame .egg-bip > .bip {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+.game-frame .egg-nest {
+  flex: none;
+  height: var(--nest);
+  width: auto;
+  max-width: none;
+  aspect-ratio: 300 / 270;
+  margin: 0 calc(var(--nest) / 0.9 * 0.06);
+}
+.game-frame .egg-spaces {
+  --room: calc(var(--nest) / 0.9 * 1.12);
+  --space: min(72px, (var(--room) - (var(--spaces, 3) - 1) * 5px) / var(--spaces, 3));
+  left: -6%;
+  right: -6%;
+  gap: 5px;
+}
+.game-frame .egg-space {
+  width: var(--space);
+  border-width: clamp(3px, calc(var(--space) * 0.07), 4px);
+}
+.game-frame .space-letter {
+  font-size: calc(var(--space) * 0.62);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* A sound card's one space is as wide as its sound. */
+.game-frame .egg-space[data-space='sound'] {
+  width: auto;
+  min-width: var(--space);
+  padding: 0 0.12em;
+}
+.game-frame .egg-baby > svg {
+  width: min(150px, var(--nest) * 0.62);
+  height: auto;
+}
+.game-frame .tile.egg-tile {
+  border-width: 5px;
+}
+/* The Next egg button waits at the end of the tray, over the eggs that were not needed. */
+.game-frame .egg-next {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: 50%;
+  margin-top: calc(var(--gf-speaker) * -0.65);
+  width: calc(var(--gf-speaker) * 1.3);
+  height: calc(var(--gf-speaker) * 1.3);
+  font-size: calc(var(--gf-speaker) * 0.65);
+}
