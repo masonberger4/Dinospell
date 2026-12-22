@@ -18,6 +18,11 @@
 - The full progress chart for grown-ups.
 - Five more planned games: Dino Derby, Volcano Escape, Space Blaster, Egg Rescue and Robot Builder. Volcano run and Egg hatch were built later on similar themes. Whether they replace two of these is not recorded.
 
+## Being built (2026-12-22)
+- Letter teams such as er, ing and ow ([content-stages.md](content-stages.md)).
+- The lava river game, which replaces Volcano run ([battle-games.md](battle-games.md)).
+- A plan to make Letter train, Egg hatch and Fossil dig fit phones and look more 3D. The owner has not chosen its options yet.
+
 ## Never tested
 - The level check has not been tried with a real child.
 - Nothing has been tested on a real Fire tablet. 3D speed there is the main risk.
