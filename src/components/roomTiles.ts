@@ -25,11 +25,12 @@ export interface Tile {
 
 const wins = (n: number) => `${n} more ${n === 1 ? 'win' : 'wins'}`;
 
-/** Place names by arena id. The first three are always open. */
+/** Place names by arena id. The first four are always open. */
 const PLACE_NAMES: Record<string, string> = {
   grass: 'Grassy meadow',
   roof: 'Rooftop',
   bamboo: 'Bamboo grove',
+  garden: 'Blossom garden',
   beach: ROAD_UNLOCKS[3].name,
   snow: ROAD_UNLOCKS[7].name,
   crater: ROAD_UNLOCKS[8].name,

@@ -45,6 +45,30 @@ export function Postcard({ id }: { id: string }) {
           ))}
         </>
       )}
+      {id === 'garden' && (
+        <>
+          <rect width="200" height="130" fill="#cfeaff" />
+          <path d="M96 74 L146 26 L200 74 Z" fill="#ffd3e2" />
+          <path d="M0 72 Q100 58 200 86 V130 H0 Z" fill="#a6dc86" />
+          <path d="M100 130 Q116 78 200 78 V130 Z" fill="#93d07a" />
+          <ellipse cx="142" cy="106" rx="50" ry="14" fill="#7fd3f2" />
+          <path d="M96 104 Q142 60 188 104" fill="none" stroke={INK} strokeWidth="13" strokeLinecap="round" />
+          <path d="M96 104 Q142 60 188 104" fill="none" stroke="#d9534f" strokeWidth="8" strokeLinecap="round" />
+          <path d="M50 112 Q56 86 50 60" fill="none" stroke="#7a4b3a" strokeWidth="9" strokeLinecap="round" />
+          <circle cx="28" cy="52" r="20" fill="#ff9fc0" />
+          <circle cx="74" cy="50" r="20" fill="#ffb7d0" />
+          <circle cx="50" cy="34" r="24" fill="#ffc9dc" />
+          {[
+            [92, 30],
+            [104, 58],
+            [84, 88],
+            [22, 92],
+            [120, 16],
+          ].map(([x, y]) => (
+            <ellipse key={x} cx={x} cy={y} rx="4" ry="2.5" fill="#ff9fc0" transform={`rotate(-25 ${x} ${y})`} />
+          ))}
+        </>
+      )}
       {id === 'beach' && (
         <>
           <rect width="200" height="130" fill="#a8e6ff" />
