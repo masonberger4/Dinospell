@@ -7,8 +7,7 @@ import { BONES, startDig } from './dig';
 import { OPPONENTS } from './dinoBattle';
 import { ninjaBump, startNinja } from './ninja';
 import { charge, chargeMeter, emptyMeter, type Meter } from './power';
-import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './turns';
-import { startVolcano } from './volcano';
+import { digTurn, dinoTurn, ninjaTurn } from './turns';
 
 // Source: the approved power meter plan (idea 1 of the gameplay review): a right answer on the
 // first tap fills one of three pips, however slow; an answer after any wrong tap leaves the meter
@@ -38,12 +37,11 @@ function eightRoundsIn(): Progress {
  * answer's wrong taps, beside the game's own turn. `taps(i)` is the wrong taps before the
  * right one on question i (from 0), and `ms` how long the child took.
  */
-function play(game: 'dino' | 'ninja' | 'dig' | 'volcano' | 'egg', taps: (i: number) => number, ms = 2000) {
+function play(game: 'dino' | 'ninja' | 'dig' | 'egg', taps: (i: number) => number, ms = 2000) {
   let round = startRound(planSession(eightRoundsIn(), seeded(3)));
   let dino = startBattle(OPPONENTS[0]);
   let ninja = startNinja();
   let dig = startDig();
-  let volcano = startVolcano();
   let meter: Meter = emptyMeter();
   /** The meter after each question, and whether that answer was a super move. */
   const meters: Meter[] = [];
@@ -72,10 +70,6 @@ function play(game: 'dino' | 'ninja' | 'dig' | 'volcano' | 'egg', taps: (i: numb
       ({ round, state: dig } = t);
       bones.push(dig.bones);
       won = dig.won;
-    } else if (game === 'volcano') {
-      const t = volcanoTurn(round, volcano, outcome, wrongTaps);
-      ({ round, state: volcano } = t);
-      won = volcano.won;
     } else {
       for (let k = 0; k < wrongTaps; k++) ninja = ninjaBump(ninja).state;
       const t = ninjaTurn(round, ninja, outcome, wrongTaps);
@@ -100,7 +94,7 @@ describe('charge', () => {
   });
 });
 
-describe.each(['dino', 'ninja', 'dig', 'volcano', 'egg'] as const)('the meter through a %s round', (game) => {
+describe.each(['dino', 'ninja', 'dig', 'egg'] as const)('the meter through a %s round', (game) => {
   it('fills with each first-tap answer, holds through wrong taps, and the third pip is a super that empties it', () => {
     // Questions 1-2 right, 3 after a wrong tap, 4 after two, then right, right, right.
     const taps = [0, 0, 1, 2, 0, 0, 0, 0, 0, 0];

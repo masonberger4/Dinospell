@@ -1,4 +1,4 @@
-// A test page for Lava river while the app does not use it yet. Not part of the game or its build.
+// A test page for Volcano run's lava river, to play it with words of your own. Not part of the game or its build.
 // Run `npm run dev` and open /preview/lava.html, or /preview/lava.html?words=pig,ship,sheep to pick the words.
 // It is drawn in 3D; add &flat for the flat picture.
 import { StrictMode, useRef, useState } from 'react';
