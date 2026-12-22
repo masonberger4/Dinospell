@@ -23,6 +23,7 @@ on:
       - src/**
       - scripts/list-lines.ts
       - scripts/make_voice.py
+      - scripts/voice-requirements.txt
       - .github/workflows/voice.yml
 
 permissions:
@@ -42,17 +43,14 @@ jobs:
       - run: npx tsx scripts/list-lines.ts > "$RUNNER_TEMP/lines.json"
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Find clips to make
         id: todo
         run: python scripts/make_voice.py --check "$RUNNER_TEMP/lines.json" public/voice >> "$GITHUB_OUTPUT"
       - if: steps.todo.outputs.needed == 'true'
-        run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
-      # torch 2.16 has no torch.jit.script, which curated-transformers 0.1.1
-      # calls on import; spaCy loads it when Kokoro starts its English
-      # pronouncer, so Kokoro fails to start on torch 2.16.
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: steps.todo.outputs.needed == 'true'
-        run: pip install "kokoro>=0.9.4" "torch<2.16" soundfile numpy
+        run: pip install -r scripts/voice-requirements.txt && pip install --no-deps kokoro-onnx==0.6.1
       - if: steps.todo.outputs.needed == 'true'
         run: python scripts/make_voice.py "$RUNNER_TEMP/lines.json" public/voice
       - name: Commit clips
