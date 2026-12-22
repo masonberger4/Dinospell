@@ -67,7 +67,7 @@ const LINK = 0.14;
 /** The longest a train may be, so it fits the picture with a little room at each end. */
 const TRAIN = 8;
 /** The tallest a crate on a car may be: a long word's are smaller. */
-const SIZE = 1.6;
+const SIZE = 1.35;
 /** A car is this much longer than its crate, and this far from the next, as parts of the crate's height. */
 const PAD = 0.08;
 const GAP = 0.08;
