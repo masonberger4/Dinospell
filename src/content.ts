@@ -1,9 +1,13 @@
 // Learning content: Letters and Sounds order, American pronunciation.
-// The eight stages from the build plan, then consonants together and magic e. Pure sounds are clean clips of a person's
+// The eight stages from the build plan, then consonants together, magic e and the letter teams. Pure sounds are clean clips of a person's
 // recordings (see "Voice and letter sounds"
 // in the README); letters with the same sound share a clip.
 
 export interface Sound {
+  /**
+   * The letters, and the sound's id in saved progress. Letters that make a second sound end in a 2:
+   * oo2 is the oo of "book" (oo is "moon"), ow2 the ow of "snow" (ow is "cow"). showLetter drops it.
+   */
   letter: string;
   /** Picture cue shown with the sound. */
   emoji: string;
@@ -150,6 +154,91 @@ export const STAGES: Stage[] = [
       'bone', 'home', 'rope', 'note', 'hope', 'nose', 'cube', 'cute', 'mule',
     ],
   },
+  {
+    // Letter teams. Each stage is a handful of new sounds, or new ways to write a sound already met. Teams that
+    // share a sound are kept in different stages: er, then ir, then ur; ow, then ou; oi, then oy.
+    // This stage is the endings said as one chunk.
+    n: 11,
+    sounds: [
+      { letter: 'ing', emoji: '💍', keyword: 'ring', clip: 'ing', pure: '[ing](/ɪŋ/)' },
+      { letter: 'ang', emoji: '💥', keyword: 'bang', clip: 'ang', pure: '[ang](/æŋ/)' },
+      { letter: 'ong', emoji: '🎵', keyword: 'song', clip: 'ong', pure: '[ong](/ɔŋ/)' },
+      { letter: 'ung', emoji: '🫁', keyword: 'lung', clip: 'ung', pure: '[ung](/ʌŋ/)' },
+      { letter: 'ink', emoji: '🌸', keyword: 'pink', clip: 'ink', pure: '[ink](/ɪŋk/)' },
+      { letter: 'ank', emoji: '🏦', keyword: 'bank', clip: 'ank', pure: '[ank](/æŋk/)' },
+    ],
+    words: [
+      'sing', 'wing', 'thing', 'swing', 'bring', 'bang', 'rang', 'fang', 'hang', 'long', 'gong', 'tongs',
+      'pong', 'lung', 'hung', 'sung', 'swung', 'pink', 'wink', 'sink', 'drink', 'think', 'bank', 'tank',
+      'thank', 'blank',
+    ],
+  },
+  {
+    n: 12,
+    sounds: [
+      { letter: 'er', emoji: '🌿', keyword: 'fern', clip: 'er', pure: '[er](/ɜɹ/)' },
+      { letter: 'ow', emoji: '🐄', keyword: 'cow', clip: 'ow', pure: '[ow](/W/)' },
+      { letter: 'oi', emoji: '🪙', keyword: 'coin', clip: 'oy', pure: '[oi](/Y/)' },
+      { letter: 'aw', emoji: '🪚', keyword: 'saw', clip: 'aw', pure: '[aw](/ɔ/)' },
+    ],
+    words: [
+      'her', 'fern', 'under', 'river', 'never', 'cow', 'now', 'down', 'town', 'owl', 'brown', 'coin',
+      'oil', 'boil', 'join', 'point', 'saw', 'paw', 'jaw', 'draw', 'claw',
+    ],
+  },
+  {
+    n: 13,
+    sounds: [
+      { letter: 'ear', emoji: '👂', keyword: 'ear', clip: 'ear', pure: '[ear](/ɪɹ/)' },
+      { letter: 'air', emoji: '💇', keyword: 'hair', clip: 'air', pure: '[air](/ɛɹ/)' },
+      { letter: 'oo2', emoji: '📖', keyword: 'book', clip: 'uu', pure: '[oo](/ʊ/)' },
+    ],
+    words: [
+      'ear', 'near', 'hear', 'year', 'beard', 'air', 'hair', 'chair', 'pair', 'fair', 'book', 'look',
+      'cook', 'foot', 'good', 'wood',
+    ],
+  },
+  {
+    // Second ways to write the long vowels.
+    n: 14,
+    sounds: [
+      { letter: 'ay', emoji: '🌞', keyword: 'day', clip: 'ai', pure: '[ay](/A/)' },
+      { letter: 'ea', emoji: '🍃', keyword: 'leaf', clip: 'ee', pure: '[ea](/i/)' },
+      { letter: 'ow2', emoji: '❄️', keyword: 'snow', clip: 'oa', pure: '[ow](/O/)' },
+      { letter: 'ie', emoji: '🥧', keyword: 'pie', clip: 'igh', pure: '[ie](/I/)' },
+    ],
+    words: [
+      'day', 'play', 'say', 'way', 'stay', 'eat', 'leaf', 'seat', 'team', 'beach', 'dream', 'snow',
+      'slow', 'grow', 'blow', 'show', 'pie', 'tie', 'tried', 'cried', 'fried',
+    ],
+  },
+  {
+    n: 15,
+    sounds: [
+      { letter: 'ou', emoji: '🚪', keyword: 'out', clip: 'ow', pure: '[ou](/W/)' },
+      { letter: 'oy', emoji: '👦', keyword: 'boy', clip: 'oy', pure: '[oy](/Y/)' },
+      { letter: 'ir', emoji: '🐦', keyword: 'bird', clip: 'er', pure: '[ir](/ɜɹ/)' },
+      { letter: 'ew', emoji: '😋', keyword: 'chew', clip: 'oo', pure: '[ew](/u/)' },
+    ],
+    words: [
+      'out', 'loud', 'cloud', 'round', 'shout', 'boy', 'toy', 'joy', 'soy', 'bird', 'girl', 'dirt',
+      'shirt', 'first', 'chew', 'new', 'grew', 'flew', 'stew',
+    ],
+  },
+  {
+    n: 16,
+    sounds: [
+      { letter: 'ur', emoji: '🧸', keyword: 'fur', clip: 'er', pure: '[ur](/ɜɹ/)' },
+      { letter: 'ue', emoji: '🔵', keyword: 'blue', clip: 'oo', pure: '[ue](/u/)' },
+      { letter: 'wh', emoji: '🐳', keyword: 'whale', clip: 'w', pure: '[wh](/w/)' },
+      { letter: 'ph', emoji: '📱', keyword: 'phone', clip: 'f', pure: '[ph](/fff/)' },
+      { letter: 'tch', emoji: '🔥', keyword: 'match', clip: 'ch', pure: '[tch](/ʧ/)' },
+    ],
+    words: [
+      'fur', 'turn', 'burn', 'hurt', 'surf', 'blue', 'glue', 'true', 'clue', 'when', 'whip', 'whale',
+      'white', 'wheel', 'phone', 'graph', 'morph', 'humph', 'match', 'catch', 'hatch', 'patch', 'fetch',
+    ],
+  },
 ];
 
 export const ALL_SOUNDS: Sound[] = STAGES.flatMap((s) => s.sounds);
@@ -185,13 +274,34 @@ export function stageOpen(stage: Stage, introduced: Set<string>): boolean {
   return STAGES.filter((s) => s.n < stage.n).every((s) => s.sounds.every((x) => introduced.has(x.letter)));
 }
 
-/** How a sound is written on a tile: the magic e sound a_e is shown as "a‑e". */
-export const showLetter = (letter: string) => letter.replace('_', '\u2011');
+/** The letters a sound is written with: the oo2 of "book" is written oo. */
+const written = (letter: string) => letter.replace('2', '');
+
+/** How a sound is written on a tile: the magic e sound a_e is shown as "a‑e", and oo2 as "oo". */
+export const showLetter = (letter: string) => written(letter).replace('_', '\u2011');
+
+const longestFirst = (sounds: Sound[]): string[] =>
+  [...new Set(sounds.map((s) => written(s.letter)))].filter((g) => !g.includes('_')).sort((a, b) => b.length - a.length);
 
 /** Every grapheme the game teaches, longest first, for splitting words. Split digraphs are handled apart. */
-const GRAPHEMES = [...new Set(ALL_SOUNDS.map((s) => s.letter))]
-  .filter((g) => !g.includes('_'))
-  .sort((a, b) => b.length - a.length);
+const GRAPHEMES = longestFirst(ALL_SOUNDS);
+
+/**
+ * A listed word is split with the graphemes taught by its own stage: "ring" is r, i, ng in stage 7,
+ * before the chunk "ing" is taught, while "sing" in stage 11 is s, ing.
+ */
+const WORD_GRAPHEMES = new Map<string, string[]>(
+  STAGES.flatMap((stage) => {
+    const known = longestFirst(STAGES.filter((s) => s.n <= stage.n).flatMap((s) => s.sounds));
+    return stage.words.map((w) => [w, known] as const);
+  }),
+);
+
+/** Words where letters with two sounds make their second one: the oo of "book", the ow of "snow". */
+const SECOND_SOUND: Record<string, string> = Object.fromEntries([
+  ...['book', 'look', 'cook', 'foot', 'good', 'wood'].map((w) => [w, 'oo2']),
+  ...['snow', 'slow', 'grow', 'blow', 'show'].map((w) => [w, 'ow2']),
+]);
 
 /** The vowel of a magic e word: "cake" -> its "a" is at index 1. -1 when there is none. */
 function magicVowel(word: string): number {
@@ -220,14 +330,16 @@ export function graphemes(word: string): readonly string[] {
 export function letterParts(word: string): { sounds: string[]; letterSound: number[] } {
   const v = magicVowel(word);
   const body = v >= 0 ? word.slice(0, -1) : word;
+  const known = WORD_GRAPHEMES.get(word) ?? GRAPHEMES;
+  const second = SECOND_SOUND[word];
   const sounds: string[] = [];
   const letterSound: number[] = [];
   let i = 0;
   while (i < body.length) {
-    const g = i === v ? `${word[v]}_e` : (GRAPHEMES.find((x) => body.startsWith(x, i)) ?? body[i]);
+    const g = i === v ? `${word[v]}_e` : (known.find((x) => body.startsWith(x, i)) ?? body[i]);
     const len = i === v ? 1 : g.length;
     for (let k = 0; k < len; k++) letterSound.push(sounds.length);
-    sounds.push(g);
+    sounds.push(second && written(second) === g ? second : g);
     i += len;
   }
   if (v >= 0) letterSound.push(letterSound[v]);
@@ -237,7 +349,7 @@ export function letterParts(word: string): { sounds: string[]; letterSound: numb
 /** Write a word back from its sounds: ["c", "a_e", "k"] -> "cake". */
 export function spell(sounds: readonly string[]): string {
   const magic = sounds.find((g) => g.includes('_'));
-  return sounds.map((g) => (g.includes('_') ? g[0] : g)).join('') + (magic ? 'e' : '');
+  return sounds.map((g) => (g.includes('_') ? g[0] : written(g))).join('') + (magic ? 'e' : '');
 }
 
 /**
@@ -266,14 +378,35 @@ export function wordReady(word: string, introduced: Set<string>): boolean {
 const BLEND_CLIPS: Record<string, Record<string, string>> = {
   this: { th: 'dh' },
   nose: { s: 'z' },
+  tongs: { s: 'z' },
 };
 export const blendClip = (word: string, grapheme: string): string | undefined => BLEND_CLIPS[word]?.[grapheme];
 
 /** Two sounds are the same when they play the same clip: s and ss, f and ff, a_e and ai. */
 export const sameSound = (a: string, b: string): boolean => soundOf(a).clip === soundOf(b).clip;
 
+/** Clips too close to tell apart as answers: the oo of "moon" and the u-e of "cube" (chew, tube), the o of "hot" and aw, ng and the endings with it. */
+const CLOSE = [['oo', 'yoo'], ['o', 'aw'], ...['ing', 'ang', 'ong', 'ung', 'ink', 'ank'].map((c) => ['ng', c])];
+
+/** Every sound these letters can make: oo is said as in "moon" and as in "book". */
+const clipsOf = (letter: string): string[] => ALL_SOUNDS.filter((s) => written(s.letter) === written(letter)).map((s) => s.clip);
+
+/**
+ * Two tiles that must not be offered together, as both could be right: they are written the same,
+ * or some sound of one is, or is close to, some sound of the other. The long o is oa and also ow.
+ */
+export const confusable = (a: string, b: string): boolean =>
+  clipsOf(a).some((x) => clipsOf(b).some((y) => x === y || CLOSE.some((c) => c.includes(x) && c.includes(y))));
+
+/** Ending chunks as the clips they are made of, so the "king" of k, i, ng and a made-up "cing" of c, ing count as alike. */
+const CHUNK: Record<string, string> = { ing: 'i ng', ang: 'a ng', ong: 'o ng', ung: 'u ng', ink: 'i ng k', ank: 'a ng k' };
+
+/** An ending said and spelled as one chunk: ing, ang, ong, ung, ink, ank. */
+export const isChunk = (letter: string): boolean => letter in CHUNK;
+
 /** What a word sounds like: its letter clips, with the word's own swaps (nose: s=z). Words with equal keys are said alike. */
 export const wordSoundKey = (word: string): string =>
   graphemes(word)
     .map((g) => blendClip(word, g) ?? soundOf(g).clip)
+    .map((clip) => CHUNK[clip] ?? clip)
     .join(' ');

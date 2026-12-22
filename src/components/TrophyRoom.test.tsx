@@ -69,7 +69,7 @@ function everythingFound(): Progress {
   return {
     ...emptyProgress(),
     sessions: 60,
-    trophies: 10,
+    trophies: TROPHY_COUNT,
     revealed: 10,
     battles: { wins: 14, beaten: { rusty: 4, clank: 3, zippy: 2, puff: 2, glimmer: 2, boomer: 1 }, bosses: ['boomer'] },
     ninja: { wins: 10, beaten: { grumble: 3, stego: 2, swoop: 2, chomp: 2, bonk: 1 } },

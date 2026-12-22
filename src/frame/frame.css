@@ -134,8 +134,8 @@ div.gf-answers {
   padding: 0;
 }
 /* The box the tiles sit in is stretched over all the room that is left, so GameFrame can
-   measure it and set the tile size (--gf-th, --gf-tw), the letter size and the side room
-   that leaves the right number of tiles to a row. */
+   measure it and set the tiles' height (--gf-th), the side room that wraps the rows where
+   they belong, and each tile's own width and letter size (--gf-tw, --gf-font). */
 .game-frame .gf-answers :is(.choices, .crates, .egg-tray) {
   flex: 1 1 0;
   align-self: stretch;
@@ -308,7 +308,8 @@ div.gf-answers {
 /* Bip the engine and one car a letter always fit the scene's width, and stay under half its height. */
 .game-frame .track {
   --engine: min(150px, 24cqw, 62cqh);
-  --car: min(110px, (100cqw - var(--engine) - 26px) / var(--cars, 3) - 6px, 44cqh);
+  /* --cars counts a letter team's wider car as one and a half. */
+  --car: min(110px, (100cqw - var(--engine) - 26px - var(--cars, 3) * 6px) / var(--cars, 3), 44cqh);
   flex: none;
   padding: 0 8px;
 }
@@ -333,6 +334,10 @@ div.gf-answers {
   font-size: calc(var(--car) * 0.56);
   line-height: 1;
   white-space: nowrap;
+}
+/* A word's letter team on one car, such as ing. */
+.game-frame .flatcar.chunk {
+  width: calc(var(--car) * 1.5);
 }
 /* A sound card's one car is as wide as its sound: or, igh, a-e. */
 .game-frame .flatcar[data-car='sound'] {
@@ -403,7 +408,8 @@ div.gf-answers {
 }
 .game-frame .egg-spaces {
   --room: calc(var(--nest) / 0.9 * 1.12);
-  --space: min(72px, (var(--room) - (var(--spaces, 3) - 1) * 5px) / var(--spaces, 3));
+  /* --spaces counts a letter team's wider space as one and a half. */
+  --space: min(72px, (var(--room) - var(--spaces, 3) * 5px) / var(--spaces, 3));
   left: -6%;
   right: -6%;
   gap: 5px;
@@ -416,6 +422,11 @@ div.gf-answers {
   font-size: calc(var(--space) * 0.62);
   line-height: 1;
   white-space: nowrap;
+}
+/* A word's letter team in one space, such as ing. */
+.game-frame .egg-space.chunk {
+  width: calc(var(--space) * 1.5);
+  height: var(--space);
 }
 /* A sound card's one space is as wide as its sound. */
 .game-frame .egg-space[data-space='sound'] {

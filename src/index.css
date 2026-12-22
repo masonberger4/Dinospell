@@ -2173,6 +2173,9 @@ header {
   font-weight: 800;
   color: var(--ink);
 }
+.egg-space.chunk {
+  aspect-ratio: auto;
+}
 .tile.egg-tile {
   font-weight: 800;
   border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;

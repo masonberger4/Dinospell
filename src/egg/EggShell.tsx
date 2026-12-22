@@ -1,7 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
 import type { TileLook } from '../frame/fit';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
 import { Baby } from '../components/Babies';
@@ -9,7 +8,7 @@ import { NestIcon } from '../components/Icons';
 import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L, nextPraise } from '../lines';
-import { fitsSlot, type Crate } from '../train/train';
+import { carWidths, fitsSlot, type Crate } from '../train/train';
 import { useSpelling } from '../train/useSpelling';
 import { kindName } from './babies';
 import { PowerMeter } from '../battle/PowerMeter';
@@ -263,11 +262,11 @@ function EggQuestion({
             <EggFront progress={cars.length ? placed.length / cars.length : 0} />
             <EggCap />
             {/* The spaces share the egg's width, so they know how many there are. */}
-            <div className="egg-spaces" style={{ '--spaces': cars.length } as CSSProperties}>
+            <div className="egg-spaces" style={{ '--spaces': carWidths(cars) } as CSSProperties}>
               {cars.map((car, i) => (
                 <div
                   key={i}
-                  className={`egg-space ${i < placed.length ? 'filled' : ''} ${i === slot && stage === 'spell' ? 'next' : ''} ${lit === i ? 'lit' : ''} ${groups[i] ? `together together-${car.group % 3}` : ''}`}
+                  className={`egg-space ${car.letter.length > 2 ? 'chunk' : ''} ${i < placed.length ? 'filled' : ''} ${i === slot && stage === 'spell' ? 'next' : ''} ${lit === i ? 'lit' : ''} ${groups[i] ? `together together-${car.group % 3}` : ''}`}
                   data-space={word ? undefined : 'sound'}
                 >
                   {placed[i] && <span className="space-letter">{showLetter(placed[i].letter)}</span>}
@@ -289,7 +288,7 @@ function EggQuestion({
         {tray.map((c, i) => (
           <button
             key={c.id}
-            className={`tile egg-tile egg-${i % 4} ${faded.includes(c.id) ? 'faded' : ''} ${bounce === c.id ? 'bounce' : ''} ${glowing && fitsSlot(nest, c, slot) ? 'glow' : ''} ${c.slot !== undefined && c.slot === slot && shed[slot] ? 'from-shed' : ''} ${drag?.id === c.id ? 'dragging' : ''}`}
+            className={`tile egg-tile ${c.letter.length > 2 ? 'chunk' : ''} egg-${i % 4} ${faded.includes(c.id) ? 'faded' : ''} ${bounce === c.id ? 'bounce' : ''} ${glowing && fitsSlot(nest, c, slot) ? 'glow' : ''} ${c.slot !== undefined && c.slot === slot && shed[slot] ? 'from-shed' : ''} ${drag?.id === c.id ? 'dragging' : ''}`}
             style={drag?.id === c.id ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
             data-right={import.meta.env.DEV && fitsSlot(nest, c, slot) ? '' : undefined}
             onPointerDown={(e) => down(e, c)}

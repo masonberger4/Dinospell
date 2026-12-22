@@ -8,6 +8,8 @@ import type { Progress } from './session';
 
 /** The most questions one check asks. */
 export const CHECK_MAX = 25;
+/** The stage a first check opens on, however many stages there are: a gentle start for a child who knows little. */
+const FIRST = 5;
 /** Questions on one stage, before a tie-break for a single miss. */
 const PROBE = 3;
 /** This many misses on a stage and it is not known. */
@@ -27,6 +29,8 @@ export interface Check {
   stage: number;
   confirming: boolean;
   misses: number;
+  /** Second looks failed in a row: each one drops further, so a child who guessed upward is brought down within the question limit. */
+  drops: number;
   tieBreak: boolean;
   /** The question on screen, or null once the check is over; `lo` is then the result. */
   current: Card | null;
@@ -81,7 +85,10 @@ function probe(c: Check, n: number, confirming: boolean, random: Random): Check 
 
 /** The next stage to ask, or the end. */
 function next(c: Check, random: Random): Check {
-  if (!c.confirming && c.lo < c.hi) return probe(c, Math.floor((c.lo + c.hi + 1) / 2), false, random);
+  if (!c.confirming && c.lo < c.hi) {
+    const middle = Math.floor((c.lo + c.hi + 1) / 2);
+    return probe(c, c.asked === 0 && c.lo < FIRST ? Math.min(FIRST, middle) : middle, false, random);
+  }
   const settled = c.confirming && c.lo === c.stage;
   if (settled || c.lo === c.floor || c.asked + PROBE + 1 > CHECK_MAX) return { ...c, current: null, queue: [] };
   return probe(c, c.lo, true, random);
@@ -92,7 +99,7 @@ export function startCheck(cards: Record<string, Card>, random: Random = Math.ra
   const floor = metThrough(cards);
   if (floor >= LAST) return null;
   return next(
-    { floor, lo: floor, hi: LAST, stage: 0, confirming: false, misses: 0, tieBreak: false, current: null, queue: [], asked: 0, used: [], right: [], missed: [] },
+    { floor, lo: floor, hi: LAST, stage: 0, confirming: false, misses: 0, drops: 0, tieBreak: false, current: null, queue: [], asked: 0, used: [], right: [], missed: [] },
     random,
   );
 }
@@ -119,7 +126,7 @@ export function answerCheck(c: Check, wrongTaps: number, random: Random = Math.r
     }
     return next({ ...now, lo: now.stage }, random);
   }
-  return next(now.confirming ? { ...now, lo: now.stage - 1 } : { ...now, hi: now.stage - 1 }, random);
+  return next(now.confirming ? { ...now, lo: Math.max(now.floor, now.stage - 1 - now.drops), drops: now.drops + 1 } : { ...now, hi: now.stage - 1 }, random);
 }
 
 /**

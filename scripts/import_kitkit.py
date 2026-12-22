@@ -3,7 +3,7 @@
 
 Kitkit School (Copyright 2018 Enuma, Inc; Apache License 2.0 and CC BY 4.0) teaches phonics
 with people's recordings of each letter sound, and has more than one take of most of them.
-The recordings sit inside its 1.49 GB Android app on GitHub. This script reads only the 38
+The recordings sit inside its 1.49 GB Android app on GitHub. This script reads only the 51
 clips the game uses out of that file, with HTTP range requests, and never saves the app file.
 
     python scripts/import_kitkit.py [--cache DIR] [--left-out DIR]
@@ -20,7 +20,8 @@ over its letter-sound takes: the held ones last longer and its j has a voice in 
 Kitkit School has no clip of four sounds said alone, so each is cut out of a word it does have,
 where the cut falls on silence or breath: igh is "hi" from where the voice starts, ng is the
 hum that ends "ung", or is the word "or" and the u-e of "cube" is the word "you". The th of
-"thumb" is the second th of its word matrix game.
+"thumb" is the second th of its word matrix game. Of the letter teams, aw, air, ear and the short
+oo of "book" are cut the same way from "paw", "hair", "dear" and "foot"; the rest it says alone.
 Nothing is stretched, pitch-shifted or filtered.
 
 A clip replaces the machine-made public/sounds/<clip>.mp3 only when every check in
@@ -81,6 +82,8 @@ VOICE = "assets/localized/en-us/wordvoice/{}.m4a"
 #   held    a held sound with a quiet breath before or after it: cut to the sound itself
 #   steady  a sound the speaker trails off from in a creak: cut where her steady voice ends
 #   voice   a word that starts with breath ("hi"): cut to start where the voice does
+#   after   a word that starts with d ("dear"): cut to start just after the voice does, past the d
+#   voiced  a vowel between two breathy consonants ("foot"): the voiced stretch alone
 #   hum     a word that ends in a held hum ("ung"): the hum alone
 # LETTER is Kitkit School's letter-sound take and READ its reading bird game's take of the same sound.
 # Its c and k are both k.
@@ -104,6 +107,15 @@ CLIPS = {
     "oo": (WORD.format("oo"), 0x781CF197, "whole"), "ar": (WORD.format("ar"), 0x62807097, "whole"),
     "ee": (WORD.format("ee"), 0xA4BE5C4D, "whole"), "igh": (WORD.format("hi"), 0x06042B24, "voice"),
     "or": (VOICE.format("or"), 0x7C0B5F2E, "whole"), "yoo": (READ.format("you"), 0x655A57AE, "whole"),
+    # Letter teams. The sound train's "ou" is the ow of "cow"; its "ow" is the long o, the same as oa.
+    # uu is the short oo of "book", from "foot".
+    "er": (WORD.format("er"), 0x49DA076D, "whole"), "ow": (WORD.format("ou"), 0x0662E6C6, "whole"),
+    "oy": (WORD.format("oi"), 0xADD0AED0, "whole"), "aw": (VOICE.format("paw"), 0xF2242A35, "voice"),
+    "air": (VOICE.format("hair"), 0x7B9E0D78, "voice"), "ear": (VOICE.format("dear"), 0xE23177D0, "after"),
+    "uu": (READ.format("foot"), 0xF282FAA6, "voiced"), "ing": (WORD.format("ing"), 0x1C2E02B0, "whole"),
+    "ang": (WORD.format("ang"), 0xACECC992, "whole"), "ong": (WORD.format("ong"), 0xAFA93084, "whole"),
+    "ung": (WORD.format("ung"), 0xB323E02E, "whole"), "ink": (MATRIX.format("ink"), 0xA3223082, "whole"),
+    "ank": (MATRIX.format("ank"), 0xB2562555, "whole"),
 }
 # How far under its loudest moment a held sound may fall and still be the sound: the hissing ones
 # (and p) are quiet beside the breath around them, the voiced ones are not.
@@ -112,6 +124,8 @@ HELD_DROP_VOICED = 30
 HELD_GAP = 0.08      # s; a dip shorter than this inside a held sound is part of it
 STEADY_TAIL = 0.03   # s kept after the steady voice ends, room for the fade out
 VOICE_LEAD = 0.008   # s kept before the voice starts
+AFTER_VOICE = 0.03   # s of voice skipped to drop the d of "dear"
+VOICED_LEAD, VOICED_TAIL = 0.006, 0.012  # s kept each side of a voiced stretch
 HUM_DROP = 10        # dB; the hum's 1.2-4 kHz band sits this far under the vowel's, against 100-600 Hz
 MAX_BYTES = 200_000  # the largest of these clips is 24 kB
 LEAD = 0.012         # kept before the sound, room for the fade in
@@ -314,6 +328,17 @@ def cut_voice(x):
     return trim(x[max(int((voiced_span(x)[0] - VOICE_LEAD) * SR), 0):])
 
 
+def cut_after(x):
+    """A word that starts with a voiced stop ("dear"): start AFTER_VOICE into the voice, past the stop."""
+    return trim(x[int((voiced_span(x)[0] + AFTER_VOICE) * SR):])
+
+
+def cut_voiced(x):
+    """The vowel of a word between two consonants with no voice ("foot"): the voiced stretch and a little room."""
+    s, e = voiced_span(x)
+    return x[max(int((s - VOICED_LEAD) * SR), 0): int((e + VOICED_TAIL) * SR)]
+
+
 def cut_hum(x):
     """The held hum that ends a word ("ung"): the voiced frames after the vowel's 1.2-4 kHz band has fallen away."""
     a = analysis(x)
@@ -327,7 +352,7 @@ def cut_hum(x):
 
 
 CUTS = {"whole": lambda x: x, "stop": cut_stop, "glide": cut_glide, "steady": cut_steady, "voice": cut_voice,
-        "hum": cut_hum}
+        "after": cut_after, "voiced": cut_voiced, "hum": cut_hum}
 
 
 def cut(clip, kind, x):

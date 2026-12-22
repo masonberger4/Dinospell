@@ -1,6 +1,6 @@
 // Letter train rules: which cars a word needs, which spare cars wait in the yard, which cars
 // wait in the shed, and how wrong cars make an outcome. No React, so the tests can play them.
-import { ALL_SOUNDS, blendClip, letterParts, soundOf } from '../content';
+import { ALL_SOUNDS, blendClip, isChunk, letterParts, sameSound, showLetter, soundOf } from '../content';
 import { huntChoices, shuffle, type Random } from '../choices';
 import type { Card, Outcome } from '../engine/scheduler';
 
@@ -9,7 +9,7 @@ export const SPARE_CARS = 1;
 
 const VOWELS = ['a', 'e', 'i', 'o', 'u'];
 
-/** One flatcar's load: a letter, and the sound it joins in. */
+/** One flatcar's load: a letter, or a whole ending such as "ing", and the sound it joins in. */
 export interface Car {
   letter: string;
   /** The sound this letter is part of: a sound card's whole letter, or a word's sound such as "sh" or "a_e". */
@@ -37,13 +37,14 @@ export interface Train {
 /** The clip a lone letter makes, or undefined for a letter the game has no sound for. */
 const letterClip = (letter: string): string | undefined => ALL_SOUNDS.find((s) => s.letter === letter)?.clip;
 
-/** One car per letter of a word, in spelling order. */
+/** The cars of a word in spelling order: one per letter, but a taught ending (the ing of "sing") is one car, said as one chunk. */
 export function wordCars(word: string): Car[] {
   const { sounds, letterSound } = letterParts(word);
-  return [...word].map((letter, i) => {
+  return [...word].flatMap((letter, i): Car[] => {
     const g = letterSound[i];
     const sound = sounds[g];
-    return { letter, sound, plays: letterSound.lastIndexOf(g) === i, group: g, clip: blendClip(word, sound) };
+    if (isChunk(sound)) return letterSound.indexOf(g) === i ? [{ letter: sound, sound, plays: true, group: g }] : [];
+    return [{ letter, sound, plays: letterSound.lastIndexOf(g) === i, group: g, clip: blendClip(word, sound) }];
   });
 }
 
@@ -60,9 +61,26 @@ export function shedCars(cars: Car[]): boolean[] {
 }
 
 /**
+ * Letters that would spell a sound of the word another taught way: the i and u of ir and ur beside
+ * "her", the a of ea beside "feet". The child cannot tell by ear that such a spare is wrong.
+ */
+function otherSpellings(cars: Car[]): Set<string> {
+  const out = new Set<string>();
+  for (const { sound } of cars) {
+    const shown = showLetter(sound);
+    if (shown.length < 2) continue;
+    for (const s of ALL_SOUNDS) {
+      const other = showLetter(s.letter);
+      if (sameSound(sound, s.letter) && other.length === shown.length) for (const l of other) if (!shown.includes(l)) out.add(l);
+    }
+  }
+  return out;
+}
+
+/**
  * Spare letters for a word's yard: one vowel not in the word when one is met, then
  * consonants, all from met sounds. A spare never sounds like a car of the word, and never
- * like another spare, so there are fewer spares rather than a twin.
+ * like another spare, nor would it spell the word's sound another way, so there are fewer spares rather than a twin.
  */
 export function spareLetters(word: string, introduced: string[], count: number, random: Random = Math.random): string[] {
   const cars = wordCars(word);
@@ -73,7 +91,7 @@ export function spareLetters(word: string, introduced: string[], count: number, 
     if (own) taken.add(own);
     if (c.clip) taken.add(c.clip);
   }
-  const letters = new Set(word);
+  const letters = new Set([...word, ...otherSpellings(cars)]);
   const pool = shuffle(
     introduced.filter((l) => l.length === 1 && !letters.has(l) && letterClip(l) !== undefined),
     random,
@@ -132,3 +150,9 @@ export function trainOutcome(wrongBySlot: number[]): { outcome: Outcome; wrongTa
   const outcome: Outcome = wrongBySlot.some((w) => w >= 2) ? 'shown' : wrongTaps > 0 ? 'hint' : 'clean';
   return { outcome, wrongTaps };
 }
+
+/**
+ * How many cars wide a word is on screen: a letter team on one car (the ing of "sing") is drawn
+ * half as wide again. Egg hatch counts its spaces the same way.
+ */
+export const carWidths = (cars: readonly { letter: string }[]): number => cars.reduce((n, c) => n + (c.letter.length > 2 ? 1.5 : 1), 0);

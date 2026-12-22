@@ -2,11 +2,11 @@
 // 20 sounds and words met in any game, the last when every one is met; the count celebrated is saved in Progress.trophies;
 // a save without it loads and celebrates once; every new line is in allLines().
 import { describe, expect, it } from 'vitest';
-import { ALL_SOUNDS, ALL_WORDS } from '../content';
+import { ALL_SOUNDS, ALL_WORDS, STAGES } from '../content';
 import { allLines, L } from '../lines';
 import { newCard, type Card } from './scheduler';
 import { answerRound, emptyProgress, migrate, planSession, startRound, type Progress } from './session';
-import { learned, pendingTrophy, ROAD_TOTAL, ROAD_UNLOCKS, TROPHY_MARKS, trophies, trophiesAt } from './road';
+import { learned, pendingTrophy, ROAD_TOTAL, ROAD_UNLOCKS, TROPHY_COUNT, TROPHY_MARKS, trophies, trophiesAt } from './road';
 
 const met = (kind: 'sound' | 'read' | 'spell', target: string): Card => ({ ...newCard(kind, target), seen: true, box: 1 });
 const rand = (seed: number) => () => {
@@ -20,7 +20,7 @@ describe('learned', () => {
     for (const s of ALL_SOUNDS) all[`sound:${s.letter}`] = met('sound', s.letter);
     for (const w of ALL_WORDS) all[`read:${w}`] = met('read', w);
     expect(learned(all)).toBe(ROAD_TOTAL);
-    expect(trophies(all)).toBe(10);
+    expect(trophies(all)).toBe(TROPHY_COUNT);
   });
 
   it('counts a word read and spelled once, and a word only spelled', () => {
@@ -35,8 +35,25 @@ describe('learned', () => {
 
 describe('trophies', () => {
   it('counts the marks reached', () => {
-    expect(TROPHY_MARKS).toEqual([20, 40, 60, 80, 100, 120, 140, 160, 180, ROAD_TOTAL]);
-    expect([0, 19, 20, 39, 40, ROAD_TOTAL - 1, ROAD_TOTAL].map(trophiesAt)).toEqual([0, 0, 1, 1, 2, 9, 10]);
+    expect(TROPHY_MARKS.slice(0, -1)).toEqual(TROPHY_MARKS.slice(0, -1).map((_, i) => (i + 1) * 20));
+    expect(TROPHY_MARKS.at(-1)).toBe(ROAD_TOTAL);
+    expect(ROAD_TOTAL - TROPHY_MARKS.at(-2)!).toBeLessThanOrEqual(20);
+    expect([0, 19, 20, 39, 40, ROAD_TOTAL - 1, ROAD_TOTAL].map(trophiesAt)).toEqual([0, 0, 1, 1, 2, TROPHY_COUNT - 1, TROPHY_COUNT]);
+  });
+
+  // Mase's rule for the letter teams: trophies already earned are kept. Before them, trophy 10 came at all 203 sounds and words.
+  it('keeps all ten trophies of a save that had met everything before the letter teams', () => {
+    const cards: Record<string, Card> = {};
+    for (const st of STAGES.filter((s) => s.n <= 10)) {
+      for (const s of st.sounds) cards[`sound:${s.letter}`] = { ...met('sound', s.letter), box: 3 };
+      for (const w of st.words) cards[`read:${w}`] = met('read', w);
+    }
+    const p = migrate(JSON.parse(JSON.stringify({ ...emptyProgress(), cards, trophies: 10, revealed: 10, stars: 7, lastAccuracy: 1 })));
+    expect(learned(p.cards)).toBe(203);
+    expect(trophies(p.cards)).toBe(10);
+    expect([p.trophies, p.revealed, p.stars]).toEqual([10, 10, 7]);
+    expect(pendingTrophy(p.cards, p.trophies, p.revealed)).toBeNull();
+    expect(planSession(p).meet[0]).toBe('ing');
   });
 
   it('maps the ticked unlocks to trophies 3, 4, 5, 6, 7, 8 and 10 only', () => {
@@ -53,7 +70,7 @@ describe('trophies', () => {
 });
 
 describe('a real run at 90% right', () => {
-  it('reaches trophy 10 in the round that meets the last word, and not before', () => {
+  it('reaches the last trophy in the round that meets the last word, and not before', () => {
     const roll = rand(11);
     let progress: Progress = emptyProgress();
     let before = 0;
@@ -69,8 +86,8 @@ describe('a real run at 90% right', () => {
       rounds++;
     }
     expect(learned(progress.cards)).toBe(ROAD_TOTAL);
-    expect(trophies(progress.cards)).toBe(10);
-    expect(before).toBeLessThan(10);
+    expect(trophies(progress.cards)).toBe(TROPHY_COUNT);
+    expect(before).toBeLessThan(TROPHY_COUNT);
     expect(rounds).toBeGreaterThan(30);
   });
 });
@@ -79,7 +96,7 @@ describe('revealing unlocks already celebrated', () => {
   // Source: the captain's reading road choice, "Cup alone now; the new characters' part reveals them later",
   // including ones already earned and an existing save's catch-up.
   const cards = (): Record<string, Card> => {
-    const c: Record<string, Card> = Object.fromEntries(ALL_SOUNDS.map((s) => [`sound:${s.letter}`, met('sound', s.letter)]));
+    const c: Record<string, Card> = Object.fromEntries(ALL_SOUNDS.slice(0, 46).map((s) => [`sound:${s.letter}`, met('sound', s.letter)]));
     for (const w of ALL_WORDS.slice(0, 82)) c[`read:${w}`] = met('read', w);
     return c;
   };
@@ -128,7 +145,7 @@ describe('Progress.trophies', () => {
     const kept = migrate(JSON.parse(JSON.stringify({ ...emptyProgress(), trophies: 4 })));
     expect(kept.trophies).toBe(4);
     expect(migrate({ ...emptyProgress(), trophies: 'x' }).trophies).toBeUndefined();
-    expect(migrate({ ...emptyProgress(), trophies: 99 }).trophies).toBe(10);
+    expect(migrate({ ...emptyProgress(), trophies: 99 }).trophies).toBe(TROPHY_COUNT);
   });
 });
 
@@ -136,9 +153,9 @@ describe('the trophy lines', () => {
   it('are all in allLines(), so their clips get made', () => {
     const said = new Set(allLines().map((l) => l.text));
     const wanted = [
-      ...Array.from({ length: 9 }, (_, i) => `A reading trophy! You know ${(i + 1) * 20} sounds and words!`),
+      ...Array.from({ length: TROPHY_COUNT - 1 }, (_, i) => `A reading trophy! You know ${(i + 1) * 20} sounds and words!`),
       'Every sound and every word! You did it!',
-      ...Array.from({ length: 9 }, (_, i) => `You already have ${i + 2} reading trophies!`),
+      ...Array.from({ length: TROPHY_COUNT - 1 }, (_, i) => `You already have ${i + 2} reading trophies!`),
     ];
     for (const t of wanted) expect(said.has(t), t).toBe(true);
     expect(L.trophy(1).text).toBe('A reading trophy! You know 20 sounds and words!');

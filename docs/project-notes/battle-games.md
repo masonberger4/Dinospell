@@ -12,6 +12,8 @@
 - Beaten opponents just leave. There is no team page.
 
 ## Lava river (chosen by the owner 2026-12-22, being built)
+The rules, spoken lines, sounds and a flat screen are merged, but the app does not use them yet. Next come the 3D scene, Bip's 3D moves, and putting it in the game.
+
 Volcano run will be changed into this game. The old Volcano run stays live until the 3D version is ready, with no flat release first.
 - Three rivers a round, then the volcano and the treasure. Each river spells one word, one letter per rock.
 - A wrong rock is a silly plop into the lava, never scary. Bip pops back out onto the rock he was standing on.
@@ -29,4 +31,4 @@ No recorded reason was found for the change, so ask before reversing it.
 
 ## Look
 - Bip and his opponents are real-time 3D robot dinosaurs.
-- The look first approved was realistic armor. A later change made them rounded 3D cartoons, which is the look in the game now (`src/three/look.ts`).
+- The look first approved was realistic armor. A later change made them rounded 3D cartoons (`src/three/look.ts`). On 2026-12-22 the owner chose cartoon shapes with richer scenery for the 3D makeover ([plan.md](plan.md)), so cartoon is the look to keep.

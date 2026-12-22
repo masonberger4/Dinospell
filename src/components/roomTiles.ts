@@ -100,7 +100,7 @@ export interface Cup {
   unlock: (RoadUnlock & { open: boolean }) | null;
 }
 
-/** The ten cups of the reading road. A cup's unlock shows lit once its trophy moment revealed it. */
+/** The cups of the reading road. A cup's unlock shows lit once its trophy moment revealed it. */
 export function cups(p: Progress): Cup[] {
   const earned = p.trophies ?? 0;
   const met = learned(p.cards);

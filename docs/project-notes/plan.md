@@ -3,13 +3,14 @@
 ## Built (2026-12-21)
 - Six games on the home screen: Dino Battle, Ninja Bip, Letter train, Egg hatch, Volcano run and Fossil dig.
 - Around them: sticker shop and Bip outfits, Trophy room, fossil museum, nursery, reading trophies and the power meter.
+- Letter teams such as er, ing and ow, in stages 11 to 16 ([content-stages.md](content-stages.md)).
 - `README.md` describes each one. Its Status section still describes milestone 1 and is out of date.
 
 ## Pacing
 - A round asks at most 10 questions. Only a missed card comes back in the round, after 2 others.
 - New words follow the last round's score, 2 to 5 a round, newest stage first (`newWordsAllowed` in `src/engine/scheduler.ts`). A round never adds more than 7 new cards in all. Due sounds come before due words in the same box.
 - Try it first: a new sound is asked once before its lesson. A right answer skips the lesson, and a miss later in the round brings it back.
-- Level check: a grown-up starts it from the grown-ups page, as a battle with Tumbles the training bot. It takes big jumps, then narrows in, and asks at most 25 questions. Known cards go to box 3 for light review, and the same page can undo it (`src/engine/check.ts`). It checks reading only, so spelling cards are not marked as known.
+- Level check: a grown-up starts it from the grown-ups page, as a battle with Tumbles the training bot. It takes big jumps, then narrows in, and asks at most 25 questions. Known cards go to box 3 for light review, and the same page can undo it (`src/engine/check.ts`). It checks reading only, so spelling cards are not marked as known. A second look that fails drops the level further each time, because with 16 stages a guessing child was placed too high slightly more than 5% of the time. The builder chose that.
 - In a simulation of a child who gets everything right, playing only Dino Battle and Ninja Bip, all words were met by round 38. All sounds were met by round 27, or by round 10 when the child already knows them and skips the lessons.
 - The owner chose the check, the light review, words that follow the score, trying first, and that only a grown-up starts the check. The builder chose the name and look of Tumbles, forgiving one slip per stage, and asking the edge stage twice.
 
@@ -19,9 +20,17 @@
 - Five more planned games: Dino Derby, Volcano Escape, Space Blaster, Egg Rescue and Robot Builder. Volcano run and Egg hatch were built later on similar themes. Whether they replace two of these is not recorded.
 
 ## Being built (2026-12-22)
-- Letter teams such as er, ing and ow ([content-stages.md](content-stages.md)).
 - The lava river game, which replaces Volcano run ([battle-games.md](battle-games.md)).
-- A plan to make Letter train, Egg hatch and Fossil dig fit phones and look more 3D. The owner has not chosen its options yet.
+- The 3D makeover of the mini games (below).
+
+## 3D makeover (chosen by the owner 2026-12-22)
+- Letter train, Egg hatch and Fossil dig, plus a fresh pass on Dino Battle and Ninja Bip.
+- Everything in 3D, letters included. Cartoon shapes, richer scenery, several places per game, and a short lively show between questions.
+- One phone screen, upright or sideways, with no scrolling.
+- Only the look changes. Letters stay big and still, the flat drawings stay as a backup, and Bip says nothing new.
+- The builder reads this as letters on 3D objects that are at least as big as today's tiles, face the player and hold still.
+- Order: phone fit, the places kit and the show kit; then letters you can tap in a 3D scene; then Egg hatch; then the other four games; then a final check. The owner sees it when all of it is done. The 3D lava river waits for the first four pieces.
+- The show kit is merged and no game uses it yet: `src/three/director.ts` and `src/three/bursts.ts`, with a test page in `preview/show/`. A show lasts at most 3 seconds, a tap skips it, and it always finishes any step that changes the game.
 
 ## Never tested
 - The level check has not been tried with a real child.

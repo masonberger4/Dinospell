@@ -1,7 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
 import type { TileLook } from '../frame/fit';
-import { useEffect, useRef, useState } from 'react';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
 import { StationIcon } from '../components/Icons';
@@ -12,7 +11,7 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { PowerMeter } from '../battle/PowerMeter';
 import { charge } from '../battle/power';
-import { fitsSlot } from './train';
+import { carWidths, fitsSlot } from './train';
 import { useSpelling } from './useSpelling';
 
 export interface TrainReward {
@@ -238,14 +237,14 @@ function TrainQuestion({
     <div className={`train-play gf-through ${leaving ? 'leaving' : ''} ${gold ? 'gold' : ''}`}>
       <FrameScene className="train-scene">
       {/* The cars share the scene's width, so the track knows how many there are. */}
-      <div className="track" style={{ '--cars': cars.length } as CSSProperties}>
+      <div className="track" style={{ '--cars': carWidths(cars) } as CSSProperties}>
         <div className="engine">
           <BipFlat mood={mood} fill />
         </div>
         {cars.map((car, i) => (
           <div
             key={i}
-            className={`flatcar ${i < coupled.length ? 'filled' : ''} ${lit === i ? 'lit' : ''} ${slotGroups[i] ? `together together-${car.group % 3}` : ''}`}
+            className={`flatcar ${car.letter.length > 2 ? 'chunk' : ''} ${i < coupled.length ? 'filled' : ''} ${lit === i ? 'lit' : ''} ${slotGroups[i] ? `together together-${car.group % 3}` : ''}`}
             data-car={word ? undefined : 'sound'}
           >
             {coupled[i] && <span className="car-letter">{showLetter(coupled[i].letter)}</span>}

@@ -12,9 +12,9 @@
 // The frame is a grid (frame.css). A game puts its picture in <FrameScene> and its speaker
 // button and answer tiles in <FrameAnswers>; they may sit inside the game's own wrappers, as
 // long as each wrapper has the class `gf-through`. The frame then sizes the answer tiles to
-// the room they have: the biggest tiles that fit, all the same size, in as few rows as will do.
+// the room they have: the biggest tiles that fit, all the same height, in as few rows as will do.
 import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react';
-import { fitTiles, tileAspect, tileShape, type TileLook } from './fit';
+import { packTiles, tileShape, tileWidth, type TileLook } from './fit';
 import './frame.css';
 
 /** A square letter tile, as in Dino Battle. */
@@ -80,16 +80,16 @@ function labelEm(tile: HTMLElement): number {
 /**
  * Sizes the answer tiles to the box they sit in. The tiles' parent is that box: frame.css
  * stretches it over the room the answers have, whatever is in it. A question's tiles keep
- * their size while it is asked: the fit is for the most tiles and the widest label it has
- * shown, so nothing grows when a tile is used up.
+ * their size while it is asked: the fit is for the fullest the box has been, so nothing
+ * grows when a tile is used up.
  */
 function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () => void {
-  const state = useRef<{ box: HTMLElement | null; most: number; widest: number; last: string; sizes: ResizeObserver | null }>({
+  const state = useRef<{ box: HTMLElement | null; fullest: number[]; last: string; sizes: ResizeObserver | null; adds: MutationObserver | null }>({
     box: null,
-    most: 0,
-    widest: 0,
+    fullest: [],
     last: '',
     sizes: null,
+    adds: null,
   });
   const lookNow = useRef(look);
   lookNow.current = look;
@@ -103,56 +103,68 @@ function useFit(frame: { current: HTMLDivElement | null }, look: TileLook): () =
     const box = tiles[0]?.parentElement ?? null;
     if (box !== s.box) {
       if (s.box) s.sizes.unobserve(s.box);
+      s.adds?.disconnect();
       s.box = box;
-      s.most = 0;
-      s.widest = 0;
+      s.fullest = [];
       s.last = '';
-      if (box) s.sizes.observe(box);
+      if (box) {
+        s.sizes.observe(box);
+        // A tile that joins later (a crate out of the shed) is sized as it arrives.
+        s.adds?.observe(box, { childList: true });
+      }
     }
     if (!box) return;
     const look = lookNow.current;
     const word = tiles[0].classList.contains('word');
-    s.most = Math.max(s.most, tiles.length);
-    for (const t of tiles) s.widest = Math.max(s.widest, tileAspect(look, labelEm(t), (t.textContent ?? '').length, word));
+    const shapes = tiles.map((t) => tileShape(look, labelEm(t), (t.textContent ?? '').length, word));
+    const wide = (aspects: number[]) => aspects.reduce((sum, a) => sum + a, 0);
+    const aspects = shapes.map((x) => x.aspect);
+    if (aspects.length > s.fullest.length || (aspects.length === s.fullest.length && wide(aspects) > wide(s.fullest))) s.fullest = aspects;
     const w = box.clientWidth;
     const h = box.clientHeight;
-    const now = `${w} ${h} ${s.most} ${s.widest}`;
-    if (now === s.last || !w || !h) return;
-    s.last = now;
-    const gapX = w < 300 ? 10 : 14;
-    const gapY = gapX + SHADOW;
-    // The ring of a glowing tile and the tile's shadow stay inside the box.
-    const shape = tileShape(look, s.widest, word);
-    const { cols, size } = fitTiles({ w: w - 2 * RING, h: h - SHADOW - RING, n: s.most, aspect: shape.aspect, gapX, gapY, max: look.max });
-    const tw = Math.floor(size * shape.aspect);
-    const row = cols * tw + (cols - 1) * gapX;
-    box.style.setProperty('--gf-th', `${size}px`);
-    box.style.setProperty('--gf-tw', `${tw}px`);
-    box.style.setProperty('--gf-font', `${Math.round(size * shape.letters)}px`);
-    box.style.setProperty('--gf-gap-x', `${gapX}px`);
-    box.style.setProperty('--gf-gap-y', `${gapY}px`);
-    // Side room that leaves exactly `cols` tiles to a row; the odd row is centred.
-    box.style.setProperty('--gf-pad', `${Math.max(0, Math.floor((w - row) / 2) - 1)}px`);
+    if (!w || !h) return;
+    const now = `${w} ${h} ${s.fullest.join(' ')}`;
+    if (now !== s.last) {
+      s.last = now;
+      const gapX = w < 300 ? 10 : 14;
+      const gapY = gapX + SHADOW;
+      // The ring of a glowing tile and the tile's shadow stay inside the box.
+      const { size, wrap } = packTiles({ w: w - 2 * RING, h: h - SHADOW - RING, aspects: s.fullest, gapX, gapY, max: look.max });
+      box.style.setProperty('--gf-th', `${size}px`);
+      box.style.setProperty('--gf-gap-x', `${gapX}px`);
+      box.style.setProperty('--gf-gap-y', `${gapY}px`);
+      // Side room that makes the rows wrap where the fit put them, with a pixel to spare.
+      box.style.setProperty('--gf-pad', `${Math.max(0, (w - wrap) / 2 - 1)}px`);
+      box.dataset.tile = String(size);
+    }
+    const size = Number(box.dataset.tile);
+    tiles.forEach((t, i) => {
+      t.style.setProperty('--gf-tw', `${tileWidth(shapes[i].aspect, size)}px`);
+      t.style.setProperty('--gf-font', `${Math.round(size * shapes[i].letters)}px`);
+    });
   }).current;
 
   useLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
     const s = state.current;
     s.sizes = new ResizeObserver(fit);
+    s.adds = new MutationObserver(fit);
     // The letters' font may arrive after the first tiles: measure the labels again with it.
     let live = true;
     void document.fonts?.ready.then(() => {
       if (!live) return;
       widths.clear();
       s.last = '';
-      s.widest = 0;
+      s.fullest = [];
       fit();
     });
     fit();
     return () => {
       live = false;
       s.sizes?.disconnect();
+      s.adds?.disconnect();
       s.sizes = null;
+      s.adds = null;
       s.box = null;
     };
   }, [fit]);

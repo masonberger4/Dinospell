@@ -5,10 +5,12 @@ import type { Card } from './scheduler';
 export const ROAD_TOTAL = ALL_SOUNDS.length + ALL_WORDS.length;
 
 /**
- * The reading road: one trophy for every 20 sounds and words met, in any game, and the last when every
- * one is met: every sound (magic e and doubled letters included) and every word the content lists.
+ * The reading road: one trophy for every 20 sounds and words met, in any game, and the last when every one
+ * is met: every sound (magic e and doubled letters included) and every word the content lists. It grows
+ * with the content, and marks are only ever added at the end, so a trophy once earned stays earned:
+ * trophy 10 was the last, at all 203, before the letter teams came.
  */
-export const TROPHY_MARKS = [20, 40, 60, 80, 100, 120, 140, 160, 180, ROAD_TOTAL] as const;
+export const TROPHY_MARKS: readonly number[] = [...Array.from({ length: Math.ceil(ROAD_TOTAL / 20) - 1 }, (_, i) => (i + 1) * 20), ROAD_TOTAL];
 export const TROPHY_COUNT = TROPHY_MARKS.length;
 
 /** Sounds met, plus words met in a reading or a spelling card. A card the content no longer lists counts for nothing. */
@@ -31,7 +33,7 @@ export interface RoadUnlock {
   name: string;
 }
 
-/** The unlocks the captain ticked, by trophy. Trophies 1, 2 and 9 bring the cup alone. */
+/** The unlocks the captain ticked, by trophy. Trophies 1, 2, 9 and those after 10 bring the cup alone. */
 export const ROAD_UNLOCKS: Record<number, RoadUnlock> = {
   3: { id: 'beach', kind: 'place', name: 'Sunny beach arena' },
   4: { id: 'puff', kind: 'character', name: 'Puff' },

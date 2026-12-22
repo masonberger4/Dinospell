@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dinospell places: test page</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#10212a);--ink:light-dark(#14262e,#eef6f4);--teal:#17a89a;--or:#ff7a2f;--line:light-dark(#e6dccb,#2b4b58);--mute:light-dark(#4f6168,#a9c0c4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--mute);max-width:70ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.row b{min-width:64px}
+button{font:700 15px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:99px;border:2px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#scroll{overflow:auto;padding:4px 0 12px}
+#frame{position:relative;width:390px;height:600px;border-radius:18px;overflow:hidden;background:#cfeefa;margin:0 auto}
+#frame.fill{width:100%;height:min(70vh,640px)}
+#frame .stage3d{width:100%;height:100%;display:block}
+#nogl{position:absolute;inset:0;display:none;place-items:center;padding:20px;text-align:center;font-weight:700;color:#0d3b45}
+#stats{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:0}
+</style></head>
+<body><main>
+<h1>Places</h1>
+<p>The ready-made places the mini games will use. Bip, the nest and the three eggs are stand-ins that show where a game puts its own things: the place keeps that middle empty.</p>
+<div class="row" id="places"><b>Place</b></div>
+<div class="row" id="views"><b>Screen</b></div>
+<div class="row" id="details"><b>Scenery</b></div>
+<div class="row" id="extras"><b>Show</b></div>
+<div id="scroll"><div id="frame"><div id="nogl">This browser has no 3D here, so there is nothing to show.</div></div></div>
+<pre id="stats" aria-live="off">Starting…</pre>
+</main>
+<script type="module" src="./places.ts"></script>
+</body></html>

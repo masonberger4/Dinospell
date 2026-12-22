@@ -1,13 +1,11 @@
 // How a game's answer tiles best fill the room the frame gives them. No DOM, so the tests can run it.
 
-export interface FitInput {
+export interface PackInput {
   /** The room for the tiles, in px. */
   w: number;
   h: number;
-  /** How many tiles. */
-  n: number;
-  /** A tile's width as a share of its height. Every tile in a group is the same size. */
-  aspect: number;
+  /** Each tile's width as a share of its height, in the order the tiles are shown. Every tile is the same height. */
+  aspects: number[];
   /** The space between tiles, across and down. */
   gapX: number;
   gapY: number;
@@ -15,31 +13,65 @@ export interface FitInput {
   max: number;
 }
 
-export interface Fit {
-  cols: number;
+export interface Packing {
   rows: number;
-  /** A tile's height in px. Its width is this times the aspect. */
+  /** A tile's height in px. Its width is this times its aspect, rounded down. */
   size: number;
+  /** The width the rows wrap in: as narrow as keeps this many rows, so the rows come out even. */
+  wrap: number;
 }
 
 /** A layout with more rows must be this much bigger to be worth the extra rows. */
 const WORTH_A_ROW = 1.12;
 
-/**
- * The rows and columns that give the biggest tiles. One row is tried first, and a layout with
- * more rows wins only when its tiles are clearly bigger, so three tiles stay side by side
- * wherever they fit well.
- */
-export function fitTiles({ w, h, n, aspect, gapX, gapY, max }: FitInput): Fit {
-  let best: Fit = { cols: Math.max(1, n), rows: 1, size: 0 };
-  for (let cols = n; cols >= 1; cols--) {
-    const rows = Math.ceil(n / cols);
-    // Fewer columns would make the same number of rows: those rows are more even and never smaller.
-    if (cols > 1 && Math.ceil(n / (cols - 1)) === rows) continue;
-    const size = Math.min(max, (w - (cols - 1) * gapX) / (cols * aspect), (h - (rows - 1) * gapY) / rows);
-    if (size > best.size * WORTH_A_ROW) best = { cols, rows, size };
+/** A tile's width in px at a height. */
+export const tileWidth = (aspect: number, size: number): number => Math.floor(aspect * size);
+
+/** The rows the tiles take when they wrap, left to right, in a width. */
+function rowsIn(aspects: number[], size: number, width: number, gapX: number): number {
+  let rows = 1;
+  let used = 0;
+  for (const a of aspects) {
+    const tile = tileWidth(a, size);
+    if (used > 0 && used + gapX + tile > width) {
+      rows++;
+      used = tile;
+    } else used += (used > 0 ? gapX : 0) + tile;
+    if (tile > width) return Infinity;
   }
-  return { ...best, size: Math.max(0, Math.floor(best.size)) };
+  return rows;
+}
+
+/** The largest whole number from `lo` to `hi` that passes, when every number below a passing one passes too. */
+function largest(lo: number, hi: number, passes: (n: number) => boolean): number {
+  if (hi < lo || !passes(lo)) return lo - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (passes(mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
+ * The biggest tiles that fit the room, and the rows they make. One row is tried first, and a
+ * layout with more rows wins only when its tiles are clearly bigger, so three tiles stay side
+ * by side wherever they fit well. The tiles may differ in width: a letter team's tile is wider.
+ */
+export function packTiles({ w, h, aspects, gapX, gapY, max }: PackInput): Packing {
+  const n = aspects.length;
+  let best: Packing = { rows: 1, size: 0, wrap: w };
+  for (let rows = 1; rows <= n; rows++) {
+    const tallest = Math.floor(Math.min(max, (h - (rows - 1) * gapY) / rows));
+    const size = largest(1, tallest, (s) => rowsIn(aspects, s, w, gapX) <= rows);
+    if (size > best.size * WORTH_A_ROW) best = { rows, size, wrap: w };
+  }
+  if (best.size > 0) {
+    // The narrowest width that still makes this many rows: 3 and 3, not 5 and 1.
+    const { rows, size } = best;
+    best.wrap = w - largest(0, w, (cut) => rowsIn(aspects, size, w - cut, gapX) <= rows);
+  }
+  return best;
 }
 
 /** What a tile's look needs from its label. */
@@ -59,20 +91,14 @@ export interface TileLook {
 export const LABEL_ROOM = 0.36;
 
 /**
- * A tile's width as a share of its height, for a label `em` wide (in font sizes). One letter
- * always fits the look's own shape; a letter team or a word makes the tile as wide as it needs.
+ * A tile's shape and letter size for a label `em` wide (in font sizes). One letter always fits
+ * the look's own shape. A letter team or a word makes the tile as wide as it needs, up to the
+ * widest the look allows; past that the letters shrink to fit.
  */
-export function tileAspect(look: TileLook, em: number, chars: number, word: boolean): number {
-  if (chars <= 1) return look.aspect;
-  return Math.max(look.aspect, em * (word ? look.words : look.letters) + LABEL_ROOM);
-}
-
-/**
- * The shape and letter size for a group of tiles whose widest label needs the shape `needs`:
- * that shape, or the widest the look allows with the letters shrunk to fit it.
- */
-export function tileShape(look: TileLook, needs: number, word: boolean): { aspect: number; letters: number } {
+export function tileShape(look: TileLook, em: number, chars: number, word: boolean): { aspect: number; letters: number } {
   const letters = word ? look.words : look.letters;
+  if (chars <= 1) return { aspect: look.aspect, letters };
+  const needs = Math.max(look.aspect, em * letters + LABEL_ROOM);
   const widest = Math.max(look.aspect, look.widest ?? Infinity);
   if (needs <= widest) return { aspect: needs, letters };
   return { aspect: widest, letters: (letters * (widest - LABEL_ROOM)) / (needs - LABEL_ROOM) };

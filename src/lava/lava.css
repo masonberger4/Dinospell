@@ -1,0 +1,404 @@
+/* Lava river. The scene is above the letters; on a phone held sideways it is beside them. */
+.lava {
+  --side: 42%;
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.lava-hud {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.lava-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.1);
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lava-stars {
+  margin-left: auto;
+}
+.lava-star {
+  animation: lava-star 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes lava-star {
+  40% {
+    transform: scale(1.8) rotate(20deg);
+  }
+}
+
+.river {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+.river-scene {
+  /* Every size below comes from the scene's own width (cqw) and height (cqh). */
+  container-type: size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #ffe3b8;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.08);
+}
+.river-scene > * {
+  --bank: 17cqw;
+  --near: 8.5cqw;
+  --far: 88cqw;
+  --foot: 80cqw;
+  --pitch: calc((100cqw - 2 * var(--bank)) / var(--rocks));
+  --surface: 40cqh;
+  --rock: min(calc(var(--pitch) * 0.92), 34cqh, 150px);
+  --bip: min(24cqw, 38cqh, 170px);
+  --hill: min(34cqw, 46cqh, 260px);
+}
+/* A tall scene: thin banks and a bigger Bip, so five rocks still have room. */
+@container (max-aspect-ratio: 1 / 1) {
+  .river-scene > * {
+    --bank: 12cqw;
+    --near: 8cqw;
+    --far: 91cqw;
+    --foot: 78cqw;
+    --surface: 34cqh;
+    --rock: min(calc(var(--pitch) * 0.94), 30cqh, 150px);
+    --bip: min(32cqw, 38cqh, 210px);
+    --hill: min(46cqw, 46cqh, 300px);
+  }
+}
+.river .vol-volcano {
+  right: 1%;
+  bottom: var(--surface);
+  width: var(--hill);
+}
+.river .vol-confetti {
+  right: calc(1% + var(--hill) / 2);
+  bottom: calc(var(--surface) + var(--hill) * 0.7);
+}
+.river-lava {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--surface);
+  background:
+    repeating-linear-gradient(100deg, rgba(255, 214, 102, 0.35) 0 14px, transparent 14px 46px),
+    linear-gradient(#ff8a3d, #e03a14);
+  background-size:
+    92px 100%,
+    100% 100%;
+  animation: lava-flow 3s linear infinite;
+}
+.river-bank {
+  position: absolute;
+  bottom: 0;
+  height: calc(var(--surface) + 3cqh);
+  width: var(--bank);
+  background: linear-gradient(#a98c6e, #6f5842);
+  border-top: 8px solid #7bb857;
+}
+.river-near {
+  left: 0;
+  border-radius: 0 28px 0 0;
+}
+.river-far {
+  right: 0;
+  border-radius: 28px 0 0 0;
+}
+
+.river-rock {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(var(--surface) + 1cqh - var(--rock) * 0.94);
+  width: var(--rock);
+  height: calc(var(--rock) * 0.94);
+  margin-left: calc(var(--rock) / -2);
+  display: grid;
+  place-items: center;
+  border: 4px solid #4a4458;
+  border-radius: 46% 54% 42% 58% / 40% 38% 60% 62%;
+  background: radial-gradient(circle at 35% 25%, #a8a0a8, #6b6370 70%);
+  box-shadow: 0 5px 0 rgba(120, 20, 0, 0.45);
+  transition:
+    transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1),
+    opacity 0.3s;
+}
+.river-rock.hidden {
+  transform: translateY(80%);
+  opacity: 0;
+}
+.river-rock.next {
+  border-color: #ffe08a;
+}
+.river-rock.sinking {
+  animation: rock-sink 0.56s ease-in both;
+}
+.rock-letter {
+  font-size: calc(var(--rock) * 0.66);
+  line-height: 1;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.river-rock.lit {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 6px rgba(255, 201, 77, 0.6);
+}
+.rock-letter.chunk {
+  font-size: calc(var(--rock) * 0.44);
+}
+.river-rock.lit .rock-letter {
+  color: #ffe08a;
+}
+@keyframes rock-sink {
+  25% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg) translateY(8%);
+  }
+  to {
+    transform: translateY(90%);
+    opacity: 0;
+  }
+}
+
+.river-bip {
+  position: absolute;
+  z-index: 2;
+  /* His treads end a little above the drawing's lower edge. */
+  bottom: calc(var(--surface) - 1cqh);
+  width: var(--bip);
+  margin-left: calc(var(--bip) / -2);
+  transition-property: left;
+  transition-timing-function: linear;
+  pointer-events: none;
+}
+.river-bip .bip {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Nothing of him shows below the lava's surface while he goes down. */
+.river-bip[data-act='sink'] {
+  clip-path: inset(-100cqh -100cqw 0);
+}
+.river-bip-in {
+  transform-origin: 50% 100%;
+  animation-timing-function: ease-in-out;
+}
+.river-bip-in.hop {
+  animation-name: river-hop;
+}
+.river-bip-in.super {
+  animation-name: river-super;
+}
+.river-bip-in.sink {
+  animation-name: river-sink;
+  animation-fill-mode: both;
+}
+.river-bip-in.under {
+  visibility: hidden;
+}
+.river-bip-in.back {
+  animation-name: river-back;
+}
+@keyframes river-hop {
+  50% {
+    transform: translateY(-34%);
+  }
+}
+@keyframes river-super {
+  50% {
+    transform: translateY(-50%) rotate(180deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes river-sink {
+  15% {
+    transform: rotate(-12deg);
+  }
+  35% {
+    transform: rotate(11deg);
+  }
+  50% {
+    transform: rotate(-8deg) translateY(8%);
+  }
+  to {
+    transform: translateY(105%);
+  }
+}
+@keyframes river-back {
+  from {
+    transform: translateY(20%) scale(0.3);
+  }
+  50% {
+    transform: translateY(-45%) scale(1.05);
+  }
+}
+.river-splash {
+  position: absolute;
+  left: -10%;
+  bottom: 0;
+  width: 120%;
+  transform-origin: 50% 100%;
+  animation: river-splash 0.42s ease-out both;
+}
+.river-splash.steam {
+  animation: river-steam 0.56s ease-out both;
+}
+@keyframes river-splash {
+  from {
+    transform: scale(0.4, 0.1);
+  }
+  55% {
+    transform: scale(1.05, 1.1);
+  }
+  to {
+    transform: scale(1.15, 0.5);
+    opacity: 0.4;
+  }
+}
+@keyframes river-steam {
+  from {
+    transform: scale(0.5);
+  }
+  to {
+    transform: translateY(-70%) scale(1.3);
+    opacity: 0;
+  }
+}
+
+.river-tray {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Two rows of letters, so the scene keeps its size as they are used up. */
+  min-height: 188px;
+}
+.river-tray .replay {
+  flex: 0 0 auto;
+  width: 60px;
+  height: 60px;
+  font-size: 30px;
+}
+.river-choices {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  transition: opacity 0.2s;
+}
+.river-choices.wait {
+  opacity: 0.6;
+}
+.tile.river-tile {
+  min-width: 80px;
+  height: 80px;
+  padding: 0 14px;
+  font-size: 54px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  border: 5px solid #4a4458;
+  border-radius: 46% 54% 42% 58% / 58% 46% 54% 42%;
+  background: radial-gradient(circle at 35% 25%, #a8a0a8, #6b6370 70%);
+  box-shadow: 0 7px 0 #2f2a3a;
+}
+.tile.river-tile.glow {
+  border-color: var(--sun);
+  box-shadow:
+    0 0 0 7px rgba(255, 201, 77, 0.6),
+    0 7px 0 #2f2a3a;
+}
+.tile.river-tile.out {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (min-width: 641px) and (min-height: 600px) {
+  .river-tray {
+    min-height: 150px;
+  }
+  .river-tray .replay {
+    width: 72px;
+    height: 72px;
+    font-size: 36px;
+  }
+  .river-choices {
+    gap: 20px;
+  }
+  .tile.river-tile {
+    min-width: 104px;
+    height: 104px;
+    font-size: 70px;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 599px) and (orientation: landscape) {
+  .river {
+    flex-direction: row;
+  }
+  .river-tray {
+    flex: 0 0 var(--side);
+    min-height: 0;
+  }
+  .river-choices {
+    gap: 12px;
+  }
+  .lava-hud {
+    right: calc(var(--side) + 24px);
+  }
+}
+/* All five treasures fit across a phone. */
+@media (max-width: 480px) {
+  .lava .treasure-slots {
+    gap: 8px;
+    font-size: 11vw;
+  }
+  .lava .treasure-slots .missing {
+    font-size: 9vw;
+  }
+}
+@media (max-width: 360px) {
+  .lava-hud {
+    gap: 4px;
+  }
+  .lava-pill {
+    padding: 5px 6px;
+  }
+  .tile.river-tile {
+    min-width: 68px;
+    height: 72px;
+    padding: 0 10px;
+    font-size: 46px;
+  }
+  .river-choices {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .river-lava {
+    animation: none;
+  }
+}
