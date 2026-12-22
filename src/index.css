@@ -1340,6 +1340,13 @@ header {
   font-weight: 800;
   color: var(--ink);
 }
+/* A sound of three letters or more on one car, such as ing. */
+.flatcar.chunk {
+  width: min(160px, 21vw);
+}
+.flatcar.chunk .car-letter {
+  font-size: min(60px, 8.5vw);
+}
 @keyframes clank {
   from {
     transform: translateY(-40px) scale(1.15);
@@ -2273,6 +2280,11 @@ header {
   font-weight: 800;
   color: var(--ink);
 }
+.egg-space.chunk {
+  width: clamp(70px, 11vw, 112px);
+  height: clamp(46px, 7vw, 72px);
+  aspect-ratio: auto;
+}
 .egg-replay {
   position: absolute;
   right: 0;
@@ -2302,6 +2314,10 @@ header {
   box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
   touch-action: none;
   user-select: none;
+}
+.tile.egg-tile.chunk {
+  width: 108px;
+  font-size: 46px;
 }
 .tile.egg-tile.egg-0 {
   background: #ffc9c9;
@@ -2836,6 +2852,10 @@ header {
   }
   .egg-space {
     width: clamp(34px, 10.5vw, 60px);
+  }
+  .egg-space.chunk {
+    width: clamp(58px, 17vw, 96px);
+    height: clamp(34px, 10.5vw, 60px);
   }
   .egg-spaces {
     left: 0;

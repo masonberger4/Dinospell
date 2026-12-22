@@ -6,7 +6,7 @@
 // this, so a break in the middle of a river comes back to the same rock.
 
 import type { Card, Outcome } from '../engine/scheduler';
-import { helpFor, trainOutcome } from '../train/train';
+import { helpFor, trainOutcome, wordCars } from '../train/train';
 import { chargeMeter, emptyMeter, type Meter } from './power';
 
 /** Rivers in a round, before the volcano. */
@@ -38,8 +38,8 @@ const freshRiver = () => ({ rock: 0, hearts: LAVA_HEARTS, retry: false, falls: [
 
 export const startLava = (): LavaState => ({ rivers: 0, ...freshRiver(), stars: 0, meter: emptyMeter(), won: false });
 
-/** The rocks in a card's river: one per letter of a word, or a single one for a sound. */
-export const riverRocks = (card: Card): number => (card.kind === 'sound' ? 1 : card.target.length);
+/** The rocks in a card's river, the same as its train cars: one per letter of a word (an ending such as ing is one), or a single one for a sound. */
+export const riverRocks = (card: Card): number => (card.kind === 'sound' ? 1 : wordCars(card.target).length);
 
 const fallsAt = (s: LavaState, rock: number) => s.falls[rock] ?? 0;
 

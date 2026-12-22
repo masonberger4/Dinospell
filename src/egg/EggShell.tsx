@@ -258,7 +258,7 @@ function EggQuestion({
               {cars.map((car, i) => (
                 <div
                   key={i}
-                  className={`egg-space ${i < placed.length ? 'filled' : ''} ${i === slot && stage === 'spell' ? 'next' : ''} ${lit === i ? 'lit' : ''} ${groups[i] ? `together together-${car.group % 3}` : ''}`}
+                  className={`egg-space ${car.letter.length > 2 ? 'chunk' : ''} ${i < placed.length ? 'filled' : ''} ${i === slot && stage === 'spell' ? 'next' : ''} ${lit === i ? 'lit' : ''} ${groups[i] ? `together together-${car.group % 3}` : ''}`}
                   data-space={word ? undefined : 'sound'}
                 >
                   {placed[i] && <span className="space-letter">{showLetter(placed[i].letter)}</span>}
@@ -279,7 +279,7 @@ function EggQuestion({
         {tray.map((c, i) => (
           <button
             key={c.id}
-            className={`tile egg-tile egg-${i % 4} ${faded.includes(c.id) ? 'faded' : ''} ${bounce === c.id ? 'bounce' : ''} ${glowing && fitsSlot(nest, c, slot) ? 'glow' : ''} ${c.slot !== undefined && c.slot === slot && shed[slot] ? 'from-shed' : ''} ${drag?.id === c.id ? 'dragging' : ''}`}
+            className={`tile egg-tile ${c.letter.length > 2 ? 'chunk' : ''} egg-${i % 4} ${faded.includes(c.id) ? 'faded' : ''} ${bounce === c.id ? 'bounce' : ''} ${glowing && fitsSlot(nest, c, slot) ? 'glow' : ''} ${c.slot !== undefined && c.slot === slot && shed[slot] ? 'from-shed' : ''} ${drag?.id === c.id ? 'dragging' : ''}`}
             style={drag?.id === c.id ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
             data-right={import.meta.env.DEV && fitsSlot(nest, c, slot) ? '' : undefined}
             onPointerDown={(e) => down(e, c)}

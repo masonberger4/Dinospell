@@ -159,6 +159,9 @@
   border-color: var(--sun);
   box-shadow: 0 0 0 6px rgba(255, 201, 77, 0.6);
 }
+.rock-letter.chunk {
+  font-size: calc(var(--rock) * 0.44);
+}
 .river-rock.lit .rock-letter {
   color: #ffe08a;
 }

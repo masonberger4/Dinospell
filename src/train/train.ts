@@ -1,6 +1,6 @@
 // Letter train rules: which cars a word needs, which spare cars wait in the yard, which cars
 // wait in the shed, and how wrong cars make an outcome. No React, so the tests can play them.
-import { ALL_SOUNDS, blendClip, letterParts, sameSound, showLetter, soundOf } from '../content';
+import { ALL_SOUNDS, blendClip, isChunk, letterParts, sameSound, showLetter, soundOf } from '../content';
 import { huntChoices, shuffle, type Random } from '../choices';
 import type { Card, Outcome } from '../engine/scheduler';
 
@@ -9,7 +9,7 @@ export const SPARE_CARS = 1;
 
 const VOWELS = ['a', 'e', 'i', 'o', 'u'];
 
-/** One flatcar's load: a letter, and the sound it joins in. */
+/** One flatcar's load: a letter, or a whole ending such as "ing", and the sound it joins in. */
 export interface Car {
   letter: string;
   /** The sound this letter is part of: a sound card's whole letter, or a word's sound such as "sh" or "a_e". */
@@ -37,13 +37,14 @@ export interface Train {
 /** The clip a lone letter makes, or undefined for a letter the game has no sound for. */
 const letterClip = (letter: string): string | undefined => ALL_SOUNDS.find((s) => s.letter === letter)?.clip;
 
-/** One car per letter of a word, in spelling order. */
+/** The cars of a word in spelling order: one per letter, but a taught ending (the ing of "sing") is one car, said as one chunk. */
 export function wordCars(word: string): Car[] {
   const { sounds, letterSound } = letterParts(word);
-  return [...word].map((letter, i) => {
+  return [...word].flatMap((letter, i): Car[] => {
     const g = letterSound[i];
     const sound = sounds[g];
-    return { letter, sound, plays: letterSound.lastIndexOf(g) === i, group: g, clip: blendClip(word, sound) };
+    if (isChunk(sound)) return letterSound.indexOf(g) === i ? [{ letter: sound, sound, plays: true, group: g }] : [];
+    return [{ letter, sound, plays: letterSound.lastIndexOf(g) === i, group: g, clip: blendClip(word, sound) }];
   });
 }
 

@@ -8,7 +8,7 @@ import type { Reward } from '../battle/BattleShell';
 import { Hearts } from '../battle/Hearts';
 import { LAVA_HEARTS, lavaFall, lavaHop, RIVERS, rockGlows, type LavaState } from '../battle/lava';
 import { PowerMeter } from '../battle/PowerMeter';
-import type { Crate } from '../train/train';
+import { wordCars, type Crate } from '../train/train';
 import { useSpelling, type LetterPlay } from '../train/useSpelling';
 import { ACT_MS, farBank, OFF, volcanoFoot, type Act, type Choice, type RiverViewProps, type Rock } from './river';
 import { RiverFlat } from './RiverFlat';
@@ -81,7 +81,7 @@ export function LavaShell(p: Props) {
 
   // The last river stays in the picture after the win, when there is no card.
   const letters = useRef<string[]>([]);
-  if (card) letters.current = card.kind === 'sound' ? [card.target] : [...card.target];
+  if (card) letters.current = card.kind === 'sound' ? [card.target] : wordCars(card.target).map((c) => c.letter);
   const total = letters.current.length;
 
   const finishIntro = () => {

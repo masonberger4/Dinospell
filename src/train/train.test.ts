@@ -50,6 +50,19 @@ describe('cars load only in spelling order, and the train leaves when every car 
     expect(wordCars('cake')[3].sound).toBe('a_e');
   });
 
+  // Source: Mase's pick on the letter teams page: ing is one tile, said as one chunk, and the same for ang, ong, ung, ink and ank.
+  it('loads a taught ending as one car that says one chunk, in every word that has one', () => {
+    expect(wordCars('sing').map((c) => [c.letter, c.plays])).toEqual([['s', true], ['ing', true]]);
+    expect(loadRight('bring')).toEqual(['b', 'r', 'ing']);
+    expect(loadRight('tongs')).toEqual(['t', 'ong', 's']);
+    for (const w of STAGES.find((s) => s.n === 11)!.words) {
+      expect(wordCars(w).filter((c) => /^(ing|ang|ong|ung|ink|ank)$/.test(c.letter)), w).toHaveLength(1);
+      expect(loadRight(w).join('')).toBe(w);
+    }
+    // Learned in stage 7, before the ending is taught.
+    expect(wordCars('ring').map((c) => c.letter)).toEqual(['r', 'i', 'n', 'g']);
+  });
+
   it("swaps in the word's own clip: the th of this, the s of nose", () => {
     expect(wordCars('this')[1].clip).toBe('dh');
     expect(wordCars('nose')[2].clip).toBe('z');

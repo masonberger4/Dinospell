@@ -229,7 +229,7 @@ function TrainQuestion({
         {cars.map((car, i) => (
           <div
             key={i}
-            className={`flatcar ${i < coupled.length ? 'filled' : ''} ${lit === i ? 'lit' : ''} ${slotGroups[i] ? `together together-${car.group % 3}` : ''}`}
+            className={`flatcar ${car.letter.length > 2 ? 'chunk' : ''} ${i < coupled.length ? 'filled' : ''} ${lit === i ? 'lit' : ''} ${slotGroups[i] ? `together together-${car.group % 3}` : ''}`}
             data-car={word ? undefined : 'sound'}
           >
             {coupled[i] && <span className="car-letter">{showLetter(coupled[i].letter)}</span>}
