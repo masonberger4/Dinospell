@@ -44,8 +44,14 @@ describe('the trophy room tiles', () => {
 
   it('opens each new place at its trophy', () => {
     const t = placeTiles(save({ revealed: 5 }));
-    expect(t.filter((x) => x.open).map((x) => x.id)).toEqual(['grass', 'beach', 'roof', 'bamboo', 'castle']);
+    expect(t.filter((x) => x.open).map((x) => x.id)).toEqual(['grass', 'beach', 'roof', 'bamboo', 'garden', 'castle']);
     expect(t.find((x) => x.id === 'snow')!.need).toBe('Trophy 7');
+  });
+
+  // Asked for by the owner: the new blossom garden gets its own tile.
+  it('shows the blossom garden, open from the start', () => {
+    const garden = placeTiles(save({})).find((x) => x.id === 'garden')!;
+    expect(garden).toMatchObject({ name: 'Blossom garden', open: true, need: null, tell: 'place' });
   });
 
   it('draws a cup for every trophy, with the count still to go on the next one', () => {
@@ -76,6 +82,7 @@ describe('the trophy room tiles', () => {
     expect(texts.has('Welcome to your trophy room! Tap one to hear about it.')).toBe(true);
     expect(texts.has('Big Boss Boomer! You beat Big Boss Boomer!')).toBe(true);
     expect(texts.has('Moonlit castle arena! A place to play!')).toBe(true);
+    expect(texts.has('Blossom garden! A place to play!')).toBe(true);
     expect(texts.has('Sneaky Stego is waiting to play with you!')).toBe(true);
   });
 });
