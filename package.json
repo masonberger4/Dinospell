@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check:layout": "npm run build && tsx scripts/check-layout.ts",
+    "check:letters": "vite build -c preview/letters/vite.config.ts && tsx scripts/check-letters.ts",
     "build:attack-preview": "vite build -c preview/vite.config.ts"
   },
   "dependencies": {

@@ -146,10 +146,11 @@ function loop() {
   let samples: number[] = [];
   const tick = (now: number) => {
     if (!active || !renderer) return;
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // A busy page can stamp its first frame earlier than `start`: never step back in time.
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     const frameMs = now - last;
     last = now;
-    const t = (now - start) / 1000;
+    const t = Math.max(0, (now - start) / 1000);
     active.view.update(t, dt);
     renderer.info.reset();
     (inkPass(renderer) ?? renderer).render(active.view.scene, active.view.camera);

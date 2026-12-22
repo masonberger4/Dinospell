@@ -30,6 +30,7 @@ npm run dev     # local dev server
 npm test        # adaptive model tests
 npm run build   # production build in dist/
 npm run check:layout   # every framed game fits one screen, at phone, tablet and laptop sizes
+npm run check:letters  # 3D answer letters are as big as their flat tiles, face you, hold still and can be played
 ```
 
 `npm run check:layout` opens Dino Battle, Ninja Bip, Letter train, Egg hatch and Fossil dig in a real browser at 390x664, 844x340, 320x568, 768x1024 and 1280x800 and fails when anything needed to answer is off-screen, squashed, cut off or under something else (`scripts/check-layout.ts`). `npm test` cannot do this, because its test browser has no layout. It needs Chromium once: `npx playwright install chromium`. It is not part of the pull request checks.
@@ -37,6 +38,16 @@ npm run check:layout   # every framed game fits one screen, at phone, tablet and
 ## One screen, no scrolling
 
 Those five games sit in one shared frame (`src/frame/`): a top bar for the game's own progress marks, the scene, and the answers with the speaker button beside them. Upright, on a tablet and on a laptop the scene is above the answers; on a phone held on its side the scene is on the left and the answers on the right. The frame measures the room the answers have and makes the tiles as big as fit, all the same height, in as few rows as will do; a letter team's tile is wider than a one-letter tile. Inside a scene, sizes follow the scene's own box. Volcano run is not in the frame.
+
+## Answer letters in a 3D scene
+
+Built and tested, and no game uses it yet. A framed game can put a 3D picture behind its scene and its answers (`useStage3D` in `src/frame/Stage3D.tsx`, `src/three/playHost.ts`). The camera is aimed so the scene's part of the screen shows the action, upright or sideways, and the same view runs on under the answers.
+
+The answer buttons do not change: they stay where the frame puts them, as big as the frame makes them, and stay real buttons for taps, the keyboard, a screen reader and the tests. While 3D is on they turn see-through, and each has a 3D body standing exactly where it is (`src/three/letters.ts`, `src/three/seats.ts`): an egg, a crate, a sand block or a stone (`src/three/letterShapes.ts`), or a body the game makes. A body holds one letter, a letter team or a word. It faces the viewer and holds still; it moves only when it arrives, when a wrong tap shakes it, and when a right answer flies to its target in the scene. At rest the letter is the button's own text, as sharp as the screen can draw it, and the 3D picture paints the letter only while it moves. Upright the letters stand on the ground in front of the action; on a phone held sideways the top row is lifted on stands behind the bottom row. All the letters together cost at most four draw calls.
+
+Where there is no 3D (no WebGL, or the 3D code did not load) the game draws its flat picture and the buttons look as they always did.
+
+`npm run check:letters` builds a small test scene (`preview/letters/`, `src/three/lettersDemo.ts`) and opens it flat and in 3D at the same five sizes. It fails when a 3D letter is smaller than its flat tile, is not square on to the viewer, moves while it is an answer, is off its button or off the screen, when the letters the picture paints for a moving letter are not where the button's own text is, or when the scene cannot be played by touch and by keyboard (`scripts/check-letters.ts`). Like the layout check it needs Chromium and is not part of the pull request checks. To look at the test scene: `npx vite -c preview/letters/vite.config.ts`.
 
 Pushing to `main` deploys to GitHub Pages (Settings → Pages → Source: GitHub Actions).
 
