@@ -404,7 +404,11 @@ export interface Show {
   end(): void;
 }
 
-export function makeShow(scene: T.Scene, cam: T.Camera): Show {
+/**
+ * `rig` is for a scene whose camera something else moves (a CamRig, in a framed game): the
+ * shakes go to it, and `camera` hands `home` back as it is.
+ */
+export function makeShow(scene: T.Scene, cam: T.Camera, rig?: { shake(power: number): void }): Show {
   const clock = new SceneClock();
   const effects: Effect[] = [];
   const waits: { at: number; go: () => void }[] = [];
@@ -483,6 +487,7 @@ export function makeShow(scene: T.Scene, cam: T.Camera): Show {
 
   const shake: Show['shake'] = (power) => {
     if (!LOOK.screenShake) return;
+    if (rig) return rig.shake(power);
     shakeAt = clock.t;
     shakePower = power;
   };

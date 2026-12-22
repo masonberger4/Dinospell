@@ -20,6 +20,15 @@ Progress is version 2. New features add optional fields and leave the version al
 - The front flip, the spin out of the lava, the steam off his head and the giggle's bobbing are the builder's choices. The giggle has no sound of its own.
 - The 3D view is `src/lava/River3D.tsx`, with the flat picture as its backup. The green banks, blue sky, smiling volcano, pale stones and yellow next rock are the builder's choices. To see it: `npm run dev`, then `/preview/lava.html?words=pig,ship,sheep`.
 
+## Dino Battle's arena in 3D
+`README.md` (Dino Battle, "In 3D") says how it plays.
+- The arena is `src/three/arenaScene.ts` on the frame's 3D host, with `src/battle/BattleShell.tsx` as the page side. Its places are in `src/three/arenaPlaces.ts`.
+- The builder chose these, not the owner: the answer letters are power cells; the right one flies into Bip before he attacks, which adds about 0.4 seconds to a turn; the scene between turns never holds the next question up; three such scenes take turns; Boomer's crater is a place of its own and the other three arenas are the kit's meadow, beach and snow.
+- The play host keeps resting letters fixed on the screen while a show moves the camera. So a show may run over a live question.
+- `makeShow` in `src/three/show.ts` takes the host's camera rig as a third argument, so the shakes of hits and bumps reach the camera the frame moves.
+- The view is as tall as the opponent needs: its top is a fixed room over the opponent's head, where the name plate sits.
+- The fighters cast no real shadows any more. Before, at full quality, each was drawn twice: the same battle on a phone screen went from about 143 draw calls and 21,500 triangles to about 80 and 14,800, in a headless browser.
+
 ## Answer letters in a 3D scene
 `README.md` explains how a game uses them.
 - The real buttons stay where the frame puts them, and each 3D body is placed from its button. So a letter is never smaller than the flat tile, and taps, the keyboard and the tests work as before.
