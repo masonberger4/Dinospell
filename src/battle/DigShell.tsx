@@ -1,13 +1,20 @@
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStage3D } from '../frame/Stage3D';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { DigScene } from '../three/digScene';
+import type { Play } from '../three/playHost';
+import { WornContext } from '../wornContext';
 import { BlendIt, SoundHunt } from '../components/Activities';
-import { Bip, type Mood } from '../components/Bip';
+import type { Mood } from '../components/Bip';
+import { BipFlat } from '../components/BipFlat';
 import { MuseumIcon } from '../components/Icons';
 import { Fossil } from '../components/Fossils';
 import type { Card, Outcome } from '../engine/scheduler';
 import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { BONES, DIG_FEEL, type DigState, type Fossil as FossilInfo } from './dig';
+import { digPlace } from './digPlaces';
+import './dig3d.css';
 import type { Reward } from './BattleShell';
 import { PowerMeter } from './PowerMeter';
 import { charge } from './power';
@@ -56,8 +63,12 @@ function distToSegment(p: [number, number], a: [number, number], b: [number, num
  * all three are open the question can be answered. Once Bip has asked, and while
  * nothing is brushed, a hand shows how and then Bip blows the sand away.
  */
-function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: { current: number }; armed: boolean }) {
+function Sand({ onClear, brushedAt, armed, deep }: { onClear: () => void; brushedAt: { current: number }; armed: boolean; /** The tiles are 3D blocks: the sand covers their tops too, and is shaded as a heap. */ deep: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const deepNow = useRef(deep);
+  deepNow.current = deep;
+  /** Lays the sand again; set by the effect below. */
+  const relay = useRef<() => void>(() => {});
   const [hand, setHand] = useState<{ x: number; y: number } | null>(null);
   const [blown, setBlown] = useState(false);
   const clear = useRef(onClear);
@@ -76,6 +87,8 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
     let live = true;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const PAD = 6;
+    /** How far the sand reaches above a tile: over the top of a 3D block, which shows above its face. */
+    const over = (t: { h: number }) => (deepNow.current ? Math.min(12, Math.max(PAD, t.h * 0.2)) : PAD);
     type Rect = { x: number; y: number; w: number; h: number };
     let tiles: Rect[] = [];
     let pts: [number, number][][] = [];
@@ -88,13 +101,24 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
       ctx.clearRect(0, 0, cv.width, cv.height);
       tiles.forEach((t, i) => {
         if (open[i]) return;
+        const up = over(t);
         ctx.fillStyle = SAND;
         ctx.beginPath();
-        ctx.roundRect(t.x - PAD, t.y - PAD, t.w + 2 * PAD, t.h + 2 * PAD, 26);
+        ctx.roundRect(t.x - PAD, t.y - up, t.w + 2 * PAD, t.h + up + PAD, 26);
         ctx.fill();
-        for (let k = 0; k < (t.w * t.h) / 60; k++) {
+        if (deepNow.current) {
+          // Light on top and dark underneath, so the sand lies on its block as a heap.
+          const shade = ctx.createLinearGradient(0, t.y - up, 0, t.y + t.h + PAD);
+          shade.addColorStop(0, 'rgba(255,240,205,0.5)');
+          shade.addColorStop(0.3, 'rgba(255,240,205,0)');
+          shade.addColorStop(0.75, 'rgba(120,70,20,0)');
+          shade.addColorStop(1, 'rgba(120,70,20,0.38)');
+          ctx.fillStyle = shade;
+          ctx.fill();
+        }
+        for (let k = 0; k < (t.w * (t.h + up - PAD)) / 60; k++) {
           ctx.fillStyle = k % 2 ? 'rgba(168,111,53,0.55)' : 'rgba(247,226,176,0.6)';
-          ctx.fillRect(t.x - PAD + Math.random() * (t.w + 2 * PAD), t.y - PAD + Math.random() * (t.h + 2 * PAD), 3, 3);
+          ctx.fillRect(t.x - PAD + Math.random() * (t.w + 2 * PAD), t.y - up + Math.random() * (t.h + up + PAD), 3, 3);
         }
       });
     };
@@ -115,6 +139,7 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
       paintSand();
     };
     measure();
+    relay.current = measure;
     let size = `${box.clientWidth}x${box.clientHeight}`;
     const watch = new ResizeObserver(() => {
       const now = `${box.clientWidth}x${box.clientHeight}`;
@@ -138,7 +163,7 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
-      ctx.roundRect(t.x - PAD - 2, t.y - PAD - 2, t.w + 2 * PAD + 4, t.h + 2 * PAD + 4, 28);
+      ctx.roundRect(t.x - PAD - 2, t.y - over(t) - 2, t.w + 2 * PAD + 4, t.h + over(t) + PAD + 4, 28);
       ctx.fill();
       ctx.restore();
       sfx.tink();
@@ -235,6 +260,14 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
     if (armed) arm.current();
   }, [armed]);
 
+  // The picture turned 3D, which it only does before the sand is touched: lay the sand to suit.
+  const laid = useRef(deep);
+  useEffect(() => {
+    if (laid.current === deep) return;
+    laid.current = deep;
+    relay.current();
+  }, [deep]);
+
   return (
     <>
       <canvas ref={canvas} className={`sand ${blown ? 'blown' : ''}`} aria-hidden="true" />
@@ -248,7 +281,7 @@ function Sand({ onClear, brushedAt, armed }: { onClear: () => void; brushedAt: {
 }
 
 /** One question with its choices under sand. Answers wait until all three are uncovered. */
-function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: Props['onAnswer']; battle: Parameters<typeof SoundHunt>[0]['battle'] }) {
+function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: Props['onAnswer']; battle: Parameters<typeof SoundHunt>[0]['battle']; /** The picture is 3D. */ deep: boolean; /** A finger is on the sand or a tile. */ onTouch: () => void }) {
   const [buried, setBuried] = useState(true);
   // Bip has asked the question (his mood turns to thinking): the hand and the blow may start.
   const [asked, setAsked] = useState(false);
@@ -272,6 +305,7 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
       className={`sandbox ${buried ? 'buried' : ''}`}
       onPointerDownCapture={() => {
         brushing.current = buried;
+        p.onTouch();
       }}
       onPointerMoveCapture={(e) => {
         if (brushing.current && e.buttons) brushedAt.current = performance.now();
@@ -285,7 +319,7 @@ function Sandbox(p: { card: Card; introduced: string[]; ready: boolean; onDone: 
       }}
     >
       {p.card.kind === 'sound' ? <SoundHunt {...props} /> : <BlendIt {...props} />}
-      {buried && <Sand onClear={() => setBuried(false)} brushedAt={brushedAt} armed={asked} />}
+      {buried && <Sand onClear={() => setBuried(false)} brushedAt={brushedAt} armed={asked} deep={p.deep} />}
     </div>
   );
 }
@@ -324,9 +358,28 @@ function flyBone(from: DOMRect, to: DOMRect, gold = false): Promise<void> {
  * Fossil dig: every question's three choices are buried under sand. Brush them
  * clear, tap the one Bip says, and bones fly to a skeleton in the wall. The
  * learning engine still picks every question; this only turns answers into bones.
+ *
+ * Where the device can draw 3D, the picture is a 3D dig pit in one of several places
+ * (src/three/digScene.ts): the choices are sand blocks, a right one flies from its button
+ * into the rock wall, and the bones it wins lock into the skeleton there. Everywhere else,
+ * and until the 3D code has loaded, it is the flat drawing below. The sand, the rules, the
+ * buttons, the help and Bip's words are the same in both.
  */
 export function DigShell(p: Props) {
   const { power = 0, supers = 0 } = p;
+  const worn = useContext(WornContext);
+  const [place] = useState(() => digPlace(!p.entered));
+  // The picture does not change under a finger: a question that is being brushed or answered
+  // stays as it is, and so does an ending that began flat.
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const s3 = useStage3D<DigScene>(() => import('../three/digScene').then((m) => m.digScene({ place, worn, fossil: p.fossil.id, bones: p.state.bones })), {
+    hold: touched || busy || p.state.won,
+  });
+  const play = s3.play;
+  const playRef = useRef<Play<DigScene> | null>(play);
+  playRef.current = play;
+  useEffect(() => setTouched(false), [p.qKey]);
   // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
   const powerRef = useRef(power);
   powerRef.current = power;
@@ -351,7 +404,9 @@ export function DigShell(p: Props) {
   const wall = useRef<HTMLDivElement>(null);
   const lastTile = useRef<HTMLElement | null>(null);
   const attack = useRef<Promise<void>>(Promise.resolve());
-  const [busy, setBusy] = useState(false);
+  /** The 3D show of bones locking into the wall, while it runs. */
+  const showing = useRef<Promise<unknown>>(Promise.resolve());
+  const celebrated = useRef(false);
   const entered = useRef(p.entered);
   const introCut = useRef(false);
   const ended = useRef(false);
@@ -382,16 +437,38 @@ export function DigShell(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ---- the 3D picture, when there is one ----
+  const told = useRef<{ play: Play<DigScene> | null; bones: number }>({ play: null, bones: 0 });
+  useEffect(() => {
+    if (!play) {
+      told.current.play = null;
+      return;
+    }
+    if (told.current.play !== play) {
+      // The picture has just arrived: it shows the dig as it stands.
+      play.scene.setFossil(p.fossil.id, s.bones);
+      if (celebrated.current) play.scene.finished(p.gold);
+    } else if (s.bones !== told.current.bones) showing.current = play.scene.setBones(s.bones);
+    told.current = { play, bones: s.bones };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play, s.bones]);
+  useEffect(() => play?.scene.setMood(mood), [play, mood]);
+  useEffect(() => play?.scene.setShine(glow), [play, glow]);
+
   // The skeleton is finished: it hops and glows and roars, Bip says who it is, then the prize.
   useEffect(() => {
     if (!s.won || !p.reward || ended.current) return;
     ended.current = true;
     (async () => {
-      await attack.current;
+      // In 3D the last bones lock into the wall first.
+      await Promise.all([attack.current, showing.current]);
       if (gone.current) return;
+      celebrated.current = true;
       setCelebrate(true);
       sfx.roar();
-      await say(L.digReveal());
+      // The skeleton's own show, which is over within about three seconds.
+      const party = playRef.current?.scene.celebrate(p.gold);
+      await Promise.all([say(L.digReveal()), party]);
       if (gone.current) return;
       setShowPrize(true);
       beep.win();
@@ -425,6 +502,15 @@ export function DigShell(p: Props) {
       sfx.tink();
       const tile = lastTile.current;
       const target = wall.current;
+      const p3 = playRef.current;
+      if (p3 && tile) {
+        // The block itself flies from its button, in the same tap, and thumps into the wall.
+        const to = p3.scene.target();
+        attack.current = p3.fly(tile, { object: to, size: to.userData.size, arc: 1.4 }).then(() => {
+          if (!gone.current) p3.scene.thump({ super: c.super });
+        });
+        return c.super ? L.superDig() : undefined;
+      }
       tile?.animate?.([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-14px) scale(1.12)' }], { duration: 300, fill: 'forwards' });
       attack.current = tile && target ? flyBone(tile.getBoundingClientRect(), target.getBoundingClientRect(), c.super) : Promise.resolve();
       return c.super ? L.superDig() : undefined;
@@ -437,6 +523,19 @@ export function DigShell(p: Props) {
   };
 
   const card = p.card;
+  const wallLabel = `${p.fossil.name} skeleton: ${s.bones} of ${BONES} bones`;
+  // In 3D the skeleton stays in the picture and the prize waits where the answers were.
+  const prize3d = !!play && showPrize && !!p.reward;
+  const wayOn = (
+    <div className="home-buttons">
+      <button className="play" onClick={p.onHome} aria-label="Done">
+        ✔
+      </button>
+      <button className="round museum-round" onClick={p.onMuseum} aria-label="Museum">
+        <MuseumIcon />
+      </button>
+    </div>
+  );
   return (
     <GameFrame
       className="battle dig"
@@ -444,46 +543,60 @@ export function DigShell(p: Props) {
         lastTile.current = (e.target as HTMLElement).closest<HTMLElement>('.tile');
       }}
     >
-      <FrameScene className="dig-top">
-        <div className="dig-bip">
-          <Bip mood={mood} fill />
-          <PowerMeter power={fill ?? power} glow={glow} />
-        </div>
-        <div className={`dig-wall ${glow ? 'shine' : ''}`} ref={wall} aria-label={`${p.fossil.name} skeleton: ${s.bones} of ${BONES} bones`}>
-          <div className={`dig-skeleton ${celebrate ? 'celebrate' : ''} ${celebrate && p.gold ? 'gold' : ''}`}>
-            <span className="dig-ghost">
-              <Fossil id={p.fossil.id} form="shadow" label="" />
-            </span>
-            <Fossil id={p.fossil.id} bones={s.bones} pop form={celebrate && p.gold ? 'gold' : 'bone'} />
+      {s3.stage}
+      {play ? (
+        <FrameScene className={`dig-top dig-3d ${glow ? 'super' : ''}`}>
+          {/* Bip, the wall and the skeleton are in the 3D picture: this names them for a screen reader. */}
+          <div className="dig-wall3d" ref={wall} role="img" aria-label={wallLabel} />
+          <div className="dig-meter3d">
+            <PowerMeter power={fill ?? power} glow={glow} />
           </div>
           <span className="dig-count">
             🦴 {s.bones}/{BONES}
           </span>
-        </div>
-      </FrameScene>
+        </FrameScene>
+      ) : (
+        <FrameScene className="dig-top">
+          <div className="dig-bip">
+            <BipFlat mood={mood} fill />
+            <PowerMeter power={fill ?? power} glow={glow} />
+          </div>
+          <div className={`dig-wall ${glow ? 'shine' : ''}`} ref={wall} aria-label={wallLabel}>
+            <div className={`dig-skeleton ${celebrate ? 'celebrate' : ''} ${celebrate && p.gold ? 'gold' : ''}`}>
+              <span className="dig-ghost">
+                <Fossil id={p.fossil.id} form="shadow" label="" />
+              </span>
+              <Fossil id={p.fossil.id} bones={s.bones} pop form={celebrate && p.gold ? 'gold' : 'bone'} />
+            </div>
+            <span className="dig-count">
+              🦴 {s.bones}/{BONES}
+            </span>
+          </div>
+        </FrameScene>
+      )}
       {flyStar && (
         <span className="super-star" aria-hidden="true" onAnimationEnd={() => setFlyStar(false)}>
           ⭐ +1
         </span>
       )}
-      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''}`}>
-        {card && !s.won && <Sandbox key={p.qKey} card={card} introduced={p.introduced} ready={ready} onDone={onDone} battle={battle} />}
+      <FrameAnswers className={`battle-panel ${busy ? 'busy' : ''} ${prize3d ? 'dig-prize3d' : ''}`} role={prize3d ? 'dialog' : undefined} aria-label={prize3d ? 'You found a skeleton' : undefined}>
+        {card && !s.won && <Sandbox key={p.qKey} card={card} introduced={p.introduced} ready={ready} onDone={onDone} battle={battle} deep={!!play} onTouch={() => setTouched(true)} />}
+        {prize3d && (
+          <>
+            <div className="prize-name">{p.gold ? `Golden ${p.fossil.name}` : p.fossil.name}</div>
+            <div className="prize-stars">+{p.reward!.stars} ⭐</div>
+            {wayOn}
+          </>
+        )}
       </FrameAnswers>
-      {showPrize && p.reward && (
+      {showPrize && p.reward && !play && (
         <div className="prize" role="dialog" aria-label="You found a skeleton">
           <div className="prize-skeleton">
             <Fossil id={p.fossil.id} form={p.gold ? 'gold' : 'bone'} />
           </div>
           <div className="prize-name">{p.gold ? `Golden ${p.fossil.name}` : p.fossil.name}</div>
           <div className="prize-stars">+{p.reward.stars} ⭐</div>
-          <div className="home-buttons">
-            <button className="play" onClick={p.onHome} aria-label="Done">
-              ✔
-            </button>
-            <button className="round museum-round" onClick={p.onMuseum} aria-label="Museum">
-              <MuseumIcon />
-            </button>
-          </div>
+          {wayOn}
         </div>
       )}
     </GameFrame>

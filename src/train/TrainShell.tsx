@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FrameAnswers, FrameScene, GameFrame } from '../frame/GameFrame';
+import { useStage3D } from '../frame/Stage3D';
 import type { TileLook } from '../frame/fit';
+import type { Play } from '../three/playHost';
+import type { TrainScene } from '../three/trainScene';
+import { WornContext } from '../wornContext';
 import { showLetter } from '../content';
 import { BipFlat } from '../components/BipFlat';
 import { StationIcon } from '../components/Icons';
@@ -11,8 +15,10 @@ import { beep, say, sfx, stopSpeaking } from '../audio';
 import { L } from '../lines';
 import { PowerMeter } from '../battle/PowerMeter';
 import { charge } from '../battle/power';
-import { carWidths, fitsSlot } from './train';
+import { crateWide, trainPlace } from './places';
+import { carWidths, fitsSlot, type Crate } from './train';
 import { useSpelling } from './useSpelling';
+import './train3d.css';
 
 export interface TrainReward {
   stars: number;
@@ -42,10 +48,22 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Letter train: Bip is the engine, a word's letters are cars to load behind him, and
- * a full train toots off to the next stop on the map. Flat SVG and CSS, taps only.
+ * a full train toots off to the next stop on the map. Taps only.
+ *
+ * Where the device can draw 3D, the picture is a 3D train on a track through one of several
+ * places (src/three/trainScene.ts): Bip drives a steam engine, and the letter crates fly from
+ * their buttons onto its flatcars. Everywhere else, and until the 3D code has loaded, it is
+ * the flat drawing below. The rules, the buttons, the help and Bip's words are the same in both.
  */
 export function TrainShell(p: Props) {
   const { power = 0, supers = 0 } = p;
+  const worn = useContext(WornContext);
+  const [place] = useState(() => trainPlace(!p.entered));
+  // The 3D picture cannot join a word halfway: it has no way to show the crates already loaded.
+  const [midWord, setMidWord] = useState(false);
+  const s3 = useStage3D<TrainScene>(() => import('../three/trainScene').then((m) => m.trainScene({ place, worn })), { hold: midWord });
+  const playRef = useRef(s3.play);
+  playRef.current = s3.play;
   // The power meter: `fill` shows a pip the moment it fills, before the app's meter catches up; `glow` lights all three on a super.
   const powerRef = useRef(power);
   powerRef.current = power;
@@ -106,6 +124,7 @@ export function TrainShell(p: Props) {
   useEffect(() => {
     if (!p.reward) return;
     setShowPrize(true);
+    playRef.current?.scene.station();
     (async () => {
       await say(L.trainStation());
       if (gone.current) return;
@@ -118,6 +137,14 @@ export function TrainShell(p: Props) {
       await say(L.finish(p.reward!.stars));
     })();
   }, [p.reward]);
+
+  // The round is over: in 3D the engine stands alone at the last stop. A picture that arrives late catches up.
+  useEffect(() => {
+    if (!s3.play || !p.reward) return;
+    s3.play.release();
+    s3.play.scene.station();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s3.play]);
 
   const sticker = p.reward ? stickerById(p.reward.sticker) : null;
   return (
@@ -135,6 +162,7 @@ export function TrainShell(p: Props) {
         </div>
       }
     >
+      {s3.stage}
       {/* In a corner of the scene and not in the row of stops, so ten stops stay round on a phone. */}
       <div className="train-power">
         <PowerMeter power={fill ?? power} glow={glow} />
@@ -142,6 +170,8 @@ export function TrainShell(p: Props) {
       {p.card && !p.reward && (
         <TrainQuestion
           key={p.qKey}
+          play={s3.play}
+          onMidWord={setMidWord}
           card={p.card}
           introduced={p.introduced}
           muted={!ready}
@@ -193,7 +223,13 @@ function TrainQuestion({
   onTap,
   onDone,
   onLoaded,
+  play,
+  onMidWord,
 }: {
+  /** The 3D picture, when it is showing. */
+  play: Play<TrainScene> | null;
+  /** Whether crates are loaded, so the picture must stay as it is. */
+  onMidWord: (mid: boolean) => void;
   card: Card;
   introduced: string[];
   muted: boolean;
@@ -225,16 +261,62 @@ function TrainQuestion({
       sfx.whistle();
       setLeaving(true);
       sfx.chug();
-      await wait(1500);
+      // In 3D the train pulls away as a short show, and the next train waits for the last car
+      // to go: never longer than a show may last, and a tap skips it.
+      await Promise.all([wait(1500), playRef.current?.scene.leave()]);
       if (s.alive.current) onDone(outcome, wrongTaps);
     },
   });
   const { word, train, cars, placed: coupled, faded, bounce, lit, mood, slot, glowing, shed, crates: yard } = s;
-  const pick = s.pick;
-
   const slotGroups = cars.map((c) => cars.filter((x) => x.group === c.group).length > 1);
+
+  // ---- the 3D picture, when there is one ----
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    onMidWord(coupled.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coupled.length]);
+  useEffect(
+    () => () => onMidWord(false),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  // A new train, with a car for each piece of its word.
+  useEffect(() => {
+    if (!play) return;
+    play.release();
+    play.scene.newTrain(cars.map((c, i) => ({ wide: crateWide(showLetter(c.letter)), group: slotGroups[i] ? c.group % 3 : undefined })));
+    return () => play.release();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+  useEffect(() => play?.scene.setFilled(coupled.length), [play, coupled.length]);
+  useEffect(() => play?.scene.setLit(lit), [play, lit]);
+  useEffect(() => play?.scene.setMood(mood), [play, mood]);
+  useEffect(() => play?.scene.setGold(gold), [play, gold]);
+
+  /** A tap on a crate. In 3D a right crate flies to its car in the same tap, while its button is still there. */
+  const pick = (c: Crate, el: Element) => {
+    const p3 = playRef.current;
+    const at = p3 ? s.fits(c) : -1;
+    if (p3 && at >= 0) {
+      const to = p3.scene.slot(at);
+      // As tall as the car allows, and no wider than its deck, whatever shape the button is.
+      const r = el.getBoundingClientRect();
+      const shape = r.height > 0 ? r.width / r.height : 0;
+      const size = shape > 0 ? Math.min(to.userData.size, to.userData.room / shape) : to.userData.size;
+      void p3.fly(el, { object: to, size, keep: true }).then(() => {
+        if (s.alive.current) p3.scene.landed(at);
+      });
+    }
+    void s.pick(c);
+  };
   return (
     <div className={`train-play gf-through ${leaving ? 'leaving' : ''} ${gold ? 'gold' : ''}`}>
+      {play ? (
+        // The engine, the cars and the track are in the 3D picture behind the frame.
+        <FrameScene className="train-scene train-3d" />
+      ) : (
       <FrameScene className="train-scene">
       {/* The cars share the scene's width, so the track knows how many there are. */}
       <div className="track" style={{ '--cars': carWidths(cars) } as CSSProperties}>
@@ -253,6 +335,7 @@ function TrainQuestion({
       </div>
       <div className="rails" aria-hidden="true" />
       </FrameScene>
+      )}
       <FrameAnswers className="yard">
         <button
           className="replay"
@@ -267,7 +350,7 @@ function TrainQuestion({
               key={c.id}
               className={`tile crate ${faded.includes(c.id) ? 'faded' : ''} ${bounce === c.id ? 'bounce' : ''} ${glowing && fitsSlot(train, c, slot) ? 'glow' : ''} ${c.slot !== undefined && c.slot === slot && shed[slot] ? 'from-shed' : ''}`}
               data-right={import.meta.env.DEV && fitsSlot(train, c, slot) ? '' : undefined}
-              onClick={() => pick(c)}
+              onClick={(e) => pick(c, e.currentTarget)}
             >
               {showLetter(c.letter)}
             </button>
