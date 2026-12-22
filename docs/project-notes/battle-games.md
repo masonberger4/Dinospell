@@ -12,7 +12,7 @@
 - Beaten opponents just leave. There is no team page.
 
 ## Lava river (chosen by the owner 2026-12-22, being built)
-The rules, spoken lines, sounds and a flat screen are merged, but the app does not use them yet. Next come the 3D scene, Bip's 3D moves, and putting it in the game.
+The rules, spoken lines, sounds and a flat screen are merged, but the app does not use them yet. Bip's 3D moves are built too ([battle-build.md](battle-build.md)). The 3D scene and putting it in the game are left.
 
 Volcano run will be changed into this game. The old Volcano run stays live until the 3D version is ready, with no flat release first.
 - Three rivers a round, then the volcano and the treasure. Each river spells one word, one letter per rock. An ending such as ing is one rock.
