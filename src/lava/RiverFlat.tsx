@@ -19,7 +19,7 @@ export function RiverFlat(p: RiverViewProps) {
         <div className="river-bank river-far" />
         {p.rocks.map((r, i) => (
           <div key={`${p.river}-${i}`} className={`river-rock ${r.state} ${r.lit ? 'lit' : ''}`} style={spot(i + 1)}>
-            {r.letter && <span className="rock-letter">{showLetter(r.letter)}</span>}
+            {r.letter && <span className={`rock-letter ${r.letter.length > 2 ? 'chunk' : ''}`}>{showLetter(r.letter)}</span>}
           </div>
         ))}
         <div className="river-bip" data-at={p.at} data-act={p.act} style={{ ...spot(p.at, p.rocks.length), transitionDuration: `${ms}ms` }}>

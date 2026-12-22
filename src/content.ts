@@ -401,6 +401,9 @@ export const confusable = (a: string, b: string): boolean =>
 /** Ending chunks as the clips they are made of, so the "king" of k, i, ng and a made-up "cing" of c, ing count as alike. */
 const CHUNK: Record<string, string> = { ing: 'i ng', ang: 'a ng', ong: 'o ng', ung: 'u ng', ink: 'i ng k', ank: 'a ng k' };
 
+/** An ending said and spelled as one chunk: ing, ang, ong, ung, ink, ank. */
+export const isChunk = (letter: string): boolean => letter in CHUNK;
+
 /** What a word sounds like: its letter clips, with the word's own swaps (nose: s=z). Words with equal keys are said alike. */
 export const wordSoundKey = (word: string): string =>
   graphemes(word)

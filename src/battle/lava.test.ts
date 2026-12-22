@@ -240,3 +240,10 @@ describe('the round plan', () => {
     expect(fresh(1)).toBe(2);
   });
 });
+
+describe('a river has as many rocks as the word has train cars', () => {
+  it('one per letter, and one for an ending such as ing', () => {
+    expect(['ship', 'sing', 'think', 'tongs'].map((w) => riverRocks(newCard('spell', w)))).toEqual([4, 2, 3, 3]);
+    expect(riverRocks(newCard('sound', 'ing'))).toBe(1);
+  });
+});
