@@ -1,29 +1,5 @@
-// Volcano run's rules, kept apart from the pictures so they can be tested.
-// Each question is one lava stream. A right tap crosses it; nothing ever takes
-// a stream back, so a run is exactly as long as the round.
-
-export interface VolcanoState {
-  /** Streams crossed so far. */
-  crossed: number;
-  /** The last stream is crossed: Bip is at the volcano. */
-  won: boolean;
-}
-
-export const startVolcano = (): VolcanoState => ({ crossed: 0, won: false });
-
-/**
- * A stream is crossed. `left` is the questions still to ask after this one;
- * the run is won when there are none. Super jumps belong to the power meter, not here.
- */
-export function volcanoCross(s: VolcanoState, left: number): VolcanoState {
-  if (s.won) return s;
-  return { crossed: s.crossed + 1, won: left <= 0 };
-}
-
-/** How big the volcano ahead is, 0 to 1: stones crossed over crossed plus questions left. */
-export function volcanoSize(crossed: number, left: number): number {
-  return crossed + left > 0 ? crossed / (crossed + left) : 0;
-}
+// Volcano run's treasures: the prize of a finished run, and the record of those found.
+// The game's own rules are in lava.ts.
 
 export interface Treasure {
   /** Also its sticker id. */

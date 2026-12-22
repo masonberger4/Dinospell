@@ -16,8 +16,10 @@ import { TrophyRoom } from './components/TrophyRoom';
 import { pendingTrophy, type TrophyMoment as Moment } from './engine/road';
 import { emptyDig, isGold, pickFossil, recordDig, startDig, type DigState, type Fossil } from './battle/dig';
 import { TrainShell } from './train/TrainShell';
-import { VolcanoShell } from './battle/VolcanoShell';
-import { emptyVolcano, nextTreasure, recordVolcano, startVolcano, type VolcanoState } from './battle/volcano';
+import { LavaShell } from './lava/LavaShell';
+import { River3D } from './lava/River3D';
+import { riverOutcome, startLava, type LavaState } from './battle/lava';
+import { emptyVolcano, nextTreasure, recordVolcano } from './battle/volcano';
 import { EggShell, type EggReward } from './egg/EggShell';
 import { Nursery } from './egg/Nursery';
 import { hatchBaby, type Babies } from './egg/babies';
@@ -27,11 +29,11 @@ import { bump, recordWin, startBattle, type BattleState, type Opponent } from '.
 import { BOOMER_STICKER } from './components/Stickers';
 import { OPPONENTS, pickBattle, TRAINING_BOT, type DinoPlace } from './battle/dinoBattle';
 import type { NinjaPlace } from './three/ninja';
-import { digTurn, dinoTurn, ninjaTurn, volcanoTurn } from './battle/turns';
+import { digTurn, dinoTurn, lavaTurn, ninjaTurn } from './battle/turns';
 import { chargeMeter, emptyMeter, type Meter } from './battle/power';
 import type { Outcome } from './engine/scheduler';
 import { answerCheck, applyCheck, lettersThrough, startCheck, undoCheck, type Check } from './engine/check';
-import { answerRound, introducedLetters, knewSound, lessonOwed, planSession, questionsLeft, roundLength, startRound, type Progress, type Round } from './engine/session';
+import { answerRound, introducedLetters, knewSound, lessonOwed, planRivers, planSession, roundLength, startRound, type Progress, type Round } from './engine/session';
 import { loadProgress, saveProgress } from './storage';
 import { beep, say, stopSpeaking } from './audio';
 import { L, startRoundLines } from './lines';
@@ -42,7 +44,7 @@ import './index.css';
 const NOT_WEARING = {};
 
 type Screen = 'loading' | 'home' | 'check' | 'meet' | 'play' | 'parent' | 'shop' | 'scene' | 'museum' | 'nursery' | 'trophy' | 'trophies';
-/** The battle game a session is played as. */
+/** The battle game a session is played as. `volcano` is Volcano run, played as the Lava river. */
 type Game = 'dino' | 'ninja' | 'train' | 'volcano' | 'dig' | 'egg';
 
 export default function App() {
@@ -80,12 +82,12 @@ export default function App() {
     ninjaRef.current = n;
     setNinjaState(n);
   };
-  // Or one Volcano run.
-  const [volcano, setVolcanoState] = useState<VolcanoState>(startVolcano);
-  const volcanoRef = useRef(volcano);
-  const setVolcano = (v: VolcanoState) => {
-    volcanoRef.current = v;
-    setVolcanoState(v);
+  // Or one Volcano run: the rivers, the rock Bip stands on, his hearts, and a power meter of its own.
+  const [lava, setLavaState] = useState<LavaState>(startLava);
+  const lavaRef = useRef(lava);
+  const setLava = (s: LavaState) => {
+    lavaRef.current = s;
+    setLavaState(s);
   };
   // The power meter of the battle, mission or train being played. It lives here, beside each
   // game's state, so it lasts through a bonus sound's Meet the sound screen; each round starts empty.
@@ -126,7 +128,7 @@ export default function App() {
     if (!progress) return;
     setGame(g);
     setNinja(startNinja());
-    setVolcano(startVolcano());
+    setLava(startLava());
     setMeter(emptyMeter());
     const digs = progress.digs ?? emptyDig();
     const f = pickFossil(digs);
@@ -141,8 +143,8 @@ export default function App() {
     setNinjaPlace(bossArena(nb, nj, trophies));
     enterFullscreen();
     beep.tap();
-    // Letter train and Egg hatch ask spelling cards, never reading cards.
-    const p = planSession(progress, Math.random, g === 'train' || g === 'egg' ? 'train' : 'mixed');
+    // Letter train and Egg hatch ask spelling cards, never reading cards. Volcano run spells one word a river.
+    const p = g === 'volcano' ? planRivers(progress) : planSession(progress, Math.random, g === 'train' || g === 'egg' ? 'train' : 'mixed');
     startRoundLines();
     bookRef.current = progress.babies ?? {};
     setRoundBabies([]);
@@ -168,7 +170,7 @@ export default function App() {
     let bonus: string | null;
     let won: boolean;
     // A right answer on the first tap fills a pip; the third is a super move that saves one bonus star at once.
-    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig' || game === 'volcano' || game === 'egg';
+    const metered = game === 'dino' || game === 'ninja' || game === 'train' || game === 'dig' || game === 'egg';
     const charged = metered ? chargeMeter(meterRef.current, wrongTaps) : null;
     let base = progress;
     if (charged) {
@@ -187,11 +189,6 @@ export default function App() {
       setDig(t.state);
       ({ round: r, bonus } = t);
       won = t.state.won;
-    } else if (game === 'volcano') {
-      const t = volcanoTurn(before, volcanoRef.current, outcome, wrongTaps);
-      setVolcano(t.state);
-      ({ round: r, bonus } = t);
-      won = t.state.won;
     } else if (game === 'ninja') {
       const t = ninjaTurn(before, ninjaRef.current, outcome, wrongTaps);
       setNinja(t.state);
@@ -203,13 +200,41 @@ export default function App() {
       ({ round: r, bonus } = t);
       won = t.state.won;
     }
+    return moveOn(before, r, { bonus, won, wrongTaps, base, supers: charged?.meter.supers ?? 0 });
+  };
+
+  /** Each hop and fall in Volcano run, as it starts. A super jump saves its bonus star at once, like any super move. */
+  const lavaMoved = (s: LavaState) => {
+    const isSuper = s.meter.supers > lavaRef.current.meter.supers;
+    setLava(s);
+    const r = roundRef.current;
+    if (isSuper && progress && r) changeProgress({ ...progress, cards: r.plan.cards, stars: progress.stars + 1 });
+  };
+
+  /** Bip is over a river: its word is reported, and the next river or the volcano comes. */
+  const riverCrossed = () => {
+    const before = roundRef.current;
+    if (!before?.current || !progress) return;
+    const { wrongTaps } = riverOutcome(lavaRef.current);
+    const { round: r, state, bonus } = lavaTurn(before, lavaRef.current);
+    if (r === before) return;
+    setLava(state);
+    return moveOn(before, r, { bonus, won: state.won, wrongTaps, base: progress, supers: state.meter.supers });
+  };
+
+  /** The round after an answer: saved, then the next question, a lesson or bonus sound first, or the win. */
+  const moveOn = async (
+    before: Round,
+    r: Round,
+    { bonus, won, wrongTaps, base, supers }: { bonus: string | null; won: boolean; wrongTaps: number; base: Progress; supers: number },
+  ) => {
     // An egg round's book of babies is newer than the round-start progress: carry it, or this save would erase it.
     if (r.plan.cards !== before.plan.cards || base !== progress)
       saveProgress({ ...base, cards: r.plan.cards, ...(game === 'egg' ? { babies: bookRef.current } : {}) });
     setRound(r);
     setQKey((k) => k + 1);
     // The opponent falls, the ninja boss leaves, or Bip reaches the volcano, on the round's last question.
-    if (won || !r.current) return finish(r, base, charged?.meter.supers ?? 0);
+    if (won || !r.current) return finish(r, base, supers);
     const owed = lessonOwed(before, wrongTaps);
     if (owed) {
       setLesson(owed);
@@ -278,7 +303,8 @@ export default function App() {
   const finish = async (r: Round, progress: Progress, supers: number) => {
     const { plan, clean } = r;
     const scored = r.scored.length || 1;
-    const earned = r.asked;
+    // Volcano run pays a star for each rock, every other game one for each question.
+    const earned = game === 'volcano' ? lavaRef.current.stars : r.asked;
     // A win: a random sticker for the tray, plus stars for the shop. Beating
     // a boss gives its own sticker, which nothing else gives.
     const ninjaWin = game === 'ninja';
@@ -310,8 +336,8 @@ export default function App() {
       ...(digWin ? { digs: recordDig(progress.digs ?? emptyDig(), fossil.id) } : {}),
       ...(treasure ? { volcano: recordVolcano(progress.volcano ?? emptyVolcano(), treasure) } : {}),
       sessions: plan.session,
-      // Only sound trains say how well sounds are known; with none, a slower spelling round leaves it as it was.
-      lastAccuracy: trainWin ? (r.soundScored ? r.soundClean / r.soundScored : progress.lastAccuracy) : clean / scored,
+      // In a spelling game only the sound cards say how well sounds are known; with none, a slower spelling round leaves it as it was.
+      lastAccuracy: trainWin || volcanoWin ? (r.soundScored ? r.soundClean / r.soundScored : progress.lastAccuracy) : clean / scored,
       stars: progress.stars + earned,
       history: [
         ...progress.history,
@@ -326,7 +352,7 @@ export default function App() {
     };
     await saveProgress(p);
     setProgress(p);
-    // The bonus stars are already in the count; the win screen adds them to the questions.
+    // The bonus stars are already in the count; the win screen adds them to the rest.
     if (golden) setEggReward({ stars: earned + supers, hatched: r.asked + 1, golden: { id: golden.id, isNew: golden.isNew } });
     else setReward({ stars: earned + supers, sticker });
   };
@@ -539,19 +565,18 @@ export default function App() {
       )}
 
       {screen === 'play' && plan && game === 'volcano' && (
-        <VolcanoShell
+        <LavaShell
           key={plan.session}
-          state={volcano}
-          left={round ? questionsLeft(round) : 0}
+          View={River3D}
+          state={lava}
+          onState={lavaMoved}
+          onCross={riverCrossed}
           found={progress.volcano?.found ?? []}
-          power={meter.power}
-          supers={meter.supers}
           entered={entered}
           onEntered={() => setEntered(true)}
           card={card}
           qKey={qKey}
           introduced={introduced}
-          onAnswer={answer}
           reward={reward}
           onHome={goHome}
           onScene={() => {

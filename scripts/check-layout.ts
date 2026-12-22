@@ -1,4 +1,4 @@
-// Opens every framed game in a real browser at phone, tablet and laptop sizes and fails when
+// Opens every game in a real browser at phone, tablet and laptop sizes and fails when
 // anything needed to answer is off-screen, squashed, cut off or under something else.
 //
 //   npm run check:layout                       build, then check everything
@@ -36,6 +36,10 @@ interface Game {
   play: string;
   /** A spelling game: it builds words a letter at a time, so a letter team is one wide piece. */
   spells?: boolean;
+  /** The rounds to open, when they are not the usual ones. */
+  asks?: Ask[];
+  /** Open it as on a device without 3D. */
+  flat?: boolean;
   /** The buttons a child answers with. */
   answers: string;
   /** The speaker button that says the question again. */
@@ -116,6 +120,32 @@ const GAMES: Record<string, Game> = {
     ],
     apart: [['.dig-bip', '.dig-wall']],
     marks: [],
+  },
+  // Its rounds ask words, or sounds only of a child who has met very few.
+  river: {
+    play: 'Play volcano run',
+    asks: ['word', 'team'],
+    answers: '.river3d button.tile',
+    speaker: '.river3d .replay',
+    scene: { '.river3d .gf-scene': [200, 120], '.lava-pill': [40, 24] },
+    inside: [['.lava-pill', '.river3d .gf-scene']],
+    apart: [['.lava-pill', '.lava-pill']],
+    marks: [{ sel: '.lava-hud .heart', min: 14, ratio: [0.8, 1.25] }],
+  },
+  // Volcano run without 3D has a layout of its own (src/lava/lava.css).
+  'river-flat': {
+    play: 'Play volcano run',
+    asks: ['word', 'team'],
+    flat: true,
+    answers: 'button.river-tile',
+    speaker: '.river-tray .replay',
+    scene: { '.river-scene': [200, 120], '.river-rock.next': [32, 30], '.lava-pill': [40, 24] },
+    inside: [
+      ['.lava-pill', '.river-scene'],
+      ['.river-rock.next', '.river-scene'],
+    ],
+    apart: [['.lava-pill', '.lava-pill']],
+    marks: [{ sel: '.lava-hud .heart', min: 14, ratio: [0.8, 1.25] }],
   },
 };
 
@@ -331,6 +361,10 @@ async function check(browser: Browser, url: string, name: string, [w, h]: [numbe
   const page = await context.newPage();
   // tsx names the functions it compiles; the page has no such helper.
   await page.addInitScript('globalThis.__name = (f) => f');
+  if (g.flat)
+    await page.addInitScript(
+      'for (const C of [HTMLCanvasElement, OffscreenCanvas]) { const get = C.prototype.getContext; C.prototype.getContext = function (kind, ...o) { return /^webgl/.test(kind) ? null : get.call(this, kind, ...o); }; }',
+    );
   try {
     await page.goto(url);
     await page.getByLabel(g.play).waitFor({ timeout: 30000 });
@@ -373,7 +407,7 @@ async function main() {
   const jobs: (() => Promise<string[]>)[] = [];
   for (const name of only) {
     if (!GAMES[name]) throw new Error(`No game called ${name}. Games: ${Object.keys(GAMES).join(', ')}`);
-    const asks: Ask[] = GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word'];
+    const asks: Ask[] = GAMES[name].asks ?? (GAMES[name].spells ? ['sound', 'word', 'team'] : ['sound', 'word']);
     for (const size of sizes) for (const ask of asks) jobs.push(() => check(browser, url!, name, size, ask, shots));
   }
   // A few at a time: each page draws a 3D scene without a graphics card.

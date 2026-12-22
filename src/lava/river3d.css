@@ -1,8 +1,4 @@
-/* Lava river in 3D sits in the shared game frame (src/frame), which takes exactly one screen. */
-.app:has(> .lava > .river3d) {
-  height: 100vh;
-  height: 100dvh;
-}
+/* Lava river in 3D sits in the shared game frame (src/frame), which sets the page around it. */
 .river3d .river {
   position: absolute;
   inset: 0;
@@ -22,18 +18,8 @@
   line-height: 1;
   white-space: nowrap;
 }
-@media (max-width: 640px) {
-  .app:has(> .lava > .river3d) {
-    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
-      max(12px, env(safe-area-inset-left));
-  }
-}
 /* A phone on its side: the letters are on the right, so the hearts and stars keep to the scene. */
 @media (orientation: landscape) and (max-height: 540px) {
-  .app:has(> .lava > .river3d) {
-    padding-top: max(6px, env(safe-area-inset-top));
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
-  }
   .lava:has(> .river3d) {
     --side: 45.5%;
   }

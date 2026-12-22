@@ -1,7 +1,7 @@
 # Plan and status
 
 ## Built (2026-12-21)
-- Six games on the home screen: Dino Battle, Ninja Bip, Letter train, Egg hatch, Volcano run and Fossil dig.
+- Six games on the home screen: Dino Battle, Ninja Bip, Letter train, Egg hatch, Volcano run and Fossil dig. Volcano run is now the 3D lava river ([battle-games.md](battle-games.md)).
 - Around them: sticker shop and Bip outfits, Trophy room, fossil museum, nursery, reading trophies and the power meter.
 - Letter teams such as er, ing and ow, in stages 11 to 16 ([content-stages.md](content-stages.md)).
 - `README.md` describes each one. Its Status section still describes milestone 1 and is out of date.
@@ -20,7 +20,6 @@
 - Five more planned games: Dino Derby, Volcano Escape, Space Blaster, Egg Rescue and Robot Builder. Volcano run and Egg hatch were built later on similar themes. Whether they replace two of these is not recorded.
 
 ## Being built (2026-12-22)
-- The lava river game, which replaces Volcano run ([battle-games.md](battle-games.md)).
 - The 3D makeover of the mini games (below).
 
 ## 3D makeover (chosen by the owner 2026-12-22)
@@ -29,7 +28,7 @@
 - One phone screen, upright or sideways, with no scrolling.
 - Only the look changes. Letters stay big and still, the flat drawings stay as a backup, and Bip says nothing new.
 - The builder reads this as letters on 3D objects that are at least as big as today's tiles, face the player and hold still.
-- Order: phone fit, the places kit and the show kit; then letters you can tap in a 3D scene; then Egg hatch; then the other four games; then a final check. The owner sees it when all of it is done. The 3D lava river waits for the first four pieces.
+- Order: phone fit, the places kit and the show kit; then letters you can tap in a 3D scene; then Egg hatch; then the other four games; then a final check. The owner sees it when all of it is done.
 - The phone fit is merged and in all five games ([devices.md](devices.md)).
 - The places kit is merged: `src/three/places.ts`, with a test page in `preview/places.html`. It has a meadow, beach, snow, canyon and cave. The builder chose to have both of the last two.
 - Tappable 3D letters are merged ([battle-build.md](battle-build.md)). Egg hatch is the first of the five games being rebuilt with them.

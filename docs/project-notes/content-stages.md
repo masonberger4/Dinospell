@@ -26,7 +26,7 @@ How they were built:
 - The second oo (book) and ow (snow) have their own ids, `oo2` and `ow2`. `showLetter` writes them as oo and ow.
 - A word is split with the teams its own stage knows, so "ring" stays r, i, ng.
 - In Sound hunt every team is one tile. In the spelling games the six endings (ing, ang, ong, ung, ink, ank) are one car, egg or rock, and other teams go letter by letter, like sh.
-- Keep words to 5 letters. A 7-letter word ran off the side of Volcano run and Egg hatch at 390 px wide.
+- Keep words to 5 letters. A 7-letter word ran off the side of the old Volcano run and Egg hatch at 390 px wide.
 - The builder picked the words. Nobody has checked every new word clip by ear; speech recognition could not make out "paw".
 
 A shortcut on the grown-ups page to jump ahead to magic e was suggested but never decided or built.

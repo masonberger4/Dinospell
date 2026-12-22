@@ -1,5 +1,5 @@
 // Volcano run's backdrop, drawn flat in SVG and CSS: sky, sun, hills and the volcano.
-// The lava, banks and stones are the CSS of the shell (index.css, .vol-*).
+// The lava, banks and rocks are in src/lava/lava.css; these parts are in index.css (.vol-*).
 import { forwardRef } from 'react';
 
 export function Backdrop() {

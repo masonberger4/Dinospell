@@ -24,7 +24,7 @@ Progress is version 2. New features add optional fields and leave the version al
 `README.md` explains how a game uses them.
 - The real buttons stay where the frame puts them, and each 3D body is placed from its button. So a letter is never smaller than the flat tile, and taps, the keyboard and the tests work as before.
 - At rest the letter is the button's own text. It is painted in 3D only while it moves. The builder chose this, and that resting letters draw in front of the scenery.
-- `npm run check:letters` measures the letters at five screen sizes. It takes about six minutes and is not part of the pull request checks. It does not cover Lava river yet, and neither does `npm run check:layout`.
+- `npm run check:letters` measures the letters at five screen sizes. It takes about six minutes and is not part of the pull request checks. It does not cover Volcano run's river, whose buttons and scene `npm run check:layout` checks.
 - Give a new question a new box element for its tiles (a React `key`), because the frame remembers the fullest list it has fitted in a box.
 - A button whose letter has flown stays empty for as long as it is on the page.
 

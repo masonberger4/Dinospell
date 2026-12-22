@@ -3,8 +3,9 @@
    one above the other, or side by side on a phone held on its side. Inside the scene, sizes
    are in container units (cqw, cqh), so a picture follows its own box and not the screen. */
 
-/* A game takes exactly one screen: its parts shrink to fit, and the page never grows. */
-.app:has(> .game-frame) {
+/* A game takes exactly one screen: its parts shrink to fit, and the page never grows. The frame
+   may sit in the game's own box, as Volcano run's does. */
+.app:has(.game-frame) {
   height: 100vh;
   height: 100dvh;
 }
@@ -58,7 +59,7 @@ div.gf-answers {
 
 /* A phone or small tablet held upright: thinner edges, and the answers get half the room. */
 @media (max-width: 640px) {
-  .app:has(> .game-frame) {
+  .app:has(.game-frame) {
     padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
   }
@@ -79,21 +80,21 @@ div.gf-answers {
 
 /* A phone on its side: the scene on the left, the answers on the right, and a thin top bar. */
 @media (orientation: landscape) and (max-height: 540px) {
-  .app:has(> .game-frame) {
+  .app:has(.game-frame) {
     padding-top: max(6px, env(safe-area-inset-top));
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
-  .app:has(> .game-frame) > header .logo {
+  .app:has(.game-frame) > header .logo {
     font-size: 20px;
   }
-  .app:has(> .game-frame) > header .stars {
+  .app:has(.game-frame) > header .stars {
     font-size: 20px;
   }
-  .app:has(> .game-frame) > header :is(.home-btn, .fs-btn) {
+  .app:has(.game-frame) > header :is(.home-btn, .fs-btn) {
     display: flex;
     padding: 0 6px;
   }
-  .app:has(> .game-frame) > header :is(.home-btn, .fs-btn) svg {
+  .app:has(.game-frame) > header :is(.home-btn, .fs-btn) svg {
     width: 28px;
     height: 28px;
   }
