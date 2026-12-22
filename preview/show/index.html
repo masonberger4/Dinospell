@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Show kit test page</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#10212a);--ink:light-dark(#14262e,#eef6f4);--teal:#17a89a;--or:#e2631a;--line:light-dark(#e6dccb,#2b4b58);--mute:light-dark(#4f6168,#a9c0c4)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;display:flex;flex-direction:column}
+#stage{position:relative;flex:1 1 auto;min-height:180px;background:#cfeefa;overflow:hidden;touch-action:manipulation}
+#stage .stage3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nogl{position:absolute;inset:0;display:none;place-items:center;padding:20px;text-align:center;font-weight:700;color:#0d3b45}
+#hint{position:absolute;left:50%;bottom:10px;translate:-50% 0;background:rgba(13,59,69,.8);color:#fff;font-weight:700;padding:4px 14px;border-radius:99px;pointer-events:none;opacity:0;transition:opacity .15s}
+#hint.on{opacity:1}
+.panel{flex:none;padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-top:2px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:700 16px system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.main{background:var(--or);border-color:var(--or);color:#fff}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#status{font-weight:700;margin:0}
+.note{color:var(--mute);margin:0;font-size:14px}
+@media (orientation:landscape) and (max-height:480px){
+  body{flex-direction:row}
+  .panel{width:300px;border-top:0;border-left:2px solid var(--line);overflow:auto}
+}
+</style></head><body>
+<div id="stage"><div id="nogl">3D isn't available in this browser, so the show can't play here.</div><div id="hint">Tap to skip</div></div>
+<div class="panel">
+  <div class="row"><button class="main" id="play" type="button">Play the show</button><button id="calm" type="button" aria-pressed="false">Calmer version</button></div>
+  <div class="row" id="fx"></div>
+  <p id="status" role="status">Loading…</p>
+  <p class="note">Tap the scene, or press Escape, to skip a show. The calmer version is what plays when the device asks for reduced motion.</p>
+</div>
+<script type="module" src="./main.ts"></script>
+</body></html>

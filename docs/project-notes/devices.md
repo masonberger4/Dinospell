@@ -8,4 +8,5 @@ Laptop first. The game must also play well on a Fire tablet in the Silk browser,
 
 ## Known gaps
 - Phones 320 px wide, and phones held sideways in Egg hatch, Letter train, Dino Battle and Ninja Bip, need scrolling to reach the answers.
+- The owner finds the mini games squashed on a phone. Measured at 390x664 (main `c61b399`): Letter train's stop dots are 8x22, Egg hatch's progress eggs 20x38, Volcano run's stones 46-55x93 with Bip's tail cut off, and Fossil dig's wall is cut off on the right.
 - Checked only in headless Chromium. Not tried in Safari on a real iPhone, or on a real Fire tablet.

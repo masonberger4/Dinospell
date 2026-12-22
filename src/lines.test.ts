@@ -118,6 +118,13 @@ describe('the new lines are listed so voice clips get made', () => {
     for (const b of NINJA_BOSSES.filter((x) => x.id !== 'grumble')) expect(texts.has(L.bossBack(b).text), b.name).toBe(true);
   });
 
+  it('every lava river line is in allLines(), and the two fall lines take turns', () => {
+    const river = [L.riverGo(), L.riverFall(1), L.riverFall(2), L.riverAgain(), L.riverCrossed()];
+    for (const l of river) expect(texts.has(l.text), l.text).toBe(true);
+    expect(L.riverFall(2).text).not.toBe(L.riverFall(1).text);
+    expect(L.riverFall(3)).toEqual(L.riverFall(1));
+  });
+
   it('opponents say the planned return lines', () => {
     expect(L.oppBack('rusty', 3).text).toBe("Rusty is back! Let's battle!");
     expect(L.oppBack('rusty', 4).text).toBe("It's me, Rusty! Ready to play?");

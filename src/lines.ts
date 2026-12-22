@@ -189,6 +189,13 @@ export const L = {
   volcanoGo: (): Line => ({ text: "Let's run to the volcano! Tap the right stone, and I'll jump!" }),
   volcanoTraining: (): Line => ({ text: "Training time! Let's learn a new sound before we run." }),
   volcanoWin: (): Line => ({ text: 'We made it to the volcano!' }),
+  // Lava river: the new Volcano run, not in the game yet. It takes over from volcanoGo when it is.
+  riverGo: (): Line => ({ text: "Let's cross the lava! Tap the letters to spell each word, and I'll jump!" }),
+  /** Bip pops back out after fall number `falls` of the round, from 1. The two lines take turns. */
+  riverFall: (falls: number): Line => ({ text: RIVER_FALLS[(falls - 1) % RIVER_FALLS.length] }),
+  /** Out of hearts: Bip is back on the bank and spells the same word again. */
+  riverAgain: (): Line => ({ text: 'Back to the start! We can do it!' }),
+  riverCrossed: (): Line => ({ text: 'We made it across!' }),
   treasure: (name: string): Line => ({ text: `You found the ${name}!` }),
   ninjaWin: (b: NinjaBoss): Line => ({
     text: b.id === 'grumble' ? 'You beat Captain Grumble! You won his special sticker!' : `You beat ${b.name}! You won the ${b.name} sticker!`,
@@ -242,6 +249,9 @@ export const PLACE_LINES: Record<string, string> = {
   crater: "Whoa, a crater! It's Boomer's place!",
   castle: 'A moonlit castle! Ninja Bip is ready!',
 };
+
+/** What Bip says when he pops back out of the lava: silly, never hurt or scared. */
+export const RIVER_FALLS = ['Splash! That tickles! Hee hee!', 'Plop! Silly me! Hee hee!'];
 
 /** What Dino Battle opponents say when they come back, by opponent id. */
 const OPP_RETURN: Record<string, string[]> = {
@@ -350,6 +360,7 @@ function spokenLines(): Line[] {
   for (const b of NINJA_BOSSES) out.push(L.ninjaIntro(b), L.bossIn(b), L.bossGo(b, 5), L.bossGo(b, 1), L.bossBye(b), L.ninjaWin(b));
   out.push(L.outfitBought(), L.outfitWorn(), L.outfitBand(), L.outfitSave(), L.outfitReady());
   out.push(L.volcanoGo(), L.volcanoTraining(), L.volcanoWin());
+  out.push(L.riverGo(), ...RIVER_FALLS.map((_, i) => L.riverFall(i + 1)), L.riverAgain(), L.riverCrossed());
   for (const t of TREASURES) out.push(L.treasure(t.name));
   out.push(L.digIntro(), L.digBrush(), L.digBlow(), L.digReveal(), L.museumWelcome(), L.museumShadow());
   for (const f of FOSSILS) out.push(L.digFound(f), L.digGold(f), L.fossilFact(f));
