@@ -11,6 +11,15 @@
 - Any win gives stars for the shop. A normal win gives a random sticker, and a boss gives one that only that boss gives.
 - Beaten opponents just leave. There is no team page.
 
+## Lava river (chosen by the owner 2026-12-22, being built)
+Volcano run will be changed into this game. The old Volcano run stays live until the 3D version is ready, with no flat release first.
+- Three rivers a round, then the volcano and the treasure. Each river spells one word, one letter per rock.
+- A wrong rock is a silly plop into the lava, never scary. Bip pops back out onto the rock he was standing on.
+- Three hearts for each river. A fall takes one, and with none left the river starts over.
+- Same home button and name. Treasures already found are kept.
+- This replaces three Volcano run rules: Bip never falls, there are no hearts, and a run never goes back.
+- A round of three spelling words, about 10 rocks, is the builder's reading, not the owner's words.
+
 ## Where the game has moved on
 The first decision was that a boss could win, and that the battle would then restart. The code no longer does this:
 - In Dino Battle, bosses fall on the round's last question like everyone else.

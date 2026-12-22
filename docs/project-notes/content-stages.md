@@ -12,4 +12,13 @@ The content is in `src/content.ts`: 46 sounds and 157 words in 10 stages.
 - Blend it always offers the real partner word.
 - a_e, i_e and o_e reuse the ai, igh and oa clips. u_e has its own clip, `yoo`.
 
+## Letter teams (chosen by the owner 2026-12-22, being built)
+- 26 teams: er, ir, ur; ow (cow), ou; oi, oy; aw; air; ear; oo (book); ing, ang, ong, ung, ink, ank; ay, ea, ow (snow), ie, ew, ue, wh, ph, tch.
+- They come after magic e, as new stages.
+- Endings such as ing are one tile, said as one chunk.
+- When teams share a sound, teach one first (er) and the others (ir, ur) a little later.
+- Every team has a picture word and 4 to 6 easy words. A word appears only after every sound in it has been met.
+- Stars, stickers and trophies already earned are kept.
+- kn, wr, -ed and -le are left for later.
+
 A shortcut on the grown-ups page to jump ahead to magic e was suggested but never decided or built.
