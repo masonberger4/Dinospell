@@ -29,6 +29,15 @@ Progress is version 2. New features add optional fields and leave the version al
 - The view is as tall as the opponent needs: its top is a fixed room over the opponent's head, where the name plate sits.
 - The fighters cast no real shadows any more. Before, at full quality, each was drawn twice: the same battle on a phone screen went from about 143 draw calls and 21,500 triangles to about 80 and 14,800, in a headless browser.
 
+## Ninja Bip in 3D
+`README.md` (Ninja Bip) says how it plays.
+- The scene is `src/three/ninja.ts` on the frame's 3D host, with `src/battle/NinjaShell.tsx` as the page side. The places are in `src/three/ninjaPlaces.ts`, and the answer letters are paper scrolls (`src/three/ninjaLetters.ts`).
+- Four places: rooftops, bamboo forest, blossom garden and castle. `NINJA_PLACES` in `src/battle/ninjaBosses.ts` is the one list, for missions and for the Trophy room.
+- The owner decided that the blossom garden gets its own Trophy room tile.
+- The builder chose these, not the owner: the garden itself, that it is open from the start with no trophy and is Swoop's home, its tile's name, drawing and spoken line, and that the right scroll flies to Bip's hand, so the throw comes about 0.3 seconds later.
+- A new place tile needs an entry in `NINJA_PLACES` or `DINO_PLACES`, a name in `PLACE_NAMES` (`src/components/roomTiles.ts`), a drawing in `Postcard` (`src/components/Unlocks.tsx`) and a new spoken line.
+- Bip and two Gloom Bots alone are 68 draw calls and 7,900 triangles, so a lighter picture needs lighter characters.
+
 ## Answer letters in a 3D scene
 `README.md` explains how a game uses them.
 - The real buttons stay where the frame puts them, and each 3D body is placed from its button. So a letter is never smaller than the flat tile, and taps, the keyboard and the tests work as before.
@@ -38,7 +47,18 @@ Progress is version 2. New features add optional fields and leave the version al
 - A button whose letter has flown stays empty for as long as it is on the page.
 
 ## Lessons for 3D scenes
-- Watch the cost of Bip: he is drawn twice while his shadow is on.
+- Watch the cost of Bip: a real shadow draws him twice, so give him a soft spot (`blob`) instead.
+- To measure: `npm run check:layout -- --cost`, or add `?fps` to the game's address.
+- When 3D arrives in the middle of a word, use the `hold` option of `useStage3D` and switch at the next question. The kit cannot show letters that are already placed.
+- `Director.skip()` does nothing in a show's first 0.3 seconds. Call `close()` when the game moves on.
+- The camera is framed once per screen shape. Zooming outside a show would move resting letters off their buttons.
+- Things nearer the camera than the action look bigger. Leave a margin, about 5% to 15%, or they are cut off.
+- A place's clear middle is fixed when it is built. Something long, such as a train track, needs `clear: { x: 13 }`.
+- See-through objects vanish against snow. Make them solid with a dark edge.
+- A scene's `shown()` must use fixed spots, because models have no position before the first frame.
+- `Show.sparks` makes one mesh per spark. Use `src/three/bursts.ts`.
+- `data-right` on answer tiles exists only in development builds, so scripted play needs `npm run dev`.
+- Resizing a WebGL canvas in a ResizeObserver clears it after the frame's draw, so draw again.
 - three.js draws a see-through double-sided material twice. Keep glow meshes one-sided.
 - three.js sizes Points as if the view were 90 degrees tall. Divide by `tan(fov / 2)`.
 - Put flat ground layers under y = 0, where `baseScene()` has its shadow floor, or they hide the shadows.
